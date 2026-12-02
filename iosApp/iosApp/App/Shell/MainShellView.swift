@@ -21,6 +21,13 @@ struct MainShellView: View {
         }
         .sheet(item: $router.sheet) { $0.content }
         .environment(mainModel)
+        // 다른 화면에서 바꾼 프로필 · 커플 (#449) → 메인 · 드로어 재조회 (Kotlin refresh tick 대응).
+        .onReceive(NotificationCenter.default.publisher(for: .linkerProfileDidChange)) { _ in
+            Task { await mainModel.refreshProfile() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .linkerCoupleDidChange)) { _ in
+            mainModel.coupleDidChange()
+        }
         .onDisappear { mainModel.stop() }
     }
 }
