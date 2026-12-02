@@ -46,14 +46,14 @@ struct TasksView: View {
             TasksLoadingCard()
                 .frame(maxHeight: .infinity, alignment: .top)
         } else if let message = model.errorMessage {
-            TasksErrorState(message: message) {
+            LoadFailedContent("할 일을 불러오지 못했어요", message: message) {
                 Task { await model.load() }
             }
         } else if model.visibleItems.isEmpty {
-            Text(model.tab == .open ? "남은 할 일이 없어요" : "끝낸 할 일이 없어요")
-                .font(.linker(15))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LinkerEmptyState(
+                model.tab == .open ? "남은 할 일이 없어요" : "끝낸 할 일이 없어요",
+                systemImage: "checklist"
+            )
         } else {
             taskList
         }
@@ -198,39 +198,6 @@ private struct TasksLoadingCard: View {
         .clipShape(.rect(cornerRadius: 12))
         .padding(.horizontal, 16)
         .accessibilityLabel("불러오는 중")
-    }
-}
-
-/// 조회 실패 — 안내 문구 · 오류 메시지 · "다시 시도".
-private struct TasksErrorState: View {
-    /// 오류 메시지.
-    let message: String
-    /// "다시 시도" 탭.
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("할 일을 불러오지 못했어요")
-                .font(.linker(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text(message)
-                .font(.linker(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-            Button(action: onRetry) {
-                Text("다시 시도")
-                    .font(.linker(14, weight: .semibold))
-                    .foregroundStyle(LinkerColor.onPrimary)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(LinkerColor.primaryBlue, in: .capsule)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 16)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

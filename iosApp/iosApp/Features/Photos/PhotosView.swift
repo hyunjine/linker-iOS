@@ -92,12 +92,20 @@ struct PhotosView: View {
         case .loading:
             PhotoGridSkeleton()
         case .noCouple:
-            messageState(
-                "사진첩은 상대방과 연결한 뒤 쓸 수 있어요.\n연결하면 둘이 함께 사진을 모을 수 있어요.",
-                button: "상대방 연결"
+            LinkerEmptyState(
+                "상대방과 연결해 주세요",
+                systemImage: "person.2.fill",
+                description: "사진첩은 상대방과 연결한 뒤 쓸 수 있어요.\n연결하면 둘이 함께 사진을 모을 수 있어요.",
+                actionLabel: "상대방 연결"
             ) { router.push(.coupleLink) }
         case let .loaded(sections) where sections.isEmpty:
-            messageState("아직 사진이 없어요.\n날짜를 정해 첫 사진을 올려보세요.", button: "첫 사진 추가", action: openPicker)
+            LinkerEmptyState(
+                "아직 사진이 없어요",
+                systemImage: "photo.on.rectangle",
+                description: "날짜를 정해 첫 사진을 올려보세요.",
+                actionLabel: "첫 사진 추가",
+                action: openPicker
+            )
         case let .loaded(sections):
             PhotoGrid(sections: sections) { router.push(.photoViewer(photoID: $0.id)) }
         }
@@ -109,18 +117,6 @@ struct PhotosView: View {
 
     private func openPicker() {
         showPicker = true
-    }
-
-    private func messageState(_ message: String, button: String, action: @escaping () -> Void) -> some View {
-        VStack(spacing: 20) {
-            Text(message)
-                .font(.linker(15))
-                .lineSpacing(4)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(LinkerColor.textSecondary)
-            PrimaryButton(button, action: action)
-        }
-        .padding(.horizontal, 32)
     }
 
     // MARK: - 배너

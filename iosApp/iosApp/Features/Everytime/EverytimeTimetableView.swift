@@ -60,7 +60,6 @@ struct EverytimeTimetableView: View {
             loadingContent
         } else if model.identifier(of: active) == nil {
             EverytimeEmptyState(owner: active) { showsURLSheet = true }
-                .padding(.bottom, 40)
         } else if payload.loading && payload.timetable == nil {
             loadingContent
         } else if let error = payload.error, payload.timetable == nil {
@@ -134,36 +133,29 @@ private struct SemesterChips: View {
     }
 }
 
-/// 활성 탭에 identifier 가 없을 때의 빈 상태. "URL 추가하기" 는 본인 탭에서만 (본인 URL 만 등록할 수 있다).
+/// 활성 탭에 identifier 가 없을 때의 빈 상태 (Figma 434:2264). "URL 추가하기" 는 본인 탭에서만 (본인 URL 만 등록할 수 있다).
 private struct EverytimeEmptyState: View {
+    /// 지금 보고 있는 탭의 주인.
     let owner: EverytimeTimetableModel.Owner
+    /// "URL 추가하기" 탭.
     let onAddURL: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "tablecells")
-                .font(.system(size: 60, weight: .regular))
-                .foregroundStyle(LinkerColor.chevron)
-                .frame(width: 80, height: 80)
-            Text(owner == .me ? "아직 시간표가 없어요" : "상대방이 아직 등록하지 않았어요")
-                .font(.linker(18, weight: .bold))
-                .foregroundStyle(LinkerColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 20)
-            Text(owner == .me
-                 ? "URL 을 추가하면 상대방과\n서로의 시간표를 확인할 수 있어요"
-                 : "상대방이 URL 을 등록하면\n여기서 바로 시간표를 볼 수 있어요")
-                .font(.linker(14, weight: .medium))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
-                .padding(.top, 8)
-            if owner == .me {
-                SaveActionPill(label: "URL 추가하기", action: onAddURL)
-                    .padding(.top, 32)
-            }
+        if owner == .me {
+            LinkerEmptyState(
+                "아직 시간표가 없어요",
+                systemImage: "calendar",
+                description: "URL을 추가하면 상대방과\n서로의 시간표를 확인할 수 있어요",
+                actionLabel: "URL 추가하기",
+                action: onAddURL
+            )
+        } else {
+            LinkerEmptyState(
+                "상대방이 아직 등록하지 않았어요",
+                systemImage: "calendar",
+                description: "상대방이 URL을 등록하면\n여기서 바로 시간표를 볼 수 있어요"
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

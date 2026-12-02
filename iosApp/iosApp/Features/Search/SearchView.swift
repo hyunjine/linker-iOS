@@ -39,7 +39,7 @@ struct SearchView: View {
         case .loading:
             message("검색 중…")
         case .empty:
-            message("\"\(model.query)\" 결과가 없어요")
+            LinkerEmptyState("\"\(model.query)\" 결과가 없어요", systemImage: "magnifyingglass")
         case .results:
             ResultsList(
                 schedules: model.schedules,
