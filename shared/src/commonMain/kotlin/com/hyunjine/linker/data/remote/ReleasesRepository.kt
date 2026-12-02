@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
  * 공용 저장소라 인증 없이 호출 가능 (rate limit 시간당 60req/ip). draft · prerelease 는 앱에서
  * 걸러낸다 (Repository 는 원본 그대로 반환).
  *
- * 호출 URL: `GET https://api.github.com/repos/hyunjine/linker/releases`
+ * 호출 URL: `GET https://api.github.com/repos/hyunjine/linker-iOS/releases`
  */
 class ReleasesRepository(
     private val client: HttpClient = defaultClient(),
@@ -52,7 +52,7 @@ class ReleasesRepository(
 
     companion object {
         private const val RELEASES_URL =
-            "https://api.github.com/repos/hyunjine/linker/releases"
+            "https://api.github.com/repos/hyunjine/linker-iOS/releases"
 
         private fun defaultClient(): HttpClient = HttpClient {
             install(ContentNegotiation) {
