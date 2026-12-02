@@ -17,14 +17,12 @@ struct AnniversariesView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "기념일") {
-                Button {
+            .linkerNavigationBar(
+                title: "기념일",
+                trailing: .icon("plus", accessibilityLabel: "기념일 추가") {
                     if !model.busy { editor = .new }
-                } label: {
-                    Image(systemName: "plus")
                 }
-                .accessibilityLabel("기념일 추가")
-            }
+            )
             .task { await model.reload() }
             .refreshable { await model.reload() }
             // 추가 · 수정 · 삭제 결과를 메인 달력 기념일 chip 에도 반영.
@@ -62,6 +60,7 @@ struct AnniversariesView: View {
                     .foregroundStyle(LinkerColor.textSecondary)
                     .containerRelativeFrame([.horizontal, .vertical])
             }
+            .scrollsToTopOnTitleTap()
         } else {
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -77,6 +76,7 @@ struct AnniversariesView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .scrollsToTopOnTitleTap()
         }
     }
 }

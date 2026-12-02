@@ -30,19 +30,7 @@ struct CreateScheduleView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: navigationTitle)
-            .toolbar {
-                if model.phase == .ready {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        // 삭제 중에도 잠가 double-op 를 막는다.
-                        SaveActionPill(label: "저장", enabled: model.canEdit && !model.deleting, loading: model.saving) {
-                            titleFocused = false
-                            if model.isSeriesEdit { saveScopeAlert = true } else { save(nil) }
-                        }
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                }
-            }
+            .linkerNavigationBar(title: navigationTitle, trailing: saveAction)
             .task { await model.load() }
             .modifier(sheets)
             .appAlert(
@@ -237,10 +225,20 @@ struct CreateScheduleView: View {
             // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486).
             .absorbsStrayTaps()
         }
+        .scrollsToTopOnTitleTap()
         .scrollDismissesKeyboard(.interactively)
         // 종일 일정을 시간 일정으로 바꾸면 비어 있던 시각을 채운다 — 피커가 보여 주는 값이 저장되도록 (#472).
         .onChange(of: model.draft.showsTimeRows, initial: true) { _, shows in
             if shows { model.draft.fillMissingTimes() }
+        }
+    }
+
+    /// 내비게이션 바 우측 "저장". 불러오기 전에는 없고, 읽기 전용 · 삭제 중에는 비활성 (double-op 방지), 저장 중에는 인디케이터.
+    private var saveAction: NavigationBarTrailing? {
+        guard model.phase == .ready else { return nil }
+        return .text("저장", isEnabled: model.canEdit && !model.deleting, isLoading: model.saving) {
+            titleFocused = false
+            if model.isSeriesEdit { saveScopeAlert = true } else { save(nil) }
         }
     }
 

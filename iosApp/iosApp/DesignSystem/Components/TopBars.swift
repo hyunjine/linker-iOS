@@ -2,8 +2,8 @@ import SwiftUI
 
 // 상단 바 계열.
 //
-// - NavigationStack 안의 push 화면: 네이티브 내비게이션 바를 쓴다 → `.appNavigationBar(title:)`.
-//   iOS 26 시스템 back 버튼이 Compose `BackCircleButton` 과 같은 글래스 원형이다.
+// - NavigationStack 안의 push 화면: Figma `Navigation Bar / Title` 네이티브 바 → `.linkerNavigationBar(title:)`
+//   (`NavigationBar.swift`, #494).
 // - 스택 밖 (풀스크린 커버 등): ``AppTopBar`` / ``FrostedTopBar``.
 // - 시트 안 편집 툴바: ``SheetToolbar`` (✕ · 타이틀 · 저장 pill) 또는 ``ModalTopBar`` (텍스트 버튼).
 
@@ -137,40 +137,6 @@ struct SheetToolbar: View {
     }
 }
 
-extension View {
-    /// NavigationStack 화면에 앱 톤 내비게이션 바를 붙인다. 인라인 타이틀을 Pretendard 로 그리고
-    /// 우측 액션을 툴바에 올린다. back 버튼은 시스템 (iOS 26 글래스 원형) 을 그대로 쓴다.
-    ///
-    /// - Parameters:
-    ///   - title: 중앙 타이틀.
-    ///   - trailing: 우측 툴바 액션. iOS 26 에서 자동으로 글래스 버튼이 된다.
-    /// - Returns: 내비게이션 바가 설정된 뷰.
-    func appNavigationBar<Trailing: View>(
-        title: String,
-        @ViewBuilder trailing: () -> Trailing
-    ) -> some View {
-        let trailingView = trailing()
-        return navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .linkerFont(.headline)
-                        .foregroundStyle(LinkerColor.textPrimary)
-                }
-                ToolbarItem(placement: .topBarTrailing) { trailingView }
-            }
-    }
-
-    /// 우측 액션 없는 ``appNavigationBar(title:trailing:)``.
-    ///
-    /// - Parameter title: 중앙 타이틀.
-    /// - Returns: 내비게이션 바가 설정된 뷰.
-    func appNavigationBar(title: String) -> some View {
-        appNavigationBar(title: title) { EmptyView() }
-    }
-}
-
 #Preview("Top bars") {
     VStack(spacing: 24) {
         AppTopBar("프로필 편집", onBack: {}) {
@@ -185,13 +151,4 @@ extension View {
     }
     .frame(maxHeight: .infinity)
     .background(LinkerColor.surfaceGray)
-}
-
-#Preview("Navigation bar") {
-    NavigationStack {
-        List { Text("내용") }
-            .appNavigationBar(title: "설정") {
-                Button("저장") {}
-            }
-    }
 }

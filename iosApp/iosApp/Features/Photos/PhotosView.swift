@@ -38,16 +38,13 @@ struct PhotosView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "사진첩") {
-            if isCoupleLinked {
-                Button(action: openPicker) {
-                    Image(systemName: "plus")
-                        .foregroundStyle(LinkerColor.textPrimary)
-                }
-                .accessibilityLabel("사진 추가")
-                .disabled(model.preparing)
-            }
-        }
+        .linkerNavigationBar(
+            title: "사진첩",
+            // 커플 미연결이면 올릴 대상이 없어 숨긴다.
+            trailing: isCoupleLinked
+                ? .icon("plus", accessibilityLabel: "사진 추가", isEnabled: !model.preparing, action: openPicker)
+                : nil
+        )
         .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images, preferredItemEncoding: .current)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
@@ -207,6 +204,7 @@ private struct PhotoGrid: View {
             }
             .padding(.bottom, 24)
         }
+        .scrollsToTopOnTitleTap()
     }
 }
 

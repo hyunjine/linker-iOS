@@ -79,6 +79,7 @@ struct ProfileFormView: View {
             // 카드 바깥 여백 탭이 닉네임 행으로 넘어가지 않게 (#486).
             .absorbsStrayTaps()
         }
+        .scrollsToTopOnTitleTap()
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(saving ? "저장 중…" : submitText) {
@@ -256,6 +257,6 @@ private struct NicknameEditSheet: View {
             submitText: "다음",
             saving: false
         ) { _ in }
-        .appNavigationBar(title: "프로필 편집")
+        .linkerNavigationBar(title: "프로필 편집")
     }
 }

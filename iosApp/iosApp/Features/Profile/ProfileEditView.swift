@@ -18,7 +18,7 @@ struct ProfileEditView: View {
 
     var body: some View {
         content
-            .appNavigationBar(title: "프로필 편집")
+            .linkerNavigationBar(title: "프로필 편집")
             .task { await model.load() }
     }
 

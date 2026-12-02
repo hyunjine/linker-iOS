@@ -43,8 +43,9 @@ struct MoreView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 24)
         }
+        .scrollsToTopOnTitleTap()
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "더보기")
+        .linkerNavigationBar(title: "더보기")
         .task { await model.loadLatestIfNeeded() }
         .appAlert(
             "로그아웃할까요?",

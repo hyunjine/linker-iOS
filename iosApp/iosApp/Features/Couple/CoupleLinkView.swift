@@ -19,7 +19,7 @@ struct CoupleLinkView: View {
 
     private var title: String {
         if case .paired = model.state { return "커플 관리" }
-        return "상대방 연결"
+        return "커플 연결"
     }
 
     var body: some View {
@@ -35,9 +35,10 @@ struct CoupleLinkView: View {
                 }
             }
         }
+        .scrollsToTopOnTitleTap()
         .scrollBounceBehavior(.basedOnSize)
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: title)
+        .linkerNavigationBar(title: title)
         .task { await model.refresh() }
         .customColorSheet(isPresented: $customColorSheetShown, initialHex: customColorInitialHex) { hex in
             Task { await model.updateUsColor(hex) }

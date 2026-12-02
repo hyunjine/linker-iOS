@@ -16,7 +16,7 @@ struct ReleaseNotesView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "릴리즈 노트")
+            .linkerNavigationBar(title: "릴리즈 노트")
             .task {
                 if model.state == .loading { await model.load() }
             }
@@ -45,6 +45,7 @@ struct ReleaseNotesView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .scrollsToTopOnTitleTap()
         }
     }
 }
