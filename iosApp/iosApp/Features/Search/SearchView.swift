@@ -20,7 +20,7 @@ struct SearchView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "검색")
+            .linkerNavigationBar(title: "검색")
             .searchable(text: $model.query, prompt: "제목 검색")
             // 검색이 활성이어도 내비게이션 바 (back · "검색") 를 숨기지 않는다 (Figma 124:704).
             .searchPresentationToolbarBehavior(.avoidHidingContent)
@@ -95,6 +95,7 @@ private struct ResultsList: View {
             .padding(.vertical, 12)
         }
         .scrollDismissesKeyboard(.immediately)
+        .scrollsToTopOnTitleTap()
     }
 
     private func header(_ text: String) -> some View {
