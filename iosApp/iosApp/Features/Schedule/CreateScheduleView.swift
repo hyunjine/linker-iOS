@@ -1,15 +1,422 @@
 import SwiftUI
 
-/// 일정 등록 · 수정 화면. #450 에서 구현한다.
+/// 일정 등록 · 수정 화면. Kotlin `CreateScheduleScreen.kt` 이식 (Figma 2759:77318).
+///
+/// 제목 → 공개 범위 (주체가 나일 때만) → 일정 유형 (할 일 / 일정) → 날짜 · 시각 → 반복 → 알림 → 일정 주체 (나 / 공동)
+/// → (수정 · 편집 가능 시) 일정 삭제. 상대방 일정은 읽기 전용 (저장 비활성 · 입력 잠금 · 삭제 숨김).
+/// 반복 시리즈 인스턴스는 저장 · 삭제 시 "이 스케줄만 / 이후 모든 반복" 을 묻는다.
 struct CreateScheduleView: View {
-    /// 수정할 일정 id. nil 이면 신규.
-    var scheduleID: UUID? = nil
-    /// 신규 일정에 seed 할 날짜. nil 이면 오늘.
-    var initialDate: Date? = nil
-    /// 신규 진입 시 기본 종류. nil 이면 일정.
-    var initialType: ScheduleEntryType? = nil
+    @Environment(AppRouter.self) private var router
+    @Environment(MainModel.self) private var mainModel: MainModel?
+    @State private var model: CreateScheduleModel
+
+    @State private var startDateSheet = false
+    @State private var endDateSheet = false
+    @State private var startTimeSheet = false
+    @State private var endTimeSheet = false
+    @State private var repeatSheet = false
+    @State private var reminderSheet = false
+    @State private var reminderTimeSheet = false
+    @State private var saveScopeAlert = false
+    @State private var deleteScopeAlert = false
+    @FocusState private var titleFocused: Bool
+
+    /// - Parameters:
+    ///   - scheduleID: 수정할 일정 id. nil 이면 신규.
+    ///   - initialDate: 신규 일정에 seed 할 날짜. nil 이면 오늘.
+    ///   - initialType: 신규 진입 시 기본 종류. nil 이면 일정.
+    init(scheduleID: UUID? = nil, initialDate: Date? = nil, initialType: ScheduleEntryType? = nil) {
+        _model = State(initialValue: CreateScheduleModel(scheduleID: scheduleID, initialDate: initialDate, initialType: initialType))
+    }
 
     var body: some View {
-        PlaceholderScreen(title: "일정", issue: 450, detail: "id=\(scheduleID?.uuidString ?? "new") type=\(initialType?.rawValue ?? "-")")
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(LinkerColor.surfaceGray)
+            .appNavigationBar(title: model.editing ? "일정 수정" : "일정 추가")
+            .toolbar {
+                if model.phase == .ready {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // 삭제 중에도 잠가 double-op 를 막는다.
+                        SaveActionPill(label: "저장", enabled: model.canEdit && !model.deleting, loading: model.saving) {
+                            titleFocused = false
+                            if model.isSeriesEdit { saveScopeAlert = true } else { save(nil) }
+                        }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
+            .task { await model.load() }
+            .modifier(sheets)
+            .appAlert(
+                "이 반복 스케줄을 어떻게 저장할까요?",
+                isPresented: $saveScopeAlert,
+                message: "변경사항을 어디까지 적용할지 선택하세요.",
+                actions: [
+                    AlertAction("이 스케줄만") { save(.onlyThis) },
+                    AlertAction("이후 모든 반복") { save(.thisAndFuture) },
+                    AlertAction("취소", style: .cancel),
+                ]
+            )
+            .appAlert(
+                "이 반복 스케줄을 어떻게 삭제할까요?",
+                isPresented: $deleteScopeAlert,
+                message: "삭제 범위를 선택하세요.",
+                actions: [
+                    AlertAction("이 스케줄만", style: .destructive) { delete(.onlyThis) },
+                    AlertAction("이후 모든 반복", style: .destructive) { delete(.thisAndFuture) },
+                    AlertAction("취소", style: .cancel),
+                ]
+            )
+            .appAlert(
+                model.errorMessage ?? "",
+                isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+                actions: [AlertAction("확인")]
+            )
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.phase {
+        case .loading:
+            FormSkeleton()
+        case .failed:
+            VStack(spacing: 12) {
+                Text("일정을 불러오지 못했어요")
+                    .font(.pretendard(15))
+                    .foregroundStyle(LinkerColor.textSecondary)
+                Button("다시 시도") { Task { await model.load() } }
+                    .font(.pretendard(15, weight: .semibold))
+                    .buttonStyle(.glass)
+            }
+        case .ready:
+            form
+        }
+    }
+
+    private var form: some View {
+        @Bindable var model = model
+        let canEdit = model.canEdit
+        return ScrollView {
+            VStack(spacing: 20) {
+                FormCard {
+                    TextField("", text: $model.draft.title, prompt: Text("제목을 입력하세요").foregroundStyle(LinkerColor.placeholderText))
+                        .font(.pretendard(17))
+                        .foregroundStyle(LinkerColor.textPrimary)
+                        .tint(LinkerColor.primaryBlue)
+                        .focused($titleFocused)
+                        .submitLabel(.done)
+                        .padding(16)
+                }
+                .disabled(!canEdit)
+
+                // 비공개는 주체가 나일 때만 의미 (공동이면 논리 모순).
+                if model.draft.owner == .me {
+                    FormSection(label: "공개 범위") {
+                        FormCard {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("비공개").font(.pretendard(17)).foregroundStyle(LinkerColor.textPrimary)
+                                    Text("나만 볼 수 있어요").font(.pretendard(13)).foregroundStyle(LinkerColor.textSecondary)
+                                }
+                                Spacer()
+                                AppSwitch(isOn: $model.draft.isPrivate, accessibilityLabel: "비공개")
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        }
+                        .disabled(!canEdit)
+                    }
+                }
+
+                FormSection(label: "일정 유형") {
+                    AppSegmentedControl(ScheduleType.allCases, selection: $model.draft.type) { $0.label }
+                        .disabled(!canEdit)
+                }
+
+                FormCard {
+                    if model.draft.showsAllDayToggle {
+                        HStack {
+                            Text("종일").font(.pretendard(17)).foregroundStyle(LinkerColor.textPrimary)
+                            Spacer()
+                            AppSwitch(isOn: $model.draft.allDay, accessibilityLabel: "종일")
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        FormDivider()
+                    }
+                    FormRow(label: "시작일", value: Self.format(model.draft.startDate)) { open($startDateSheet) }
+                    FormDivider()
+                    FormRow(label: "종료일", value: Self.format(model.draft.endDate)) { open($endDateSheet) }
+                    if model.draft.showsTimeRows {
+                        FormDivider()
+                        FormRow(label: "시작 시각", value: HourMinuteText.editorLabel(model.draft.startTime)) { open($startTimeSheet) }
+                        FormDivider()
+                        FormRow(label: "종료 시각", value: HourMinuteText.editorLabel(model.draft.endTime)) { open($endTimeSheet) }
+                    }
+                }
+                .disabled(!canEdit)
+
+                FormSection(label: "반복") {
+                    FormCard {
+                        FormRow(label: "반복", value: model.draft.repeat.label) { open($repeatSheet) }
+                    }
+                    .disabled(!canEdit)
+                }
+
+                // 알림 (#251): 시간 있는 일정은 시작 몇 분 전, 종일 · 할 일은 하루 중 시각.
+                FormSection(label: "알림") {
+                    FormCard {
+                        if model.draft.showsTimeRows {
+                            FormRow(label: "알림", value: ReminderOffset.from(minutes: model.draft.reminderMinutesBefore).label) {
+                                open($reminderSheet)
+                            }
+                        } else {
+                            FormRow(label: "알림", value: HourMinuteText.koreanClock(model.draft.reminderTime) ?? model.draft.reminderTime) {
+                                open($reminderTimeSheet)
+                            }
+                        }
+                    }
+                    .disabled(!canEdit)
+                }
+
+                // "상대방" 은 고를 수 없다 (파트너에게 일정을 배정할 권한 없음). 상대방 일정은 나로 보이되 잠긴다.
+                FormSection(label: "일정 주체") {
+                    AppSegmentedControl([ScheduleOwner.me, .us], selection: ownerBinding) { $0.label }
+                        .disabled(!canEdit)
+                }
+
+                if model.editing && canEdit {
+                    Button {
+                        if model.isSeriesEdit { deleteScopeAlert = true } else { delete(nil) }
+                    } label: {
+                        ZStack {
+                            Text("일정 삭제")
+                                .font(.pretendard(15, weight: .semibold))
+                                .foregroundStyle(LinkerColor.destructiveRed)
+                                .opacity(model.deleting ? 0 : 1)
+                            if model.deleting {
+                                ProgressView().tint(LinkerColor.destructiveRed).controlSize(.small)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
+                        .contentShape(.rect(cornerRadius: 18))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.saving || model.deleting)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// 주체 세그먼트 바인딩. 상대방 일정은 나로 표시하고, 공동으로 바꾸면 비공개를 끈다.
+    private var ownerBinding: Binding<ScheduleOwner> {
+        Binding(
+            get: { model.draft.owner == .partner ? .me : model.draft.owner },
+            set: { owner in
+                guard model.canEdit else { return }
+                model.draft.owner = owner
+                if owner == .us { model.draft.isPrivate = false }
+            }
+        )
+    }
+
+    /// 행 탭 → 키보드를 내리고 시트를 연다 (#270).
+    private func open(_ flag: Binding<Bool>) {
+        guard model.canEdit else { return }
+        titleFocused = false
+        flag.wrappedValue = true
+    }
+
+    private func save(_ scope: SeriesEditScope?) {
+        Task {
+            if await model.save(scope: scope) { finish() }
+        }
+    }
+
+    private func delete(_ scope: SeriesEditScope?) {
+        Task {
+            if await model.delete(scope: scope) { finish() }
+        }
+    }
+
+    /// 저장 · 삭제 완료 → 메인 캘린더 재조회 후 닫기.
+    private func finish() {
+        mainModel?.refreshSchedules()
+        router.pop()
+    }
+
+    /// "2026. 9. 10."
+    private static func format(_ d: CalendarDate) -> String {
+        "\(d.year). \(d.month). \(d.day)."
+    }
+
+    // MARK: - 시트
+
+    private var sheets: some ViewModifier {
+        ScheduleSheets(
+            model: model,
+            startDateSheet: $startDateSheet,
+            endDateSheet: $endDateSheet,
+            startTimeSheet: $startTimeSheet,
+            endTimeSheet: $endTimeSheet,
+            repeatSheet: $repeatSheet,
+            reminderSheet: $reminderSheet,
+            reminderTimeSheet: $reminderTimeSheet
+        )
+    }
+}
+
+/// 날짜 · 시각 · 반복 · 알림 선택 시트 묶음.
+private struct ScheduleSheets: ViewModifier {
+    @Bindable var model: CreateScheduleModel
+    @Binding var startDateSheet: Bool
+    @Binding var endDateSheet: Bool
+    @Binding var startTimeSheet: Bool
+    @Binding var endTimeSheet: Bool
+    @Binding var repeatSheet: Bool
+    @Binding var reminderSheet: Bool
+    @Binding var reminderTimeSheet: Bool
+
+    func body(content: Content) -> some View {
+        let maxDate = CalendarDate(year: CalendarDate.today.year + 100, month: 12, day: 31).date
+        let draft = model.draft
+        content
+            // 시작일을 종료일 뒤로 옮기면 종료일도 따라간다.
+            .yearMonthDayPickerSheet(
+                isPresented: $startDateSheet,
+                date: draft.startDate.date,
+                in: CalendarDate(year: 1900, month: 1, day: 1).date...maxDate
+            ) { picked in
+                let start = CalendarDate(picked)
+                model.draft.startDate = start
+                if model.draft.endDate < start { model.draft.endDate = start }
+            }
+            .yearMonthDayPickerSheet(
+                isPresented: $endDateSheet,
+                date: draft.endDate.date,
+                in: draft.startDate.date...maxDate
+            ) { picked in
+                model.draft.endDate = max(CalendarDate(picked), model.draft.startDate)
+            }
+            // 같은 날 일정에서 종료 시각이 새 시작 시각보다 이르면 종료도 밀어준다.
+            .timePickerSheet(isPresented: $startTimeSheet, time: draft.startTime) { picked in
+                if model.draft.startDate == model.draft.endDate, let end = model.draft.endTime,
+                   HourMinuteText.compare(end, picked) < 0 {
+                    model.draft.endTime = picked
+                }
+                model.draft.startTime = picked
+            }
+            // 같은 날이면 종료 시각은 시작 시각 이상만.
+            .timePickerSheet(
+                isPresented: $endTimeSheet,
+                time: draft.endTime,
+                minTime: draft.startDate == draft.endDate ? draft.startTime : nil
+            ) { picked in
+                model.draft.endTime = picked
+            }
+            .appBottomSheet(isPresented: $repeatSheet, sizing: .detents([.large])) {
+                RepeatPickerSheet(current: draft.repeat, currentEndDate: draft.repeatEndDate, anchorDate: draft.startDate) { rule, end in
+                    model.draft.repeat = rule
+                    model.draft.repeatEndDate = end
+                    repeatSheet = false
+                }
+            }
+            .listBottomSheet(
+                isPresented: $reminderSheet,
+                options: ReminderOffset.allCases,
+                selection: ReminderOffset.from(minutes: draft.reminderMinutesBefore),
+                label: \.label
+            ) { picked in
+                model.draft.reminderMinutesBefore = picked.minutesBefore
+            }
+            .timePickerSheet(isPresented: $reminderTimeSheet, time: draft.reminderTime) { picked in
+                model.draft.reminderTime = picked
+            }
+    }
+}
+
+// MARK: - 폼 조각
+
+/// 섹션 라벨 + 내용.
+private struct FormSection<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(label, horizontalPadding: 4)
+            content()
+        }
+    }
+}
+
+/// 흰 라운드 카드.
+private struct FormCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity)
+            .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
+    }
+}
+
+/// 라벨 · 값 · `›` 행. 탭하면 선택 시트.
+private struct FormRow: View {
+    let label: String
+    let value: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(label).foregroundStyle(LinkerColor.textPrimary)
+                Spacer()
+                HStack(spacing: 6) {
+                    Text(value).foregroundStyle(LinkerColor.textSecondary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(LinkerColor.chevron)
+                }
+            }
+            .font(.pretendard(17))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct FormDivider: View {
+    var body: some View {
+        Rectangle().fill(LinkerColor.separatorGrouped).frame(height: 0.5)
+    }
+}
+
+/// 편집 대상 조회 중 스켈레톤.
+private struct FormSkeleton: View {
+    var body: some View {
+        VStack(spacing: 20) {
+            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 56)
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 8) {
+                    SkeletonBar(width: 60, height: 12, color: LinkerColor.skeletonLabel)
+                    SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 44)
+                }
+            }
+            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 200)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityLabel("불러오는 중")
     }
 }
