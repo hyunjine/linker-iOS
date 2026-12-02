@@ -79,10 +79,10 @@ struct DayDetailSheet: View {
     private var failedState: some View {
         VStack(spacing: 12) {
             Text("일정을 불러오지 못했어요")
-                .font(.pretendard(15))
+                .font(.linker(15))
                 .foregroundStyle(LinkerColor.textSecondary)
             Button("다시 시도") { Task { await load() } }
-                .font(.pretendard(15, weight: .semibold))
+                .font(.linker(15, weight: .semibold))
                 .buttonStyle(.glass)
         }
         .frame(maxWidth: .infinity)
@@ -133,11 +133,11 @@ private struct DayHeader: View {
         VStack(alignment: .leading, spacing: 2) {
             if let lunarLabel {
                 Text(lunarLabel)
-                    .font(.pretendard(13, weight: .medium))
+                    .font(.linker(13, weight: .medium))
                     .foregroundStyle(LinkerColor.calendarLunarText)
             }
             Text(verbatim: "\(date.month).\(date.day) (\(date.weekday.koreanShort))")
-                .font(.pretendard(24, weight: .bold))
+                .font(.linker(24, weight: .bold))
                 .foregroundStyle(color)
         }
         .padding(.horizontal, 20)
@@ -171,7 +171,7 @@ private struct AddChips: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
                 Text(type.label)
-                    .font(.pretendard(13, weight: .semibold))
+                    .font(.linker(13, weight: .semibold))
             }
             .foregroundStyle(LinkerColor.textPrimary)
             .padding(.leading, 12)
@@ -193,7 +193,7 @@ private struct DaySection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.pretendard(13, weight: .semibold))
+                .font(.linker(13, weight: .semibold))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 4)
@@ -232,7 +232,7 @@ private struct TaskRow: View {
             .accessibilityLabel(task.isDone ? "완료됨" : "미완료")
 
             Text(task.title)
-                .font(.pretendard(16, weight: .semibold))
+                .font(.linker(16, weight: .semibold))
                 .foregroundStyle(task.isDone ? LinkerColor.textSecondary : LinkerColor.textPrimary)
                 .strikethrough(task.isDone)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,15 +255,15 @@ private struct TimedRow: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(schedule.startTime)
-                        .font(.pretendard(13, weight: .medium))
+                        .font(.linker(13, weight: .medium))
                     if let end = schedule.endTime {
-                        Text(end).font(.pretendard(13))
+                        Text(end).font(.linker(13))
                     }
                 }
                 .foregroundStyle(LinkerColor.textSecondary)
                 .frame(width: 64, alignment: .leading)
                 Text(schedule.title)
-                    .font(.pretendard(16, weight: .semibold))
+                    .font(.linker(16, weight: .semibold))
                     .foregroundStyle(LinkerColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OwnerPill(owner: schedule.owner, ownerColors: ownerColors)
@@ -285,7 +285,7 @@ private struct AllDayRow: View {
         Button(action: onSelect) {
             HStack(spacing: 12) {
                 Text(schedule.title)
-                    .font(.pretendard(16, weight: .semibold))
+                    .font(.linker(16, weight: .semibold))
                     .foregroundStyle(LinkerColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OwnerPill(owner: schedule.owner, ownerColors: ownerColors)
@@ -307,7 +307,7 @@ private struct OwnerPill: View {
     var body: some View {
         let tint = ownerColors.color(for: owner)
         Text(owner.label)
-            .font(.pretendard(11, weight: .bold))
+            .font(.linker(11, weight: .bold))
             .foregroundStyle(tint)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

@@ -45,14 +45,14 @@ struct TasksView: View {
         if model.isLoading {
             LoadingContent()
         } else if let message = model.errorMessage {
-            TasksErrorState(message: message) {
+            LoadFailedContent("할 일을 불러오지 못했어요", message: message) {
                 Task { await model.load() }
             }
         } else if model.visibleItems.isEmpty {
-            Text(model.tab == .open ? "남은 할 일이 없어요" : "끝낸 할 일이 없어요")
-                .font(.pretendard(15))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LinkerEmptyState(
+                model.tab == .open ? "남은 할 일이 없어요" : "끝낸 할 일이 없어요",
+                systemImage: "checklist"
+            )
         } else {
             taskList
         }
@@ -101,7 +101,7 @@ struct TasksView: View {
         } label: {
             HStack(spacing: 2) {
                 Text(model.sort.label)
-                    .font(.pretendard(12))
+                    .font(.linker(12))
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 11, weight: .medium))
                     .frame(width: 16, height: 16)
@@ -129,12 +129,12 @@ private struct TaskRow: View {
         HStack(spacing: 12) {
             TaskCheckbox(checked: item.isDone, action: onToggle)
             Text(item.title)
-                .font(.pretendard(15, weight: .medium))
+                .font(.linker(15, weight: .medium))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(dateLabel)
-                .font(.pretendard(13, weight: .semibold))
+                .font(.linker(13, weight: .semibold))
                 .foregroundStyle(LinkerColor.textSecondary)
         }
         .padding(.horizontal, 12)
@@ -170,39 +170,6 @@ private struct TaskCheckbox: View {
         .buttonStyle(.plain)
         .accessibilityLabel(checked ? "완료 취소" : "완료")
         .sensoryFeedback(.selection, trigger: checked)
-    }
-}
-
-/// 조회 실패 — 안내 문구 · 오류 메시지 · "다시 시도".
-private struct TasksErrorState: View {
-    /// 오류 메시지.
-    let message: String
-    /// "다시 시도" 탭.
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("할 일을 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text(message)
-                .font(.pretendard(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-            Button(action: onRetry) {
-                Text("다시 시도")
-                    .font(.pretendard(14, weight: .semibold))
-                    .foregroundStyle(LinkerColor.onPrimary)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(LinkerColor.primaryBlue, in: .capsule)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 16)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

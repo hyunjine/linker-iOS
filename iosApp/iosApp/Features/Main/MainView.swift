@@ -3,7 +3,7 @@ import SwiftUI
 /// 메인 (캘린더) 화면. Kotlin `MainScreen.kt` · `MainRoute.kt` 이식.
 ///
 /// 상단 바 (메뉴 · `YYYY. M ⌄` · 알림 · 검색) + 요일 헤더 + 좌우로 넘기는 6주 월 그리드.
-/// 셀 탭 → 날짜 상세 시트, 길게 누르기 → 그 날짜로 일정 추가 (iOS 캘린더 관습). 제목 탭 → 연 · 월 선택.
+/// 셀 탭 → 날짜 상세 시트, 길게 누르기 → 그 날짜로 일정 추가 (iOS 캘린더 관습). 제목 탭 → 날짜 선택 (그 달로 이동).
 /// 상태는 메인 셸이 environment 로 주는 ``MainModel`` 이 갖는다.
 struct MainView: View {
     @Environment(AppRouter.self) private var router
@@ -15,8 +15,10 @@ struct MainView: View {
     @State private var anchor = YearMonth(.today)
     @State private var pageID: Int? = 0
     @State private var pickerShown = false
+    /// 날짜 피커에서 마지막으로 고른 날짜. 그 달을 보고 있는 동안 피커를 다시 열면 이 날짜가 선택돼 있다.
+    @State private var pickedDate: CalendarDate?
 
-    /// 페이지 범위 — 기준 달 ±100년 (연 · 월 피커 범위와 같음).
+    /// 페이지 범위 — 기준 달 ±100년 (날짜 피커 범위와 같음).
     private let pageRange = -1200...1200
 
     var body: some View {
@@ -63,18 +65,19 @@ struct MainView: View {
         }
     }
 
-    /// 연 · 월 휠 범위 — 오늘 기준 ±100년 (페이저 범위와 같음).
+    /// 날짜 피커 범위 — 오늘 기준 ±100년 (페이저 범위와 같음).
     private var pickerRange: ClosedRange<Date> {
         let today = CalendarDate.today
-        return CalendarDate(year: today.year - 100, month: 1, day: 1).date...CalendarDate(year: today.year + 100, month: 12, day: 1).date
+        return CalendarDate(year: today.year - 100, month: 1, day: 1).date...CalendarDate(year: today.year + 100, month: 12, day: 31).date
     }
 
-    /// 연 · 월 휠 ↔ 페이저. 고른 달로 페이지를 옮긴다.
-    private var visibleMonthBinding: Binding<Date> {
-        Binding(
-            get: { model.visibleMonth.firstDay.date },
-            set: { pageID = YearMonth(CalendarDate($0)).monthsSince(anchor) }
-        )
+    /// 날짜 피커가 처음 선택해 둘 날짜 — 보이는 달 안에서 마지막으로 고른 날짜 → 오늘 → 그 달 1일 순.
+    private var pickerInitialDate: Date {
+        let visible = model.visibleMonth
+        let inVisible = { (date: CalendarDate) in date.year == visible.year && date.month == visible.month }
+        if let pickedDate, inVisible(pickedDate) { return pickedDate.date }
+        let today = CalendarDate.today
+        return (inVisible(today) ? today : visible.firstDay).date
     }
 
     @ToolbarContentBuilder
@@ -86,7 +89,7 @@ struct MainView: View {
             Button { pickerShown = true } label: {
                 HStack(spacing: 4) {
                     Text(verbatim: "\(model.visibleMonth.year). \(model.visibleMonth.month)")
-                        .font(.pretendard(22, weight: .bold))
+                        .font(.linker(22, weight: .bold))
                         .foregroundStyle(LinkerColor.calendarWeekdayText)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 13, weight: .semibold))
@@ -97,14 +100,12 @@ struct MainView: View {
                 .contentShape(.rect(cornerRadius: 10))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(model.visibleMonth.year)년 \(model.visibleMonth.month)월, 연 · 월 선택")
-            // iOS 기본 연 · 월 휠을 제목 아래 팝오버로 (#472). compact 날짜 피커처럼 휠이 멈추면 바로 그 달로 이동하고,
-            // 바깥을 탭하면 닫힌다 — 확정 버튼 없음.
-            .popover(isPresented: $pickerShown) {
-                YearMonthWheelPicker(selection: visibleMonthBinding, range: pickerRange)
-                    .frame(width: 300, height: 216)
-                    .padding(.horizontal, 8)
-                    .presentationCompactAdaptation(.popover)
+            .accessibilityLabel("\(model.visibleMonth.year)년 \(model.visibleMonth.month)월, 날짜 선택")
+            // iOS 기본 달력 (`.graphical`) 을 제목 아래 팝오버로 (#491). 날짜를 누르면 그 달로 이동하고 닫힌다.
+            .calendarPopover(isPresented: $pickerShown, date: pickerInitialDate, in: pickerRange) { picked in
+                let date = CalendarDate(picked)
+                pickedDate = date
+                pageID = YearMonth(date).monthsSince(anchor)
             }
         }
         .sharedBackgroundVisibility(.hidden)
@@ -126,7 +127,7 @@ private struct WeekdaysRow: View {
         HStack(spacing: 0) {
             ForEach(Weekday.allCases, id: \.self) { day in
                 Text(day.koreanShort)
-                    .font(.pretendard(12, weight: .semibold))
+                    .font(.linker(12, weight: .semibold))
                     .foregroundStyle(MonthGrid.weekdayColor(day))
                     .frame(maxWidth: .infinity)
             }
@@ -210,7 +211,7 @@ private struct DayCell: View {
 
         VStack(spacing: Self.spacing) {
             Text(verbatim: "\(date.day)")
-                .font(.pretendard(17, weight: .bold))
+                .font(.linker(17, weight: .bold))
                 .foregroundStyle(isToday ? LinkerColor.calendarTodayText : numberColor)
                 .frame(width: 28, height: 28)
                 .background {
@@ -219,7 +220,7 @@ private struct DayCell: View {
 
             if let index = milestoneIndex, let tint = sorted[index].tint {
                 Text(verbatim: "🎂 \(Self.milestoneShortLabel(sorted[index].label))")
-                    .font(.pretendard(10, weight: .semibold))
+                    .font(.linker(10, weight: .semibold))
                     .foregroundStyle(tint)
                     .lineLimit(1)
                     .fixedSize()
@@ -228,7 +229,7 @@ private struct DayCell: View {
 
             if let lunar = entry?.lunarLabel {
                 Text(lunar)
-                    .font(.pretendard(9))
+                    .font(.linker(9))
                     .foregroundStyle(LinkerColor.calendarLunarText)
             }
 
@@ -335,7 +336,7 @@ private struct ChipText: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(10, weight: .bold))
+            .font(.linker(10, weight: .bold))
             .foregroundStyle(foreground)
             .lineLimit(1)
             .truncationMode(.tail)

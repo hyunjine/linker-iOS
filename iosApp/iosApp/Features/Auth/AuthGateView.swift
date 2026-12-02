@@ -54,14 +54,14 @@ struct AuthGateView: View {
                     .padding(.top, isLogin ? y(167) : y(320))
 
                 Text("현진이랑민교")
-                    .font(.pretendard(32, weight: .bold))
+                    .font(.linker(32, weight: .bold))
                     .tracking(-0.64)
                     .foregroundStyle(LinkerColor.textPrimary)
                     .padding(.top, isLogin ? y(307) : y(460))
 
                 if !isLogin {
                     Text("커플 캘린더")
-                        .font(.pretendard(15))
+                        .font(.linker(15))
                         .foregroundStyle(LinkerColor.textSecondary)
                         .padding(.top, y(508))
                         .transition(.opacity.animation(.easeOut(duration: 0.25)))
@@ -110,10 +110,10 @@ struct AuthGateView: View {
             if splashStalled && !signedOut {
                 VStack(spacing: 4) {
                     Text("네트워크 연결을 확인해 주세요")
-                        .font(.pretendard(14, weight: .medium))
+                        .font(.linker(14, weight: .medium))
                         .foregroundStyle(LinkerColor.textTertiary)
                     Text("연결되면 자동으로 이어서 진행돼요")
-                        .font(.pretendard(13))
+                        .font(.linker(13))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 .multilineTextAlignment(.center)
@@ -126,7 +126,7 @@ struct AuthGateView: View {
                 debugSheetShown = true
             } label: {
                 Text("테스트 계정으로 로그인")
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.textPrimary.opacity(0.6))
                     .padding(8)
             }

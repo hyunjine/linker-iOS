@@ -57,10 +57,12 @@ struct AnniversariesView: View {
             }
         } else if model.items.isEmpty {
             ScrollView {
-                Text("아직 기념일이 없어요.\n우측 상단 + 로 추가하세요.")
-                    .font(.pretendard(15))
-                    .foregroundStyle(LinkerColor.textSecondary)
-                    .containerRelativeFrame([.horizontal, .vertical])
+                LinkerEmptyState(
+                    "아직 기념일이 없어요",
+                    systemImage: "gift",
+                    description: "우측 상단 + 로 추가하세요."
+                )
+                .containerRelativeFrame([.horizontal, .vertical])
             }
         } else {
             ScrollView {
@@ -107,10 +109,10 @@ private struct AnniversaryRow: View {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                        .font(.pretendard(17, weight: .semibold))
+                        .font(.linker(17, weight: .semibold))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Text(Self.subtitle(for: item))
-                        .font(.pretendard(13))
+                        .font(.linker(13))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,7 +122,7 @@ private struct AnniversaryRow: View {
             .accessibilityHint("수정")
 
             Button("삭제", action: onDelete)
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)

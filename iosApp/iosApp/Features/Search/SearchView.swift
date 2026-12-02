@@ -39,7 +39,7 @@ struct SearchView: View {
         case .loading:
             message("검색 중…")
         case .empty:
-            message("\"\(model.query)\" 결과가 없어요")
+            LinkerEmptyState("\"\(model.query)\" 결과가 없어요", systemImage: "magnifyingglass")
         case .results:
             ResultsList(
                 schedules: model.schedules,
@@ -52,7 +52,7 @@ struct SearchView: View {
 
     private func message(_ text: String) -> some View {
         Text(text)
-            .font(.pretendard(15))
+            .font(.linker(15))
             .foregroundStyle(LinkerColor.textSecondary)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 32)
@@ -98,7 +98,7 @@ private struct ResultsList: View {
 
     private func header(_ text: String) -> some View {
         Text(text)
-            .font(.pretendard(12, weight: .semibold))
+            .font(.linker(12, weight: .semibold))
             .foregroundStyle(LinkerColor.textSecondary)
             .padding(.leading, 4)
             .padding(.vertical, 4)
@@ -125,10 +125,10 @@ private struct ResultRow: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.pretendard(16, weight: .semibold))
+                        .font(.linker(16, weight: .semibold))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Text(subtitle)
-                        .font(.pretendard(13))
+                        .font(.linker(13))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

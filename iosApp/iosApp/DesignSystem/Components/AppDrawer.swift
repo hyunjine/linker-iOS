@@ -145,7 +145,7 @@ private struct DrawerClosePan: UIGestureRecognizerRepresentable {
         VStack(alignment: .leading, spacing: 0) {
             Text("샘플 드로워").linkerFont(.headline).padding(.bottom, 16)
             ForEach(1...4, id: \.self) { i in
-                Text("메뉴 항목 \(i)").font(.pretendard(15)).frame(height: 44)
+                Text("메뉴 항목 \(i)").font(.linker(15)).frame(height: 44)
             }
         }
         .padding(20)

@@ -23,7 +23,7 @@ struct DebugLoginSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("[DEBUG] 테스트 로그인")
-                .font(.pretendard(16, weight: .semibold))
+                .font(.linker(16, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
             TextField("Email", text: $email)
                 .keyboardType(.emailAddress)
@@ -38,7 +38,7 @@ struct DebugLoginSheet: View {
                 .onSubmit(submit)
             if let error = model.debugError {
                 Text(error)
-                    .font(.pretendard(12))
+                    .font(.linker(12))
                     .foregroundStyle(LinkerColor.destructiveRed)
             }
             HStack(spacing: 8) {
@@ -49,7 +49,7 @@ struct DebugLoginSheet: View {
                 }
                 .disabled(!canSubmit)
             }
-            .font(.pretendard(15, weight: .medium))
+            .font(.linker(15, weight: .medium))
             .tint(LinkerColor.primaryBlue)
         }
         .padding(.horizontal, 20)

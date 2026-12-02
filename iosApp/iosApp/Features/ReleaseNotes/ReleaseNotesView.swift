@@ -28,12 +28,9 @@ struct ReleaseNotesView: View {
         case .loading:
             LoadingContent()
         case let .failed(message):
-            ReleaseNotesErrorState(message: message) { Task { await model.load() } }
+            LoadFailedContent("릴리즈 노트를 불러오지 못했어요", message: message) { Task { await model.load() } }
         case let .loaded(releases) where releases.isEmpty:
-            Text("표시할 릴리즈가 없어요")
-                .font(.pretendard(15))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LinkerEmptyState("표시할 릴리즈가 없어요", systemImage: "doc.text")
         case let .loaded(releases):
             ScrollView {
                 LazyVStack(spacing: 12) {
@@ -70,11 +67,11 @@ private struct ReleaseCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(release.displayTitle)
-                            .font(.pretendard(18, weight: .bold))
+                            .font(.linker(18, weight: .bold))
                             .foregroundStyle(LinkerColor.textPrimary)
                         if let date = release.publishedAt?.prefix(10) {
                             Text(date)
-                                .font(.pretendard(12))
+                                .font(.linker(12))
                                 .foregroundStyle(LinkerColor.textSecondary)
                         }
                     }
@@ -94,7 +91,7 @@ private struct ReleaseCard: View {
                 Group {
                     if (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("설명이 없습니다.")
-                            .font(.pretendard(13))
+                            .font(.linker(13))
                             .foregroundStyle(LinkerColor.textSecondary)
                     } else {
                         ReleaseMarkdownView(blocks: blocks)
@@ -107,29 +104,6 @@ private struct ReleaseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
         .clipShape(.rect(cornerRadius: 12))
-    }
-}
-
-/// 에러 상태 — 제목 · 오류 문구 · 다시 시도.
-private struct ReleaseNotesErrorState: View {
-    let message: String
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("릴리즈 노트를 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text(message)
-                .font(.pretendard(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-            SaveActionPill(label: "다시 시도", action: onRetry)
-                .padding(.top, 16)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
