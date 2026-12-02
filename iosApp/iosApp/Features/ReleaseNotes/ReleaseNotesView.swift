@@ -31,7 +31,7 @@ struct ReleaseNotesView: View {
             ReleaseNotesErrorState(message: message) { Task { await model.load() } }
         case let .loaded(releases) where releases.isEmpty:
             Text("표시할 릴리즈가 없어요")
-                .font(.pretendard(15))
+                .font(.linker(15))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .loaded(releases):
@@ -70,11 +70,11 @@ private struct ReleaseCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(release.displayTitle)
-                            .font(.pretendard(18, weight: .bold))
+                            .font(.linker(18, weight: .bold))
                             .foregroundStyle(LinkerColor.textPrimary)
                         if let date = release.publishedAt?.prefix(10) {
                             Text(date)
-                                .font(.pretendard(12))
+                                .font(.linker(12))
                                 .foregroundStyle(LinkerColor.textSecondary)
                         }
                     }
@@ -94,7 +94,7 @@ private struct ReleaseCard: View {
                 Group {
                     if (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("설명이 없습니다.")
-                            .font(.pretendard(13))
+                            .font(.linker(13))
                             .foregroundStyle(LinkerColor.textSecondary)
                     } else {
                         ReleaseMarkdownView(blocks: blocks)
@@ -171,10 +171,10 @@ private struct ReleaseNotesErrorState: View {
     var body: some View {
         VStack(spacing: 0) {
             Text("릴리즈 노트를 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
+                .font(.linker(16, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
             Text(message)
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)

@@ -53,7 +53,7 @@ private struct NotificationList: View {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(group.label)
-                        .font(.pretendard(13, weight: .semibold))
+                        .font(.linker(13, weight: .semibold))
                         .foregroundStyle(LinkerColor.textSecondary)
                         .padding(.leading, 4)
                     VStack(spacing: 0) {
@@ -65,7 +65,7 @@ private struct NotificationList: View {
                 }
             }
             Text("최근 30일 동안 받은 알림만 보여요")
-                .font(.pretendard(12))
+                .font(.linker(12))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .frame(maxWidth: .infinity)
         }
@@ -86,16 +86,16 @@ private struct NotificationRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(item.title)
-                        .font(.pretendard(15, weight: .medium))
+                        .font(.linker(15, weight: .medium))
                         .foregroundStyle(LinkerColor.textPrimary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(timeLabel)
-                        .font(.pretendard(12))
+                        .font(.linker(12))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 Text(item.body)
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -172,11 +172,11 @@ private struct NotificationsEmptyState: View {
                 .foregroundStyle(LinkerColor.textPrimary)
                 .frame(width: 80, height: 80)
             Text("아직 받은 알림이 없어요")
-                .font(.pretendard(18, weight: .bold))
+                .font(.linker(18, weight: .bold))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .padding(.top, 16)
             Text("일정을 등록하거나\n일정이 곧 시작되면 여기에 모여요")
-                .font(.pretendard(14, weight: .medium))
+                .font(.linker(14, weight: .medium))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
@@ -193,10 +193,10 @@ private struct NotificationsErrorState: View {
     var body: some View {
         VStack(spacing: 0) {
             Text("알림을 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
+                .font(.linker(16, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
             Text("네트워크 연결을 확인하고 다시 시도해 주세요")
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.top, 6)
             SaveActionPill(label: "다시 시도", action: onRetry)

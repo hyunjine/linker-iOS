@@ -19,7 +19,7 @@ struct MoreSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
-                .font(.pretendard(13, weight: .medium))
+                .font(.linker(13, weight: .medium))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.leading, 4)
             content()
@@ -83,7 +83,7 @@ struct MoreRow<Trailing: View>: View {
     private var row: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.pretendard(16, weight: .medium))
+                .font(.linker(16, weight: .medium))
                 .foregroundStyle(labelColor)
                 .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
@@ -111,11 +111,11 @@ struct MoreValueText: View {
     /// 색. 기본 회색.
     var color: Color = LinkerColor.textSecondary
     /// 굵기. 기본 Regular.
-    var weight: PretendardWeight = .regular
+    var weight: LinkerFontWeight = .regular
 
     var body: some View {
         Text(text)
-            .font(.pretendard(16, weight: weight))
+            .font(.linker(16, weight: weight))
             .foregroundStyle(color)
             .lineLimit(1)
     }
@@ -150,7 +150,7 @@ struct MoreHint: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(12))
+            .font(.linker(12))
             .foregroundStyle(color)
             .padding(.leading, 4)
     }

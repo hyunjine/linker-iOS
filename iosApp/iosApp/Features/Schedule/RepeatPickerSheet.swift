@@ -180,7 +180,7 @@ private struct SubHeader: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(13, weight: .medium))
+            .font(.linker(13, weight: .medium))
             .foregroundStyle(LinkerColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 30)
@@ -220,7 +220,7 @@ private struct ChoiceChip: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.pretendard(15, weight: .medium))
+                .font(.linker(15, weight: .medium))
                 .foregroundStyle(selected ? Color.white : LinkerColor.textPrimary)
                 .frame(width: width, height: 40)
                 .frame(maxWidth: width == nil ? .infinity : nil)

@@ -119,8 +119,8 @@ private extension AppSheetSizing {
         .appBottomSheet(isPresented: $shown) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("기본 상태").linkerFont(.headline)
-                Text("샘플 내용 줄 1").font(.pretendard(15)).foregroundStyle(LinkerColor.textSecondary)
-                Text("샘플 내용 줄 2").font(.pretendard(15)).foregroundStyle(LinkerColor.textSecondary)
+                Text("샘플 내용 줄 1").font(.linker(15)).foregroundStyle(LinkerColor.textSecondary)
+                Text("샘플 내용 줄 2").font(.linker(15)).foregroundStyle(LinkerColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)

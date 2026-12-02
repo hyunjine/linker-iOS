@@ -79,7 +79,7 @@ struct CoupleLinkView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("공동 캘린더 색상")
-                    .font(.pretendard(13, weight: .medium))
+                    .font(.linker(13, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .padding(.leading, 4)
                 CalendarColorPaletteCard(selectedID: usColorID, cornerRadius: 16, verticalPadding: 12) { id in
@@ -88,12 +88,12 @@ struct CoupleLinkView: View {
                     customColorSheetShown = true
                 }
                 Text("마지막 무지개 원을 눌러 원하는 색을 직접 고를 수 있어요")
-                    .font(.pretendard(12))
+                    .font(.linker(12))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .padding(.leading, 4)
                 if let error = model.saveError {
                     Text(error)
-                        .font(.pretendard(12))
+                        .font(.linker(12))
                         .foregroundStyle(LinkerColor.destructiveRed)
                         .padding(.leading, 4)
                 }
@@ -121,12 +121,12 @@ private struct PartnerProfileCard: View {
                 .clipShape(.circle)
             VStack(alignment: .leading, spacing: 4) {
                 Text(name)
-                    .font(.pretendard(18, weight: .bold))
+                    .font(.linker(18, weight: .bold))
                     .foregroundStyle(LinkerColor.textPrimary)
                 let handle = ProfileFormatting.handleString(fromISO: partner.birthDate)
                 if !handle.isEmpty {
                     Text(handle)
-                        .font(.pretendard(14))
+                        .font(.linker(14))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
             }
@@ -152,7 +152,7 @@ private struct PartnerProfileCard: View {
             .accessibilityLabel("파트너 프로필 사진")
         } else {
             Text(String(name.prefix(1)))
-                .font(.pretendard(26, weight: .semibold))
+                .font(.linker(26, weight: .semibold))
                 .foregroundStyle(LinkerColor.avatarPlaceholderFg)
         }
     }
@@ -169,15 +169,15 @@ private struct CoupleChoiceCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.pretendard(17, weight: .semibold))
+                        .font(.linker(17, weight: .semibold))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Text(subtitle)
-                        .font(.pretendard(13))
+                        .font(.linker(13))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("›")
-                    .font(.pretendard(22, weight: .medium))
+                    .font(.linker(22, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
             }
             .padding(.horizontal, 20)
@@ -227,7 +227,7 @@ struct CoupleDescriptionText: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(15))
+            .font(.linker(15))
             .lineSpacing(20 - 15 * 1.19)
             .foregroundStyle(LinkerColor.textSecondary)
             .padding(.horizontal, 20)

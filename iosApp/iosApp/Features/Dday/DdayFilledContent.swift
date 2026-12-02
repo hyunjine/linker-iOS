@@ -48,7 +48,7 @@ struct DdayFilledContent: View {
                         .padding(.bottom, 8)
                     if visible.isEmpty {
                         Text(tab.emptyLabel)
-                            .font(.pretendard(13))
+                            .font(.linker(13))
                             .foregroundStyle(LinkerColor.textSecondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 24)
@@ -118,7 +118,7 @@ private struct ProfilePhotoTile: View {
 
     private var initial: some View {
         Text(String(name.prefix(1)))
-            .font(.pretendard(48, weight: .bold))
+            .font(.linker(48, weight: .bold))
             .foregroundStyle(LinkerColor.avatarPlaceholderFg)
     }
 }
@@ -132,8 +132,8 @@ private struct DayCounter: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text("\(days)").font(.pretendard(72, weight: .bold))
-                Text("일").font(.pretendard(32, weight: .bold))
+                Text("\(days)").font(.linker(72, weight: .bold))
+                Text("일").font(.linker(32, weight: .bold))
             }
             // Kotlin CounterBlue (#599CFF) 와 같은 팔레트 색.
             .foregroundStyle(LinkerColor.drawerCheckBlue)
@@ -141,7 +141,7 @@ private struct DayCounter: View {
             Button(action: onEdit) {
                 HStack(spacing: 6) {
                     Text("\(anchor.dottedSpaced) 부터")
-                        .font(.pretendard(15, weight: .medium))
+                        .font(.linker(15, weight: .medium))
                         .foregroundStyle(LinkerColor.textSecondary)
                     Image(systemName: "pencil")
                         .font(.system(size: 13, weight: .semibold))
@@ -165,7 +165,7 @@ private struct NextMilestoneCard: View {
     var body: some View {
         HStack(spacing: 14) {
             Text(milestone.badgeLabel)
-                .font(.pretendard(18, weight: .bold))
+                .font(.linker(18, weight: .bold))
                 .foregroundStyle(LinkerColor.primaryBlue)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
@@ -174,13 +174,13 @@ private struct NextMilestoneCard: View {
                 .background(LinkerColor.notiReminderBg, in: .rect(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 4) {
                 Text("🎉 다음 기념일")
-                    .font(.pretendard(12, weight: .medium))
+                    .font(.linker(12, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
                 Text(milestone.label)
-                    .font(.pretendard(18, weight: .bold))
+                    .font(.linker(18, weight: .bold))
                     .foregroundStyle(LinkerColor.textPrimary)
                 Text(milestone.date.dottedSpaced)
-                    .font(.pretendard(13, weight: .medium))
+                    .font(.linker(13, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
             }
             Spacer(minLength: 0)
@@ -197,15 +197,15 @@ private struct MilestoneRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.label)
-                    .font(.pretendard(15, weight: .semibold))
+                    .font(.linker(15, weight: .semibold))
                     .foregroundStyle(LinkerColor.textPrimary)
                 Text(milestone.date.dottedCompact)
-                    .font(.pretendard(13, weight: .medium))
+                    .font(.linker(13, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
             }
             Spacer()
             Text(milestone.badgeLabel)
-                .font(.pretendard(12, weight: .bold))
+                .font(.linker(12, weight: .bold))
                 .foregroundStyle(LinkerColor.primaryBlue)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)

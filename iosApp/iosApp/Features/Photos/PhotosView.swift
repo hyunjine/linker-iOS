@@ -114,7 +114,7 @@ struct PhotosView: View {
     private func messageState(_ message: String, button: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 20) {
             Text(message)
-                .font(.pretendard(15))
+                .font(.linker(15))
                 .lineSpacing(4)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(LinkerColor.textSecondary)
@@ -130,7 +130,7 @@ struct PhotosView: View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small).tint(LinkerColor.primaryBlue)
             Text("사진을 올리는 중…")
-                .font(.pretendard(14))
+                .font(.linker(14))
                 .foregroundStyle(LinkerColor.primaryBlue)
             Spacer()
         }
@@ -145,10 +145,10 @@ struct PhotosView: View {
     private var failureBanner: some View {
         HStack(spacing: 4) {
             Text("사진을 올리지 못했어요.")
-                .font(.pretendard(14))
+                .font(.linker(14))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("다시 시도") { Task { await model.retryUpload() } }
-                .font(.pretendard(14, weight: .bold))
+                .font(.linker(14, weight: .bold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
             Button {
@@ -196,7 +196,7 @@ private struct PhotoGrid: View {
                         }
                     } header: {
                         Text(section.label)
-                            .font(.pretendard(15, weight: .semibold))
+                            .font(.linker(15, weight: .semibold))
                             .foregroundStyle(LinkerColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 16)

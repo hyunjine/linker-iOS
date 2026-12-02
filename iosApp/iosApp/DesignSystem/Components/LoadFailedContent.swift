@@ -20,10 +20,10 @@ struct LoadFailedContent: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(title)
-                .font(.pretendard(16, weight: .semibold))
+                .font(.linker(16, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
             Text("네트워크 연결을 확인하고 다시 시도해 주세요")
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)

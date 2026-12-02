@@ -65,7 +65,7 @@ struct EverytimeTimetableView: View {
             loadingContent
         } else if let error = payload.error, payload.timetable == nil {
             Text(error)
-                .font(.pretendard(14))
+                .font(.linker(14))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
@@ -117,7 +117,7 @@ private struct SemesterChips: View {
                     let active = semester.identifier == activeIdentifier
                     Button { onSelect(semester) } label: {
                         Text("\(String(semester.year))년 \(semester.semester)학기")
-                            .font(.pretendard(13, weight: active ? .semibold : .regular))
+                            .font(.linker(13, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? LinkerColor.onPrimary : LinkerColor.textPrimary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -146,14 +146,14 @@ private struct EverytimeEmptyState: View {
                 .foregroundStyle(LinkerColor.chevron)
                 .frame(width: 80, height: 80)
             Text(owner == .me ? "아직 시간표가 없어요" : "상대방이 아직 등록하지 않았어요")
-                .font(.pretendard(18, weight: .bold))
+                .font(.linker(18, weight: .bold))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 20)
             Text(owner == .me
                  ? "URL 을 추가하면 상대방과\n서로의 시간표를 확인할 수 있어요"
                  : "상대방이 URL 을 등록하면\n여기서 바로 시간표를 볼 수 있어요")
-                .font(.pretendard(14, weight: .medium))
+                .font(.linker(14, weight: .medium))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)

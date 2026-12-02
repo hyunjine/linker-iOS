@@ -13,11 +13,11 @@ struct DdayEmptyContent: View {
         VStack(spacing: 0) {
             DdayEmptyIcon()
             Text("아직 디데이가 없어요")
-                .font(.pretendard(18, weight: .bold))
+                .font(.linker(18, weight: .bold))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .padding(.top, 20)
             Text("특별한 날을 설정하고\n함께한 시간을 확인해보세요")
-                .font(.pretendard(14, weight: .medium))
+                .font(.linker(14, weight: .medium))
                 .lineSpacing(21 - 14 * 1.19)
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
@@ -26,7 +26,7 @@ struct DdayEmptyContent: View {
                 pickerShown = true
             } label: {
                 Text("디데이 설정하기")
-                    .font(.pretendard(15, weight: .bold))
+                    .font(.linker(15, weight: .bold))
                     .foregroundStyle(LinkerColor.onPrimary)
                     .padding(.horizontal, 8)
             }
@@ -69,7 +69,7 @@ private struct DdayEmptyIcon: View {
             Rectangle().fill(muted).frame(width: 48, height: 2).offset(x: 16, y: 33)
             // "D" — 본체 영역 가운데에서 6pt 아래.
             Text("D")
-                .font(.pretendard(16, weight: .bold))
+                .font(.linker(16, weight: .bold))
                 .foregroundStyle(muted)
                 .offset(y: 6)
                 .frame(width: 48, height: 44)
