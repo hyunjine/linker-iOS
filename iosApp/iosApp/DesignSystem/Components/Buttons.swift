@@ -89,7 +89,7 @@ struct CircleCloseButton: View {
     }
 }
 
-/// 리퀴드 글래스 primary pill (Compose `SaveActionPill`). 시트 · 편집 화면 우상단 "저장".
+/// 파란 캡슐 primary pill (Compose `SaveActionPill`). 시트 · 편집 화면 우상단 "저장".
 ///
 /// 로딩 중에는 라벨 자리를 유지한 채 인디케이터를 겹쳐 그려 폭이 튀지 않는다 (#269).
 struct SaveActionPill: View {
@@ -115,13 +115,29 @@ struct SaveActionPill: View {
                 }
                 .frame(minHeight: 22)
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.capsule)
-        .tint(LinkerColor.primaryBlue)
-        // `.disabled` 는 glassProminent 틴트를 회색으로 바꾼다. Compose 처럼 파랑 50% 톤을 유지하려고
+        // 내비게이션 바 `ToolbarItem` 안에서는 iOS 26 이 `.glassProminent` 등 시스템 버튼 스타일을
+        // 툴바 스타일로 덮어써 파란 배경이 사라진다 (#485). 커스텀 스타일로 캡슐을 직접 그린다.
+        .buttonStyle(SaveActionPillStyle())
+        // `.disabled` 는 틴트를 회색으로 바꾼다. Compose 처럼 파랑 50% 톤을 유지하려고
         // 투명도 + 히트 테스트로 비활성을 표현한다.
         .opacity(enabled ? 1 : 0.5)
         .allowsHitTesting(enabled && !loading)
+    }
+}
+
+/// ``SaveActionPill`` 전용 버튼 스타일. 파랑 (``LinkerColor/primaryBlue``) 캡슐 위에 라벨을 얹고,
+/// 누르는 동안 살짝 줄어들며 어두워진다. 툴바 안팎 어디서나 같은 모양으로 그려진다.
+private struct SaveActionPillStyle: ButtonStyle {
+    /// - Parameter configuration: 라벨 · 눌림 상태.
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(LinkerColor.primaryBlue, in: .capsule)
+            .contentShape(.capsule)
+            .brightness(configuration.isPressed ? -0.08 : 0)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
