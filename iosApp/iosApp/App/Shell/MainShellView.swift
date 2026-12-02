@@ -1,31 +1,27 @@
 import SwiftUI
 
 /// 메인 단계 셸. 메인 화면 (`MainView`) 을 루트로 하는 NavigationStack + 좌측 드로어 + 공용 시트를 묶는다.
-/// Kotlin `MainScreen` 의 `AppDrawer` · 시트 배치 대응. 모양은 #448 디자인 시스템이 입힌다.
+/// Kotlin `MainScreen` 의 `AppDrawer` · 시트 배치 대응.
+///
+/// 캘린더 상태 (`MainModel`) 를 여기서 소유해 environment 로 내려준다 — 메인 · 드로어 · 날짜 상세 시트 ·
+/// push 된 화면 (일정 편집 등) 이 같은 인스턴스를 본다 (#450).
 struct MainShellView: View {
     @Environment(AppRouter.self) private var router
+    @State private var mainModel = MainModel()
 
     var body: some View {
         @Bindable var router = router
-        ZStack(alignment: .leading) {
+        AppDrawer(isOpen: $router.isDrawerOpen) {
+            MainDrawerView()
+        } content: {
             NavigationStack(path: $router.path) {
                 MainView()
                     .navigationDestination(for: AppRoute.self) { $0.destination }
             }
-
-            if router.isDrawerOpen {
-                Color.black.opacity(0.3)
-                    .ignoresSafeArea()
-                    .onTapGesture { router.closeDrawer() }
-                    .transition(.opacity)
-                MainDrawerView()
-                    .frame(maxWidth: 300, maxHeight: .infinity)
-                    .background(.background)
-                    .transition(.move(edge: .leading))
-            }
         }
-        .animation(.snappy, value: router.isDrawerOpen)
         .sheet(item: $router.sheet) { $0.content }
+        .environment(mainModel)
+        .onDisappear { mainModel.stop() }
     }
 }
 
