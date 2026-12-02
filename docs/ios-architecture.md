@@ -88,4 +88,7 @@ struct UsersRepository: Sendable {
 
 - 선언부 문서 주석은 `///`, 매개변수가 있으면 `- Parameter(s):` · `- Returns:` 를 쓴다.
 - 색 · 폰트 · 공용 컴포넌트는 `DesignSystem/` (#448) 것만 쓴다. 기능 폴더에 색을 정의하지 않는다.
+- 날짜 · 시각 선택은 iOS 기본 피커만 쓴다 (#472): 폼 행은 `AppDatePicker` (`DatePicker` `.compact`, 시각 5분 단위),
+  고르는 즉시 저장되는 곳은 `.calendarPickerSheet` (`.graphical` + "완료"), 연 · 월 이동은 `YearMonthWheelPicker`.
+  커스텀 휠 시트를 새로 만들지 않는다.
 - UI 상태 타입은 `@MainActor`, Repository · 모델은 `Sendable`.

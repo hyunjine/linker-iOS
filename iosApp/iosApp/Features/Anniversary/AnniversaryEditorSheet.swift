@@ -13,7 +13,6 @@ struct AnniversaryEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: AnniversaryDraft
-    @State private var datePickerShown = false
     @FocusState private var titleFocused: Bool
 
     /// - Parameters:
@@ -63,27 +62,17 @@ struct AnniversaryEditorSheet: View {
                 }
 
             VStack(spacing: 0) {
-                Button {
-                    titleFocused = false
-                    datePickerShown = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("날짜")
-                            .font(.pretendard(17))
-                            .foregroundStyle(LinkerColor.textPrimary)
-                        Spacer()
-                        Text(anniversaryDateText(draft.date))
-                            .font(.pretendard(17))
-                            .foregroundStyle(LinkerColor.textSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(LinkerColor.chevron)
-                    }
-                    .frame(height: 52)
-                    .padding(.horizontal, 16)
-                    .contentShape(.rect)
+                // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업.
+                HStack(spacing: 6) {
+                    Text("날짜")
+                        .font(.pretendard(17))
+                        .foregroundStyle(LinkerColor.textPrimary)
+                    Spacer()
+                    AppDatePicker("날짜", selection: dateBinding, in: Self.dateRange())
                 }
-                .buttonStyle(.plain)
+                .frame(height: 52)
+                .padding(.horizontal, 16)
+                .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
 
                 Rectangle()
                     .fill(LinkerColor.separator)
@@ -112,12 +101,11 @@ struct AnniversaryEditorSheet: View {
         }
         .padding(16)
         .onAppear { if target == .new { titleFocused = true } }
-        .yearMonthDayPickerSheet(
-            isPresented: $datePickerShown,
-            date: draft.date.date,
-            in: Self.dateRange(),
-            onConfirm: { draft.date = CalendarDate($0) }
-        )
+    }
+
+    /// 날짜 피커 ↔ `draft.date`.
+    private var dateBinding: Binding<Date> {
+        Binding(get: { draft.date.date }, set: { draft.date = CalendarDate($0) })
     }
 
     /// 선택 범위: 1900-01-01 ~ (올해 + 100)-12-31 (Kotlin 과 같음).

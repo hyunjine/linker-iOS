@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 디데이 미설정 상태 (Kotlin `DdayEmptyScreen`, #329). 아이콘 · 안내 문구 · "디데이 설정하기" CTA → 날짜 피커 시트.
+/// 디데이 미설정 상태 (Kotlin `DdayEmptyScreen`, #329). 아이콘 · 안내 문구 · "디데이 설정하기" CTA → 달력 시트 (iOS 기본 `.graphical`, #472).
 struct DdayEmptyContent: View {
     /// 피커에서 날짜를 확정했을 때. 저장은 상위 (화면 모델) 몫.
     let onConfirmDate: (CalendarDate) -> Void
@@ -38,7 +38,7 @@ struct DdayEmptyContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.bottom, 40)
-        .yearMonthDayPickerSheet(
+        .calendarPickerSheet(
             isPresented: $pickerShown,
             date: today.date,
             in: ddayPickerRange(today: today),

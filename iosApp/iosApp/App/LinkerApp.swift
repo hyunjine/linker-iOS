@@ -27,6 +27,9 @@ struct LinkerApp: App {
         let session = SessionManager()
         _session = State(initialValue: session)
 
+        // 시각 피커 5분 단위 (#472). SwiftUI DatePicker 는 minuteInterval 을 노출하지 않는다.
+        AppDatePicker.configureAppearance()
+
         // 푸시 · 위젯 (#456): Firebase · 알림 delegate · silent push 처리기 (`widget_refresh`) 연결.
         // 권한 요청은 body 의 .task 에서 (앱 UI 가 뜬 뒤 묻는 게 자연스럽다).
         PushService.shared.configure(session: session)

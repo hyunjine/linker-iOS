@@ -63,7 +63,7 @@ struct DdayFilledContent: View {
                 .padding(.bottom, 24)
             }
         }
-        .yearMonthDayPickerSheet(
+        .calendarPickerSheet(
             isPresented: $pickerShown,
             date: filled.anchor.date,
             in: ddayPickerRange(today: filled.today),

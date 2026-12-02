@@ -10,13 +10,8 @@ struct CreateScheduleView: View {
     @Environment(MainModel.self) private var mainModel: MainModel?
     @State private var model: CreateScheduleModel
 
-    @State private var startDateSheet = false
-    @State private var endDateSheet = false
-    @State private var startTimeSheet = false
-    @State private var endTimeSheet = false
     @State private var repeatSheet = false
     @State private var reminderSheet = false
-    @State private var reminderTimeSheet = false
     @State private var saveScopeAlert = false
     @State private var deleteScopeAlert = false
     /// 단일 일정 · 할 일 삭제 확인 (#471). 반복 시리즈는 ``deleteScopeAlert`` 가 확인을 겸한다.
@@ -156,16 +151,30 @@ struct CreateScheduleView: View {
                         .padding(.vertical, 8)
                         FormDivider()
                     }
-                    FormRow(label: "시작일", value: Self.format(model.draft.startDate)) { open($startDateSheet) }
+                    // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 · 시각 팝업, 고르는 즉시 draft 에 반영.
+                    FormPickerRow(label: "시작일") {
+                        AppDatePicker("시작일", selection: startDateBinding, in: Self.minDate...Self.maxDate)
+                    }
                     FormDivider()
-                    FormRow(label: "종료일", value: Self.format(model.draft.endDate)) { open($endDateSheet) }
+                    FormPickerRow(label: "종료일") {
+                        AppDatePicker("종료일", selection: endDateBinding, in: model.draft.startDate.date...Self.maxDate)
+                    }
                     if model.draft.showsTimeRows {
                         FormDivider()
-                        FormRow(label: "시작 시각", value: HourMinuteText.editorLabel(model.draft.startTime)) { open($startTimeSheet) }
+                        FormPickerRow(label: "시작 시각") {
+                            AppDatePicker("시작 시각", selection: startTimeBinding, displayedComponents: .hourAndMinute)
+                        }
                         FormDivider()
-                        FormRow(label: "종료 시각", value: HourMinuteText.editorLabel(model.draft.endTime)) { open($endTimeSheet) }
+                        FormPickerRow(label: "종료 시각") {
+                            if let range = endTimeRange {
+                                AppDatePicker("종료 시각", selection: endTimeBinding, in: range, displayedComponents: .hourAndMinute)
+                            } else {
+                                AppDatePicker("종료 시각", selection: endTimeBinding, displayedComponents: .hourAndMinute)
+                            }
+                        }
                     }
                 }
+                .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
                 .disabled(!canEdit)
 
                 FormSection(label: "반복") {
@@ -183,11 +192,12 @@ struct CreateScheduleView: View {
                                 open($reminderSheet)
                             }
                         } else {
-                            FormRow(label: "알림", value: HourMinuteText.koreanClock(model.draft.reminderTime) ?? model.draft.reminderTime) {
-                                open($reminderTimeSheet)
+                            FormPickerRow(label: "알림") {
+                                AppDatePicker("알림 시각", selection: reminderTimeBinding, displayedComponents: .hourAndMinute)
                             }
                         }
                     }
+                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
                     .disabled(!canEdit)
                 }
 
@@ -226,6 +236,10 @@ struct CreateScheduleView: View {
             .padding(.bottom, 28)
         }
         .scrollDismissesKeyboard(.interactively)
+        // 종일 일정을 시간 일정으로 바꾸면 비어 있던 시각을 채운다 — 피커가 보여 주는 값이 저장되도록 (#472).
+        .onChange(of: model.draft.showsTimeRows, initial: true) { _, shows in
+            if shows { model.draft.fillMissingTimes() }
+        }
     }
 
     /// 내비게이션 제목. 상대방 일정은 읽기 전용이라 "일정 보기" (#471).
@@ -272,71 +286,92 @@ struct CreateScheduleView: View {
         router.pop()
     }
 
-    /// "2026. 9. 10."
-    private static func format(_ d: CalendarDate) -> String {
-        "\(d.year). \(d.month). \(d.day)."
+    // MARK: - 날짜 · 시각 바인딩 (#472)
+
+    /// 날짜 선택 하한.
+    private static let minDate = CalendarDate(year: 1900, month: 1, day: 1).date
+    /// 날짜 선택 상한 — 올해 + 100년 말일.
+    private static var maxDate: Date { CalendarDate(year: CalendarDate.today.year + 100, month: 12, day: 31).date }
+
+    /// 시각 피커가 쓰는 기준일 (날짜 부분은 의미 없음, 시 · 분만 읽는다).
+    private var timeReferenceDay: Date { Calendar.current.startOfDay(for: .now) }
+
+    /// 시작일. 종료일보다 뒤로 옮기면 종료일도 따라간다.
+    private var startDateBinding: Binding<Date> {
+        Binding(
+            get: { model.draft.startDate.date },
+            set: { picked in
+                let start = CalendarDate(picked)
+                model.draft.startDate = start
+                if model.draft.endDate < start { model.draft.endDate = start }
+            }
+        )
+    }
+
+    /// 종료일 (시작일 이상).
+    private var endDateBinding: Binding<Date> {
+        Binding(
+            get: { model.draft.endDate.date },
+            set: { model.draft.endDate = max(CalendarDate($0), model.draft.startDate) }
+        )
+    }
+
+    /// `"HH:mm"` 시각 바인딩. 비었거나 형식이 다르면 `fallback` 을 보여 준다.
+    ///
+    /// - Parameters:
+    ///   - get: 현재 `"HH:mm"`.
+    ///   - fallback: 표시용 기본 `"HH:mm"`.
+    ///   - set: 고른 `"HH:mm"` 반영.
+    /// - Returns: 기준일의 그 시각 `Date` 바인딩.
+    private func timeBinding(_ get: @escaping () -> String?, fallback: String, set: @escaping (String) -> Void) -> Binding<Date> {
+        let day = timeReferenceDay
+        return Binding(
+            get: { HourMinuteText.date(get(), on: day) ?? HourMinuteText.date(fallback, on: day) ?? day },
+            set: { set(HourMinuteText.string(from: $0)) }
+        )
+    }
+
+    /// 시작 시각. 같은 날 일정은 종료 시각도 같이 옮겨 길이를 유지한다 (#471).
+    private var startTimeBinding: Binding<Date> {
+        timeBinding({ model.draft.startTime }, fallback: "10:00") { model.draft.moveStartTime(to: $0) }
+    }
+
+    /// 종료 시각.
+    private var endTimeBinding: Binding<Date> {
+        timeBinding({ model.draft.endTime }, fallback: "11:00") { model.draft.endTime = $0 }
+    }
+
+    /// 종일 · 할 일 알림 시각.
+    private var reminderTimeBinding: Binding<Date> {
+        timeBinding({ model.draft.reminderTime }, fallback: ScheduleDraft.defaultTaskReminderTime) { model.draft.reminderTime = $0 }
+    }
+
+    /// 같은 날 일정이면 종료 시각은 시작 시각 ~ 23:55 만. 여러 날 일정은 제한 없음.
+    private var endTimeRange: ClosedRange<Date>? {
+        let day = timeReferenceDay
+        guard model.draft.startDate == model.draft.endDate,
+              let start = HourMinuteText.date(model.draft.startTime, on: day),
+              let last = HourMinuteText.date(HourMinuteText.format(totalMinutes: HourMinuteText.lastSlotOfDay), on: day)
+        else { return nil }
+        return start...max(start, last)
     }
 
     // MARK: - 시트
 
     private var sheets: some ViewModifier {
-        ScheduleSheets(
-            model: model,
-            startDateSheet: $startDateSheet,
-            endDateSheet: $endDateSheet,
-            startTimeSheet: $startTimeSheet,
-            endTimeSheet: $endTimeSheet,
-            repeatSheet: $repeatSheet,
-            reminderSheet: $reminderSheet,
-            reminderTimeSheet: $reminderTimeSheet
-        )
+        ScheduleSheets(model: model, repeatSheet: $repeatSheet, reminderSheet: $reminderSheet)
     }
 }
 
-/// 날짜 · 시각 · 반복 · 알림 선택 시트 묶음.
+/// 반복 · 알림 선택 시트 묶음. 날짜 · 시각은 폼 안의 iOS 기본 피커가 맡는다 (#472).
 private struct ScheduleSheets: ViewModifier {
     @Bindable var model: CreateScheduleModel
-    @Binding var startDateSheet: Bool
-    @Binding var endDateSheet: Bool
-    @Binding var startTimeSheet: Bool
-    @Binding var endTimeSheet: Bool
     @Binding var repeatSheet: Bool
     @Binding var reminderSheet: Bool
-    @Binding var reminderTimeSheet: Bool
 
     func body(content: Content) -> some View {
-        let maxDate = CalendarDate(year: CalendarDate.today.year + 100, month: 12, day: 31).date
         let draft = model.draft
         content
-            // 시작일을 종료일 뒤로 옮기면 종료일도 따라간다.
-            .yearMonthDayPickerSheet(
-                isPresented: $startDateSheet,
-                date: draft.startDate.date,
-                in: CalendarDate(year: 1900, month: 1, day: 1).date...maxDate
-            ) { picked in
-                let start = CalendarDate(picked)
-                model.draft.startDate = start
-                if model.draft.endDate < start { model.draft.endDate = start }
-            }
-            .yearMonthDayPickerSheet(
-                isPresented: $endDateSheet,
-                date: draft.endDate.date,
-                in: draft.startDate.date...maxDate
-            ) { picked in
-                model.draft.endDate = max(CalendarDate(picked), model.draft.startDate)
-            }
-            // 같은 날 일정은 종료 시각도 같이 옮겨 길이를 유지한다 (#471).
-            .timePickerSheet(isPresented: $startTimeSheet, time: draft.startTime) { picked in
-                model.draft.moveStartTime(to: picked)
-            }
-            // 같은 날이면 종료 시각은 시작 시각 이상만.
-            .timePickerSheet(
-                isPresented: $endTimeSheet,
-                time: draft.endTime,
-                minTime: draft.startDate == draft.endDate ? draft.startTime : nil
-            ) { picked in
-                model.draft.endTime = picked
-            }
             .appBottomSheet(isPresented: $repeatSheet, sizing: .detents([.large])) {
                 RepeatPickerSheet(current: draft.repeat, currentEndDate: draft.repeatEndDate, anchorDate: draft.startDate) { rule, end in
                     model.draft.repeat = rule
@@ -351,9 +386,6 @@ private struct ScheduleSheets: ViewModifier {
                 label: \.label
             ) { picked in
                 model.draft.reminderMinutesBefore = picked.minutesBefore
-            }
-            .timePickerSheet(isPresented: $reminderTimeSheet, time: draft.reminderTime) { picked in
-                model.draft.reminderTime = picked
             }
     }
 }
@@ -408,6 +440,24 @@ private struct FormRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 라벨 · iOS 기본 compact 피커 행 (#472). 피커가 탭 영역 · 값 표시를 맡는다.
+private struct FormPickerRow<Picker: View>: View {
+    let label: String
+    @ViewBuilder let picker: () -> Picker
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(.pretendard(17))
+                .foregroundStyle(LinkerColor.textPrimary)
+            Spacer(minLength: 12)
+            picker()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 }
 

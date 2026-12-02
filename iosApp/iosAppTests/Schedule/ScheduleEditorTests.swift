@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Linker
 
@@ -33,6 +34,48 @@ struct ScheduleEditorTests {
         d.moveStartTime(to: "15:00")
         #expect(d.startTime == "15:00")
         #expect(d.endTime == "09:00")
+    }
+
+    // MARK: - 시각 피커 바인딩 (#472)
+
+    @Test func hourMinuteRoundTripsThroughDate() throws {
+        let day = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 2)))
+        let date = try #require(HourMinuteText.date("14:25", on: day))
+        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        #expect(c.year == 2026 && c.month == 12 && c.day == 2)
+        #expect(c.hour == 14 && c.minute == 25)
+        #expect(HourMinuteText.string(from: date) == "14:25")
+        #expect(HourMinuteText.string(from: try #require(HourMinuteText.date("00:05", on: day))) == "00:05")
+    }
+
+    @Test func hourMinuteDateRejectsInvalidText() {
+        #expect(HourMinuteText.date(nil) == nil)
+        #expect(HourMinuteText.date("") == nil)
+        #expect(HourMinuteText.date("24:00") == nil)
+        #expect(HourMinuteText.date("ab:cd") == nil)
+    }
+
+    @Test func fillMissingTimesFillsEmptyTimedSchedule() throws {
+        var d = draft(start: nil, end: nil)
+        d.fillMissingTimes()
+        let start = try #require(d.startTime)
+        let end = try #require(d.endTime)
+        let startMinutes = try #require(HourMinuteText.minutes(start))
+        #expect(startMinutes % 5 == 0)
+        #expect(HourMinuteText.minutes(end) == min(startMinutes + 60, HourMinuteText.lastSlotOfDay))
+    }
+
+    @Test func fillMissingTimesKeepsExistingAndSkipsAllDay() {
+        var timed = draft(start: "10:00", end: nil)
+        timed.fillMissingTimes()
+        #expect(timed.startTime == "10:00")
+        #expect(timed.endTime == "11:00")
+
+        var allDay = draft(start: nil, end: nil)
+        allDay.allDay = true
+        allDay.fillMissingTimes()
+        #expect(allDay.startTime == nil)
+        #expect(allDay.endTime == nil)
     }
 
     @Test func repeatEndDefaultsPerKind() {

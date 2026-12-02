@@ -2,10 +2,10 @@ import SwiftUI
 
 /// 일정 반복 규칙 선택 시트 본문. Kotlin `RepeatPickerSheet.kt` 이식 (Figma "일정 반복 기능").
 ///
-/// 5개 옵션 (안 함 · 매일 · 매주 · 매월 · 매년) → 선택에 따른 세부 설정 (요일 · 날짜 · 월) → 종료 날짜 휠 → "완료".
+/// 5개 옵션 (안 함 · 매일 · 매주 · 매월 · 매년) → 선택에 따른 세부 설정 (요일 · 날짜 · 월) → 종료 날짜 (iOS 기본 피커) → "완료".
 /// 드래그 다운 · 스크림은 취소, "완료" 만 확정한다. 반복 없음이면 종료일은 nil 로 넘어간다.
 ///
-/// 종료일 기본값은 반복 종류별 기간 (``RepeatKind/defaultEndDate(from:)``) 이다 (#471). 사용자가 종료일 휠을 직접
+/// 종료일 기본값은 반복 종류별 기간 (``RepeatKind/defaultEndDate(from:)``) 이다 (#471). 사용자가 종료일을 직접
 /// 움직이기 전까지는 종류를 바꿀 때마다 그 종류의 기본값으로 따라간다. 이미 반복이 있던 일정은 저장된 종료일을 유지한다.
 struct RepeatPickerSheet: View {
     /// 기본값 산정 기준 (일정 시작일). 종료일 최소값이기도 하다.
@@ -38,7 +38,7 @@ struct RepeatPickerSheet: View {
         CalendarDate(year: anchor.year + 10, month: 12, day: 31)
     }
 
-    /// 휠 바인딩. 사용자가 움직이면 이후 종류 전환에도 종료일을 유지한다.
+    /// 종료일 피커 바인딩. 사용자가 고르면 이후 종류 전환에도 종료일을 유지한다.
     private var endDateBinding: Binding<Date> {
         Binding(
             get: { endDate },
@@ -64,15 +64,20 @@ struct RepeatPickerSheet: View {
                     subConfig
                     if rule != .none {
                         SectionDivider()
-                        SubHeader(text: "종료 날짜")
-                        DateWheelPicker(
-                            date: endDateBinding,
-                            mode: .date,
-                            minimum: anchorDate.date,
-                            maximum: Self.maximumEnd(anchorDate).date
-                        )
-                        .frame(height: 216)
-                        .padding(.horizontal, 16)
+                        // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업.
+                        HStack {
+                            Text("종료 날짜")
+                                .linkerFont(.body)
+                                .foregroundStyle(LinkerColor.textPrimary)
+                            Spacer(minLength: 12)
+                            AppDatePicker(
+                                "종료 날짜",
+                                selection: endDateBinding,
+                                in: anchorDate.date...Self.maximumEnd(anchorDate).date
+                            )
+                        }
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 12)
                     }
                 }
                 .padding(.bottom, 8)

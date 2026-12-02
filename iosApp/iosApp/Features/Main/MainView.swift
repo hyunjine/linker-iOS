@@ -51,14 +51,6 @@ struct MainView: View {
         .background(LinkerColor.surfaceGray)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .yearMonthPickerSheet(
-            isPresented: $pickerShown,
-            date: model.visibleMonth.firstDay.date,
-            in: CalendarDate(year: today.year - 100, month: 1, day: 1).date...CalendarDate(year: today.year + 100, month: 12, day: 1).date,
-            onConfirm: { picked in
-                pageID = YearMonth(CalendarDate(picked)).monthsSince(anchor)
-            }
-        )
         .task { model.start(session: session) }
         .onChange(of: pageID) { _, id in
             model.monthBecameVisible(anchor.plusMonths(id ?? 0))
@@ -69,6 +61,20 @@ struct MainView: View {
         .onChange(of: session.status.kind) { _, kind in
             if kind == .authenticated { model.onSessionAuthenticated() }
         }
+    }
+
+    /// 연 · 월 휠 범위 — 오늘 기준 ±100년 (페이저 범위와 같음).
+    private var pickerRange: ClosedRange<Date> {
+        let today = CalendarDate.today
+        return CalendarDate(year: today.year - 100, month: 1, day: 1).date...CalendarDate(year: today.year + 100, month: 12, day: 1).date
+    }
+
+    /// 연 · 월 휠 ↔ 페이저. 고른 달로 페이지를 옮긴다.
+    private var visibleMonthBinding: Binding<Date> {
+        Binding(
+            get: { model.visibleMonth.firstDay.date },
+            set: { pageID = YearMonth(CalendarDate($0)).monthsSince(anchor) }
+        )
     }
 
     @ToolbarContentBuilder
@@ -92,6 +98,14 @@ struct MainView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(model.visibleMonth.year)년 \(model.visibleMonth.month)월, 연 · 월 선택")
+            // iOS 기본 연 · 월 휠을 제목 아래 팝오버로 (#472). compact 날짜 피커처럼 휠이 멈추면 바로 그 달로 이동하고,
+            // 바깥을 탭하면 닫힌다 — 확정 버튼 없음.
+            .popover(isPresented: $pickerShown) {
+                YearMonthWheelPicker(selection: visibleMonthBinding, range: pickerRange)
+                    .frame(width: 300, height: 216)
+                    .padding(.horizontal, 8)
+                    .presentationCompactAdaptation(.popover)
+            }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
