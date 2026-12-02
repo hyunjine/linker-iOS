@@ -3,8 +3,8 @@ import SwiftUI
 /// 일정 등록 · 수정 화면. Kotlin `CreateScheduleScreen.kt` 이식 (Figma 2759:77318).
 ///
 /// 제목 → 공개 범위 (주체가 나일 때만) → 일정 유형 (할 일 / 일정) → 날짜 · 시각 → 반복 → 알림 → 일정 주체 (나 / 공동)
-/// → (수정 · 편집 가능 시) 일정 삭제. 상대방 일정은 읽기 전용 (저장 비활성 · 입력 잠금 · 삭제 숨김).
-/// 반복 시리즈 인스턴스는 저장 · 삭제 시 "이 스케줄만 / 이후 모든 반복" 을 묻는다.
+/// → (수정 · 편집 가능 시) 일정 삭제. 상대방 일정은 읽기 전용 ("일정 보기" · 저장 비활성 · 입력 잠금 · 삭제 숨김).
+/// 반복 시리즈 인스턴스는 저장 · 삭제 시 "이 스케줄만 / 이후 모든 반복" 을 묻고, 단일 삭제는 한 번 더 확인한다.
 struct CreateScheduleView: View {
     @Environment(AppRouter.self) private var router
     @Environment(MainModel.self) private var mainModel: MainModel?
@@ -19,6 +19,8 @@ struct CreateScheduleView: View {
     @State private var reminderTimeSheet = false
     @State private var saveScopeAlert = false
     @State private var deleteScopeAlert = false
+    /// 단일 일정 · 할 일 삭제 확인 (#471). 반복 시리즈는 ``deleteScopeAlert`` 가 확인을 겸한다.
+    @State private var deleteConfirmAlert = false
     @FocusState private var titleFocused: Bool
 
     /// - Parameters:
@@ -33,7 +35,7 @@ struct CreateScheduleView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: model.editing ? "일정 수정" : "일정 추가")
+            .appNavigationBar(title: navigationTitle)
             .toolbar {
                 if model.phase == .ready {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -65,6 +67,15 @@ struct CreateScheduleView: View {
                 actions: [
                     AlertAction("이 스케줄만", style: .destructive) { delete(.onlyThis) },
                     AlertAction("이후 모든 반복", style: .destructive) { delete(.thisAndFuture) },
+                    AlertAction("취소", style: .cancel),
+                ]
+            )
+            .appAlert(
+                model.draft.type == .task ? "할 일을 삭제할까요?" : "일정을 삭제할까요?",
+                isPresented: $deleteConfirmAlert,
+                message: "삭제하면 되돌릴 수 없어요.",
+                actions: [
+                    AlertAction("삭제", style: .destructive) { delete(nil) },
                     AlertAction("취소", style: .cancel),
                 ]
             )
@@ -180,15 +191,17 @@ struct CreateScheduleView: View {
                     .disabled(!canEdit)
                 }
 
-                // "상대방" 은 고를 수 없다 (파트너에게 일정을 배정할 권한 없음). 상대방 일정은 나로 보이되 잠긴다.
+                // "상대방" 은 고를 수 없다 (파트너에게 일정을 배정할 권한 없음). 상대방 일정 (읽기 전용) 만
+                // 보는 사람 관점 그대로 "상대방" 을 보여 준다 (#471).
                 FormSection(label: "일정 주체") {
-                    AppSegmentedControl([ScheduleOwner.me, .us], selection: ownerBinding) { $0.label }
+                    AppSegmentedControl(canEdit ? [ScheduleOwner.me, .us] : ScheduleOwner.allCases, selection: ownerBinding) { $0.label }
                         .disabled(!canEdit)
                 }
 
                 if model.editing && canEdit {
                     Button {
-                        if model.isSeriesEdit { deleteScopeAlert = true } else { delete(nil) }
+                        titleFocused = false
+                        if model.isSeriesEdit { deleteScopeAlert = true } else { deleteConfirmAlert = true }
                     } label: {
                         ZStack {
                             Text("일정 삭제")
@@ -215,10 +228,17 @@ struct CreateScheduleView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// 주체 세그먼트 바인딩. 상대방 일정은 나로 표시하고, 공동으로 바꾸면 비공개를 끈다.
+    /// 내비게이션 제목. 상대방 일정은 읽기 전용이라 "일정 보기" (#471).
+    private var navigationTitle: String {
+        if !model.editing { return "일정 추가" }
+        return model.canEdit ? "일정 수정" : "일정 보기"
+    }
+
+    /// 주체 세그먼트 바인딩. `draft.owner` 는 이미 보는 사람 관점 (`Schedule.ownerKind(forViewer:)`) 이다.
+    /// 편집 가능한데 상대방인 경우는 없지만 (편집 중 상대방은 고를 수 없음) 방어로 나로 보인다. 공동으로 바꾸면 비공개를 끈다.
     private var ownerBinding: Binding<ScheduleOwner> {
         Binding(
-            get: { model.draft.owner == .partner ? .me : model.draft.owner },
+            get: { model.canEdit && model.draft.owner == .partner ? .me : model.draft.owner },
             set: { owner in
                 guard model.canEdit else { return }
                 model.draft.owner = owner
@@ -305,13 +325,9 @@ private struct ScheduleSheets: ViewModifier {
             ) { picked in
                 model.draft.endDate = max(CalendarDate(picked), model.draft.startDate)
             }
-            // 같은 날 일정에서 종료 시각이 새 시작 시각보다 이르면 종료도 밀어준다.
+            // 같은 날 일정은 종료 시각도 같이 옮겨 길이를 유지한다 (#471).
             .timePickerSheet(isPresented: $startTimeSheet, time: draft.startTime) { picked in
-                if model.draft.startDate == model.draft.endDate, let end = model.draft.endTime,
-                   HourMinuteText.compare(end, picked) < 0 {
-                    model.draft.endTime = picked
-                }
-                model.draft.startTime = picked
+                model.draft.moveStartTime(to: picked)
             }
             // 같은 날이면 종료 시각은 시작 시각 이상만.
             .timePickerSheet(

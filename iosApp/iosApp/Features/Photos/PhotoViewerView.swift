@@ -8,6 +8,8 @@ import SwiftUI
 struct PhotoViewerView: View {
     @Environment(AppRouter.self) private var router
     @State private var model: PhotoViewerModel
+    /// 삭제 확인 알림 (#471).
+    @State private var confirmsDelete = false
     /// false 면 (프리뷰) 조회를 하지 않는다.
     private let live: Bool
 
@@ -62,6 +64,17 @@ struct PhotoViewerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinkerColor.surfaceGray)
         .appNavigationBar(title: "사진")
+        .appAlert(
+            "사진을 삭제할까요?",
+            isPresented: $confirmsDelete,
+            message: "삭제하면 되돌릴 수 없어요.",
+            actions: [
+                AlertAction("삭제", style: .destructive) {
+                    Task { await model.deleteCurrent { router.pop() } }
+                },
+                AlertAction("취소", style: .cancel),
+            ]
+        )
         .task {
             guard live else { return }
             await model.load()
@@ -83,7 +96,7 @@ struct PhotoViewerView: View {
             }
             if photo.deletable {
                 Button {
-                    Task { await model.deleteCurrent { router.pop() } }
+                    confirmsDelete = true
                 } label: {
                     Text(model.deleting ? "삭제 중…" : "사진 삭제")
                         .font(.pretendard(16, weight: .medium))

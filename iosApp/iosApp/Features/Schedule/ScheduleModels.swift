@@ -137,6 +137,23 @@ enum RepeatKind: CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// 반복 종료일 기본값. 종류마다 몇 건 ~ 십수 건이 생기는 기간으로 둔다 (#471).
+    ///
+    /// 시작일 그대로 두면 「매주」를 골라도 1건만 생기고, 일괄 1년 뒤로 두면 연도 휠을 놓쳤을 때 매일 반복이
+    /// 365건이 된다 (#159). 매일 · 매주는 짧게 잡아 실수해도 피해가 작게 한다.
+    ///
+    /// - Parameter anchor: 일정 시작일.
+    /// - Returns: 매일 1개월 · 매주 3개월 · 매월 1년 · 매년 5년 뒤. 반복 없음은 시작일.
+    func defaultEndDate(from anchor: CalendarDate) -> CalendarDate {
+        switch self {
+        case .none: anchor
+        case .daily: anchor.adding(months: 1)
+        case .weekly: anchor.adding(months: 3)
+        case .monthly: anchor.adding(years: 1)
+        case .yearly: anchor.adding(years: 5)
+        }
+    }
+
     /// 이 종류로 전환한 규칙. 같은 종류면 기존 서브값을 유지하고, 아니면 기준일로 기본값을 만든다.
     ///
     /// - Parameters:
@@ -194,6 +211,25 @@ struct ScheduleDraft: Hashable, Sendable {
     /// 종일 토글 노출 여부 — 일정 유형일 때.
     var showsAllDayToggle: Bool { type == .schedule }
 
+    /// 시작 시각을 바꾼다. 같은 날 일정이면 종료 시각도 같은 만큼 옮겨 기존 길이를 유지한다 (#471).
+    ///
+    /// 옮긴 종료가 자정을 넘으면 그날 마지막 칸 (23:55) 에 맞춘다 — 같은 날 일정은 종료 ≥ 시작이어야 하므로.
+    /// 여러 날 일정은 시작 · 종료 시각이 서로 다른 날이라 종료를 건드리지 않는다.
+    ///
+    /// - Parameter time: 새 시작 시각 `"HH:mm"`.
+    mutating func moveStartTime(to time: String) {
+        defer { startTime = time }
+        guard startDate == endDate, let newStart = HourMinuteText.minutes(time) else { return }
+        let lastSlot = HourMinuteText.lastSlotOfDay
+        if let oldStart = startTime.flatMap(HourMinuteText.minutes), let oldEnd = endTime.flatMap(HourMinuteText.minutes) {
+            let duration = max(oldEnd - oldStart, 0)
+            endTime = HourMinuteText.format(totalMinutes: min(newStart + duration, lastSlot))
+        } else if let end = endTime, HourMinuteText.compare(end, time) < 0 {
+            // 원래 시작이 없으면 길이를 알 수 없다 — 1시간짜리로 맞춘다.
+            endTime = HourMinuteText.format(totalMinutes: min(newStart + 60, lastSlot))
+        }
+    }
+
     /// 종일 · 할 일 알림 시각 기본값 (오전 9시).
     static let defaultTaskReminderTime = "09:00"
 
@@ -217,6 +253,9 @@ struct ScheduleDraft: Hashable, Sendable {
 
 /// `"HH:mm"` 문자열 도우미.
 enum HourMinuteText {
+    /// 하루 마지막 시각 칸 (23:55, 5분 스텝) 의 분 값.
+    static let lastSlotOfDay = 23 * 60 + 55
+
     /// 분 → `"HH:mm"`.
     ///
     /// - Parameter totalMinutes: 0 ... 1439.
