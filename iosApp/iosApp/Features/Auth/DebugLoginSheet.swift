@@ -13,7 +13,7 @@ struct DebugLoginSheet: View {
     let onDismiss: () -> Void
 
     // 매번 타이핑하지 않도록 Kotlin 과 같은 테스트 계정을 미리 채운다. Debug 빌드에서만 도달한다.
-    @State private var email = "test@linker.com"
+    @State private var email = "test1@linker.com"
     @State private var password = "1234"
 
     private var canSubmit: Bool {
