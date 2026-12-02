@@ -6,7 +6,7 @@ import MSAL
 /// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터를 environment 로 주입한다 (#447).
 ///
 /// 아래 Kotlin 브리지 (`import Shared`) 연결은 기능 이슈가 Swift 로 옮길 때까지 유지한다
-/// (로그인 #449 · 위젯 · 푸시 #456, 최종 제거 #457). Outlook 은 #455 에서 Swift 로 옮겼다.
+/// (위젯 · 푸시 #456, 최종 제거 #457). 로그인 (#449) · Outlook (#455) 은 Swift 로 옮겼다.
 @main
 struct LinkerApp: App {
     // 홈화면 · 잠금화면 위젯이 볼 오늘 일정 payload 를 앱이 write.
@@ -28,40 +28,13 @@ struct LinkerApp: App {
     @State private var outlook = OutlookLinkModel()
 
     init() {
-        // Debug 빌드에서만 테스트용 email/password 로그인 UI 를 노출하기 위한 플래그.
-        // Release 빌드에는 이 블록이 컴파일되지 않아 enabled=false 유지.
-        #if DEBUG
-        DebugConfig.shared.enabled = true
-        #endif
-
         // FCM: FirebaseApp.configure + Messaging/UNUserNotificationCenter delegate 세팅.
         // 실제 알림 권한 요청은 아래 onAppear 에서 (앱 UI 뜬 뒤에 물어보는 게 UX 상 자연스러움).
         LinkerPushBridge.shared.configure()
 
-        // Apple Sign-In 브리지. shared 의 AppleLoginClient 가 이 handler 를 호출 → AppleLoginProvider 위임.
-        AppleLoginBridge.shared.handler = { callback in
-            AppleLoginProvider.shared.signIn { result in
-                callback(result)
-            }
-        }
-
-        // GoogleSignIn 설정. GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
-        // 의 CLIENT_ID 를 그대로 재사용 — Firebase 콘솔에서 Google Auth 켜면 이 값이 자동 채워지므로.
-        if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
-           let plist = NSDictionary(contentsOfFile: path),
-           let clientID = plist["CLIENT_ID"] as? String {
-            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-            print("[GoogleLogin] configured clientID=\(clientID.prefix(24))…")
-        } else {
-            print("[GoogleLogin] GoogleService-Info.plist 에 CLIENT_ID 없음 — 재다운로드 필요")
-        }
-
-        // Google Sign-In 브리지. shared 의 GoogleLoginClient → GoogleLoginProvider (GIDSignIn).
-        GoogleLoginBridge.shared.handler = { callback in
-            GoogleLoginProvider.shared.signIn { result in
-                callback(result)
-            }
-        }
+        // GoogleSignIn 설정 (#449). GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
+        // 의 CLIENT_ID 를 그대로 재사용. Apple · Google 로그인은 Swift (Features/Auth) 가 직접 처리한다.
+        GoogleSignInProvider.configure()
 
         // Swift Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
         // Kotlin 쪽 클라이언트는 남은 브리지가 처음 쓸 때 lazy 초기화된다.

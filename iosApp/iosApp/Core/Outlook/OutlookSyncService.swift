@@ -74,7 +74,7 @@ final class OutlookSyncService {
 
     private func syncRangeLocked(from: String, to: String) async throws -> SyncResult? {
         guard let uid = schedules.client.auth.currentUser?.id,
-              let coupleId = try await schedules.myCoupleId(),
+              let coupleId = try await schedules.myCoupleID(),
               let account = await auth.currentAccount(),  // 연동 안 됨
               let myName = OutlookLocal.teamName           // 이름 미설정
         else { return nil }
