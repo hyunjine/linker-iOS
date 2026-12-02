@@ -34,7 +34,6 @@ struct ProfileFormView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var photoPickerShown = false
     @State private var nicknameSheetShown = false
-    @State private var birthDateSheetShown = false
     @State private var customColorSheetShown = false
 
     /// - Parameters:
@@ -103,11 +102,6 @@ struct ProfileFormView: View {
                 nicknameSheetShown = false
             }
         }
-        .yearMonthDayPickerSheet(
-            isPresented: $birthDateSheetShown,
-            date: birthDate,
-            in: ProfileFormatting.minBirthDate...Date.now
-        ) { birthDate = $0 }
         .customColorSheet(
             isPresented: $customColorSheetShown,
             initialHex: LinkerColor.calendarColor(for: colorID).rgbHexString()
@@ -178,9 +172,16 @@ struct ProfileFormView: View {
             LinkerColor.separator
                 .frame(height: 0.5)
                 .padding(.leading, 16)
-            InfoRow(label: "생년월일", value: ProfileFormatting.displayString(from: birthDate)) {
-                birthDateSheetShown = true
+            // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업. 미래 날짜는 고를 수 없다.
+            HStack(spacing: 6) {
+                Text("생년월일")
+                    .font(.pretendard(17))
+                    .foregroundStyle(LinkerColor.textPrimary)
+                Spacer(minLength: 12)
+                AppDatePicker("생년월일", selection: $birthDate, in: ProfileFormatting.minBirthDate...Date.now)
             }
+            .padding(.horizontal, 16)
+            .frame(height: 52)
         }
         .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
     }

@@ -28,10 +28,13 @@ import SwiftUI
 // │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill            │
 // │ Skeleton             │ SkeletonBar · SkeletonBox · .skeletonShimmer() ·             │
 // │                      │ withSkeletonMinDuration { }                                  │
-// │ TimePickerSheet      │ .timePickerSheet(isPresented:time:minTime:maxTime:onConfirm:)│
-// │ WheelPicker          │ WheelPicker(items:selectedIndex:) → Picker(.wheel)           │
-// │ YearMonth(Day)Picker │ .yearMonthPickerSheet / .yearMonthDayPickerSheet             │
-// │                      │ (DateWheelPicker = UIDatePicker 휠)                          │
+// │ TimePickerSheet ·    │ AppDatePicker(_:selection:in:displayedComponents:)           │
+// │ YearMonthDayPicker   │ → 네이티브 DatePicker(.compact), 5분 단위는 appearance (#472)│
+// │ (디데이 날짜 선택)   │ .calendarPickerSheet(isPresented:date:in:onConfirm:)         │
+// │                      │ → DatePicker(.graphical) + "완료"                            │
+// │ YearMonthPicker      │ YearMonthWheelPicker(selection:range:) → UIDatePicker        │
+// │                      │ .yearAndMonth 휠 (메인 캘린더 제목 팝오버)                   │
+// │ WheelPicker          │ (삭제, #472) 네이티브 피커로 대체                            │
 // └──────────────────────┴──────────────────────────────────────────────────────────────┘
 
 /// 카탈로그 한 페이지.
@@ -50,7 +53,7 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
     case skeleton
     /// 커스텀 색상.
     case customColor
-    /// 휠 피커 · 피커 시트.
+    /// 날짜 · 시각 피커 (iOS 기본).
     case pickers
     /// 바텀시트 · 알림창.
     case overlays
@@ -351,31 +354,14 @@ struct CustomColorCatalogPage: View {
     }
 }
 
-/// 휠 피커 · 피커 시트 페이지.
+/// 날짜 · 시각 피커 페이지 (#472). 모두 iOS 기본 피커.
 struct PickersCatalogPage: View {
-    /// 미리보기에서 열어 둘 시트.
-    enum Sheet {
-        /// 년 · 월.
-        case yearMonth
-        /// 년 · 월 · 일.
-        case yearMonthDay
-        /// 시각.
-        case time
-    }
-
-    @State private var yearIndex = 2
-    @State private var monthIndex = 7
     @State private var date = Date()
-    @State private var time = "14:30"
-    @State private var showYearMonth: Bool
-    @State private var showYearMonthDay: Bool
-    @State private var showTime: Bool
+    @State private var showCalendar: Bool
 
-    /// - Parameter presenting: 열어 둔 상태로 시작할 시트 (미리보기용).
-    init(presenting: Sheet? = nil) {
-        _showYearMonth = State(initialValue: presenting == .yearMonth)
-        _showYearMonthDay = State(initialValue: presenting == .yearMonthDay)
-        _showTime = State(initialValue: presenting == .time)
+    /// - Parameter presentingCalendar: 달력 시트를 열어 둔 상태로 시작 (미리보기용).
+    init(presentingCalendar: Bool = false) {
+        _showCalendar = State(initialValue: presentingCalendar)
     }
 
     private var range: ClosedRange<Date> {
@@ -387,21 +373,25 @@ struct PickersCatalogPage: View {
 
     var body: some View {
         CatalogScroll(background: LinkerColor.surfaceCard) {
-            CatalogHeader("WheelPicker × 2")
-            HStack(spacing: 0) {
-                WheelPicker(items: (2024...2030).map { "\($0)년" }, selectedIndex: $yearIndex)
-                WheelPicker(items: (1...12).map { "\($0)월" }, selectedIndex: $monthIndex)
+            CatalogHeader("AppDatePicker (.compact)")
+            HStack {
+                Text("날짜").font(.pretendard(17))
+                Spacer()
+                AppDatePicker("날짜", selection: $date, in: range)
             }
-            .padding(.horizontal, 40)
-            CatalogHeader("Picker sheets")
-            Text("\(date.formatted(date: .long, time: .omitted)) · \(time)").font(.pretendard(15))
-            PrimaryButton("년 · 월") { showYearMonth = true }
-            PrimaryButton("년 · 월 · 일") { showYearMonthDay = true }
-            PrimaryButton("시각 (09:00 ~ 18:00)") { showTime = true }
+            HStack {
+                Text("시각 (5분 단위)").font(.pretendard(17))
+                Spacer()
+                AppDatePicker("시각", selection: $date, displayedComponents: .hourAndMinute)
+            }
+            CatalogHeader("YearMonthWheelPicker")
+            YearMonthWheelPicker(selection: $date, range: range)
+                .frame(height: 216)
+            CatalogHeader(".calendarPickerSheet (.graphical)")
+            Text(date.formatted(date: .long, time: .shortened)).font(.pretendard(15))
+            PrimaryButton("달력 시트") { showCalendar = true }
         }
-        .yearMonthPickerSheet(isPresented: $showYearMonth, date: date, in: range) { date = $0 }
-        .yearMonthDayPickerSheet(isPresented: $showYearMonthDay, date: date, in: range) { date = $0 }
-        .timePickerSheet(isPresented: $showTime, time: time, minTime: "09:00", maxTime: "18:00") { time = $0 }
+        .calendarPickerSheet(isPresented: $showCalendar, date: date, in: range) { date = $0 }
     }
 }
 
@@ -506,7 +496,8 @@ struct DrawerCatalogPage: View {
 #Preview("Forms") { FormsCatalogPage() }
 #Preview("Skeleton") { SkeletonCatalogPage() }
 #Preview("Custom color sheet") { CustomColorCatalogPage(presented: true) }
-#Preview("Time picker sheet") { PickersCatalogPage(presenting: .time) }
+#Preview("Pickers") { PickersCatalogPage() }
+#Preview("Calendar sheet") { PickersCatalogPage(presentingCalendar: true) }
 #Preview("List sheet") { OverlaysCatalogPage(presenting: .list) }
 #Preview("Alert") { OverlaysCatalogPage(presenting: .alert) }
 #Preview("Drawer") { DrawerCatalogPage(open: true) }

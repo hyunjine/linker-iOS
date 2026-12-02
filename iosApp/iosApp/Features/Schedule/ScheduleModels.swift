@@ -230,6 +230,20 @@ struct ScheduleDraft: Hashable, Sendable {
         }
     }
 
+    /// 시각 행이 보이는데 시각이 비어 있으면 (종일 일정을 시간 일정으로 바꾼 경우 등) 기본값을 채운다 (#472).
+    ///
+    /// 시각 피커는 빈 값을 표시할 수 없어 기본값을 보여 주므로, 보이는 값과 저장 값이 같도록 draft 에도 넣는다.
+    /// 시작은 현재 시각 5분 올림, 종료는 시작 + 1시간 (자정을 넘으면 23:55).
+    mutating func fillMissingTimes() {
+        guard showsTimeRows else { return }
+        let start = startTime ?? ScheduleDraft.defaultStartTimeNow()
+        startTime = start
+        if endTime == nil {
+            let startMinutes = HourMinuteText.minutes(start) ?? 0
+            endTime = HourMinuteText.format(totalMinutes: min(startMinutes + 60, HourMinuteText.lastSlotOfDay))
+        }
+    }
+
     /// 종일 · 할 일 알림 시각 기본값 (오전 9시).
     static let defaultTaskReminderTime = "09:00"
 
@@ -274,6 +288,29 @@ enum HourMinuteText {
         return h * 60 + m
     }
 
+    /// `"HH:mm"` → 기준일의 그 시각 `Date` (시각 피커 바인딩용, #472). 형식이 다르면 nil.
+    ///
+    /// - Parameters:
+    ///   - text: `"HH:mm"`.
+    ///   - day: 날짜 부분으로 쓸 기준일. 기본 오늘.
+    ///   - calendar: 사용할 달력. 기본 현재 달력.
+    /// - Returns: 기준일의 그 시각.
+    static func date(_ text: String?, on day: Date = .now, calendar: Calendar = .current) -> Date? {
+        guard let text, let total = minutes(text), (0..<(24 * 60)).contains(total) else { return nil }
+        return calendar.date(bySettingHour: total / 60, minute: total % 60, second: 0, of: day)
+    }
+
+    /// `Date` 의 시 · 분 → `"HH:mm"` (#472).
+    ///
+    /// - Parameters:
+    ///   - date: 시각.
+    ///   - calendar: 사용할 달력. 기본 현재 달력.
+    /// - Returns: `"HH:mm"`.
+    static func string(from date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return format(totalMinutes: (c.hour ?? 0) * 60 + (c.minute ?? 0))
+    }
+
     /// 1시간 뒤 (24시간 wrap).
     ///
     /// - Parameter text: `"HH:mm"`.
@@ -307,18 +344,5 @@ enum HourMinuteText {
         default: ("오후", h - 12)
         }
         return "\(period) \(String(format: "%02d", hour12)):\(m)"
-    }
-
-    /// `"HH:mm"` → `"오후 2:05"` (시는 자릿수 그대로, 편집 화면 행 표기). nil · 공백은 "미설정".
-    ///
-    /// - Parameter text: `"HH:mm"`.
-    /// - Returns: 표시 문자열.
-    static func editorLabel(_ text: String?) -> String {
-        guard let text, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return "미설정" }
-        let p = text.split(separator: ":")
-        guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return text }
-        let ampm = h < 12 ? "오전" : "오후"
-        let h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h)
-        return "\(ampm) \(h12):\(String(format: "%02d", m))"
     }
 }

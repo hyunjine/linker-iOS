@@ -37,15 +37,6 @@ enum ProfileFormatting {
         return String(format: "%04d-%02d-%02d", c.year ?? 2000, c.month ?? 1, c.day ?? 1)
     }
 
-    /// 날짜 → 프로필 화면 표시 `yyyy. MM. dd.`.
-    ///
-    /// - Parameter date: 날짜.
-    /// - Returns: 표시 문자열.
-    static func displayString(from date: Date) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d. %02d. %02d.", c.year ?? 2000, c.month ?? 1, c.day ?? 1)
-    }
-
     /// DB `yyyy-MM-dd` → 파트너 카드 · 드로어 핸들 표시 `yyyy.MM.dd`. 형식이 틀리면 빈 문자열.
     ///
     /// - Parameter iso: `yyyy-MM-dd` 문자열.

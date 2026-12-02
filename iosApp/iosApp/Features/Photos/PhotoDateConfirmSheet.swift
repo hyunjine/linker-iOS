@@ -18,7 +18,8 @@ struct PhotoDateConfirmSheet: View {
 
     /// 고른 날짜. 시트를 새로 띄울 때마다 `initialDate` 로 시작한다 (시트 내용이 매번 새로 만들어진다).
     @State private var date: Date
-    @State private var showDatePicker = false
+    /// 피커 범위 기준 (Kotlin: 1900 ~ 기준 연도 + 100년). 고를 때마다 범위가 바뀌지 않게 처음 날짜로 고정한다.
+    private let initialDate: Date
 
     /// - Parameters:
     ///   - preview: 고른 사진 미리보기.
@@ -31,6 +32,7 @@ struct PhotoDateConfirmSheet: View {
         self.busy = busy
         self.failed = failed
         self.onConfirm = onConfirm
+        self.initialDate = initialDate
         _date = State(initialValue: initialDate)
     }
 
@@ -52,27 +54,17 @@ struct PhotoDateConfirmSheet: View {
                 .containerRelativeFrame(.horizontal) { width, _ in width * 0.7 }
                 .accessibilityLabel("고른 사진")
 
-            Button {
-                showDatePicker = true
-            } label: {
-                HStack(spacing: 6) {
-                    Text("날짜")
-                        .font(.pretendard(16, weight: .medium))
-                        .foregroundStyle(LinkerColor.textPrimary)
-                    Spacer()
-                    Text(PhotoDate.display(date))
-                        .font(.pretendard(16))
-                        .foregroundStyle(LinkerColor.textSecondary)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LinkerColor.chevron)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 52)
-                .background(LinkerColor.surfaceGray, in: .rect(cornerRadius: 14))
-                .contentShape(.rect)
+            // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업.
+            HStack(spacing: 6) {
+                Text("날짜")
+                    .font(.pretendard(16, weight: .medium))
+                    .foregroundStyle(LinkerColor.textPrimary)
+                Spacer()
+                AppDatePicker("날짜", selection: $date, in: PhotoDate.pickerRange(around: initialDate))
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .background(LinkerColor.surfaceGray, in: .rect(cornerRadius: 14))
             .disabled(busy)
 
             if failed {
@@ -88,12 +80,6 @@ struct PhotoDateConfirmSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 24)
-        .yearMonthDayPickerSheet(
-            isPresented: $showDatePicker,
-            date: date,
-            in: PhotoDate.pickerRange(around: date),
-            onConfirm: { date = $0 }
-        )
     }
 }
 
