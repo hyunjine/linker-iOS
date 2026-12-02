@@ -53,10 +53,8 @@ enum AppRoute: Hashable, Sendable {
 /// 메인 셸이 띄우는 시트. 화면 내부에서만 쓰는 시트는 그 화면이 직접 `.sheet` 로 관리하고,
 /// 여러 화면 · 드로어에서 여는 시트만 여기 둔다.
 enum AppSheet: Identifiable, Hashable, Sendable {
-    /// 캘린더 날짜 상세 (#450).
+    /// 캘린더 날짜 상세 (#450). 내용은 메인 셸의 `MainModel` (environment) 을 쓴다.
     case dayDetail(date: Date)
-    /// 연 · 월 선택 (#450).
-    case yearMonthPicker
 
     var id: Self { self }
 }

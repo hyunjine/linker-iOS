@@ -20,6 +20,9 @@ enum AppConfig {
     /// xcconfig `SUPABASE_PUBLISHABLE_KEY`.
     static let supabasePublishableKey: String = string(forInfoKey: "LinkerSupabasePublishableKey")
 
+    /// data.go.kr 특일정보 API 서비스 키 (URL 인코딩된 원본 그대로). xcconfig `HOLIDAY_API_KEY` (#450).
+    static let holidayAPIKey: String = string(forInfoKey: "LinkerHolidayApiKey")
+
     /// 앱 마케팅 버전 (`CFBundleShortVersionString`, xcconfig `MARKETING_VERSION`).
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""

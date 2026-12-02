@@ -4,7 +4,7 @@ import Observation
 /// 화면 이동 상태의 단일 출처. 최상위 단계 · 스택 · 시트 · 드로어를 갖는다.
 /// 앱에 하나만 두고 SwiftUI environment 로 주입한다 (`@Environment(AppRouter.self)`).
 ///
-/// 화면은 이동을 직접 하지 않고 이 타입의 메서드만 부른다 — 예: `router.push(.search)`, `router.present(.yearMonthPicker)`.
+/// 화면은 이동을 직접 하지 않고 이 타입의 메서드만 부른다 — 예: `router.push(.search)`, `router.present(.dayDetail(date:))`.
 @MainActor
 @Observable
 final class AppRouter {

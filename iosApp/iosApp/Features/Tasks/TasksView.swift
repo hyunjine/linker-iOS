@@ -7,6 +7,7 @@ import SwiftUI
 /// 편집 화면에서 돌아오면 조용히 다시 조회한다.
 struct TasksView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(MainModel.self) private var mainModel: MainModel?
     @State private var model: TasksModel
 
     /// - Parameter model: 화면 모델. 기본은 실제 조회 모델 (프리뷰에서 교체).
@@ -31,7 +32,10 @@ struct TasksView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(LinkerColor.surfaceGray)
         .appNavigationBar(title: "할 일 목록")
-        .task { await model.onAppear() }
+        .task {
+            model.onScheduleChanged = { [weak mainModel] in mainModel?.refreshSchedules() }
+            await model.onAppear()
+        }
     }
 
     // MARK: - 상태별 본문
@@ -58,7 +62,7 @@ struct TasksView: View {
     /// 한 장의 카드처럼 보이는 리스트. 체크로 빠지는 행은 페이드로 사라지고,
     /// 정렬을 바꾸면 행이 미끄러지는 대신 제자리에서 교차 페이드된다 (스크롤 위치 유지).
     private var taskList: some View {
-        let today = TaskDay.today
+        let today = CalendarDate.today
         let items = model.visibleItems
         return ScrollView {
             VStack(spacing: 0) {
@@ -234,7 +238,7 @@ private struct TasksErrorState: View {
 extension TasksModel {
     /// 프리뷰 · 화면 확인용 샘플 (Kotlin `TasksScreenPreview` 와 같은 구성, 날짜는 오늘 기준).
     static var sample: TasksModel {
-        let today = TaskDay.today
+        let today = CalendarDate.today
         return .preview(items: [
             Item(id: UUID(), title: "분리수거 배출", date: today, isDone: false),
             Item(id: UUID(), title: "병원 예약 확정 전화", date: today.adding(days: -1), isDone: false),

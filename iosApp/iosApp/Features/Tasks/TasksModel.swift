@@ -48,7 +48,7 @@ final class TasksModel {
         /// 제목.
         let title: String
         /// 할 일 날짜 (start_date).
-        let date: TaskDay
+        let date: CalendarDate
         /// 완료 여부. 어느 탭에 속할지 정한다.
         var isDone: Bool
     }
@@ -66,6 +66,8 @@ final class TasksModel {
 
     /// 한 번이라도 목록을 받아 왔는지. 이후 화면 복귀 (편집 후 등) 는 조용히 갱신한다.
     @ObservationIgnored private var hasLoaded = false
+    /// 완료 토글이 서버에 반영된 뒤 부른다 — 메인 달력 갱신용 (화면이 연결).
+    @ObservationIgnored var onScheduleChanged: (@MainActor () -> Void)?
     @ObservationIgnored private let schedules: SchedulesRepository
     @ObservationIgnored private let viewerID: @Sendable () -> UUID?
 
@@ -149,6 +151,7 @@ final class TasksModel {
             do {
                 try await schedules.setTaskDone(id: id, done: done)
                 WidgetSync.refresh()
+                onScheduleChanged?()
             } catch {
                 print("[Tasks] setTaskDone 실패: \(error)")
                 if let i = items.firstIndex(where: { $0.id == id }) { items[i] = before }
@@ -161,14 +164,14 @@ final class TasksModel {
     /// - Returns: 남은 일 + 끝낸 일.
     private func fetchItems() async throws -> [Item] {
         let schedules = schedules
-        async let open = schedules.listOpenTasks(upTo: TaskDay.today.isoString)
+        async let open = schedules.listOpenTasks(upTo: CalendarDate.today.iso)
         async let done = schedules.listDoneTasks()
         let rows = try await open + done
         let viewer = viewerID()
         return rows
             .filter { $0.ownerKind(forViewer: viewer) != "partner" }
             .compactMap { row in
-                guard let day = TaskDay(isoString: row.startDate) else { return nil }
+                guard let day = CalendarDate(iso: row.startDate) else { return nil }
                 return Item(id: row.id, title: row.title, date: day, isDone: row.isDone)
             }
     }
@@ -192,64 +195,12 @@ final class TasksModel {
     #endif
 }
 
-/// 시간대 없는 날짜 (Kotlin `LocalDate`). `yyyy-MM-dd` 문자열과 오간다.
-struct TaskDay: Hashable, Comparable, Sendable {
-    let year: Int
-    let month: Int
-    let day: Int
-
-    /// 기기 시간대 기준 오늘.
-    static var today: TaskDay {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        return TaskDay(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)
-    }
-
-    /// - Parameters:
-    ///   - year: 연.
-    ///   - month: 월 (1–12).
-    ///   - day: 일.
-    init(year: Int, month: Int, day: Int) {
-        self.year = year
-        self.month = month
-        self.day = day
-    }
-
-    /// `yyyy-MM-dd` 문자열에서 만든다. 형식이 다르면 nil.
-    ///
-    /// - Parameter isoString: DB 날짜 문자열.
-    init?(isoString: String) {
-        let parts = isoString.prefix(10).split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        self.init(year: parts[0], month: parts[1], day: parts[2])
-    }
-
-    /// `yyyy-MM-dd`.
-    var isoString: String {
-        String(format: "%04d-%02d-%02d", year, month, day)
-    }
-
-    /// 며칠 더한 날짜.
-    ///
-    /// - Parameter days: 더할 일수 (음수면 과거).
-    /// - Returns: 결과 날짜.
-    func adding(days: Int) -> TaskDay {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let base = calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? Date()
-        let moved = calendar.date(byAdding: .day, value: days, to: base) ?? base
-        let c = calendar.dateComponents([.year, .month, .day], from: moved)
-        return TaskDay(year: c.year ?? year, month: c.month ?? month, day: c.day ?? day)
-    }
-
-    static func < (lhs: TaskDay, rhs: TaskDay) -> Bool {
-        (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
-    }
-
+extension CalendarDate {
     /// 행 우측 날짜 라벨. 오늘 · 어제 · 내일은 단어로, 올해는 `M.d`, 다른 해는 `yy.M.d`.
     ///
     /// - Parameter today: 기준일.
     /// - Returns: 표시 문자열.
-    func label(relativeTo today: TaskDay) -> String {
+    func label(relativeTo today: CalendarDate) -> String {
         switch self {
         case today: return "오늘"
         case today.adding(days: -1): return "어제"
