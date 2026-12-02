@@ -32,6 +32,7 @@ struct CoupleJoinView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(model.linking ? "연결 중…" : "연결하기", action: link)
+                .disabled(!canLink)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
         }

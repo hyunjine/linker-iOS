@@ -5,8 +5,9 @@ import SwiftUI
 
 /// 화면 하단 CTA 로 쓰는 주 액션 버튼 (Compose `PrimaryButton`).
 ///
-/// iOS 26 `.glassProminent` 버튼 스타일을 앱 파랑 (``LinkerColor/primaryBlue``) 으로 틴트하고, 폭은 가득 채운다.
-/// 높이 52pt · 모서리 16pt 로 기존 앱의 시각 규격을 유지한다.
+/// Figma 네이티브 키트 `Button - Liquid Glass - Text` (Size=Large · Style=Glass Prominent) 대응 (#498).
+/// iOS 26 `.glassProminent` + `.controlSize(.large)` + 캡슐 모양 네이티브 버튼을 앱 파랑 (``LinkerColor/primaryBlue``)
+/// 으로 틴트하고, 폭은 가득 채운다. 비활성은 호출부의 `.disabled(_:)` 로 시스템 비활성 (회색 글래스) 이 된다.
 struct PrimaryButton: View {
     /// 버튼 라벨.
     let title: String
@@ -24,14 +25,57 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.linker(17, weight: .semibold))
-                .foregroundStyle(LinkerColor.onPrimary)
-                .frame(maxWidth: .infinity, minHeight: 24)
+                .font(.linker(17, weight: .medium))
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glassProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 16))
+        .buttonBorderShape(.capsule)
         .controlSize(.large)
         .tint(LinkerColor.primaryBlue)
+    }
+}
+
+/// 파괴적 액션 (삭제 등) 용 전체 폭 글래스 버튼.
+///
+/// Figma 네이티브 키트 `Button - Liquid Glass - Text` (Size=Large · Style=Glass · 빨간 라벨) 대응 (#498).
+/// `Button(role: .destructive)` + `.glass` + `.controlSize(.large)` + 캡슐. `.glass` 스타일은 role 만으로 라벨을
+/// 빨갛게 칠하지 않아 ``LinkerColor/destructiveRed`` 를 직접 입히고, 비활성일 때는 회색 (``LinkerColor/textSecondary``) 으로 둔다.
+/// 로딩 중에는 라벨 자리를 유지한 채 인디케이터를 겹쳐 그려 높이가 튀지 않는다.
+struct DestructiveButton: View {
+    /// 버튼 라벨.
+    let title: String
+    /// `true` 면 라벨 대신 인디케이터를 표시한다. 탭 차단은 호출부의 `.disabled(_:)` 로 한다.
+    var loading: Bool = false
+    /// 탭 콜백.
+    let action: () -> Void
+
+    /// 상위 `.disabled(_:)` 반영. 비활성이면 라벨을 회색으로.
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// - Parameters:
+    ///   - title: 버튼 라벨.
+    ///   - loading: `true` 면 라벨 대신 인디케이터.
+    ///   - action: 탭 콜백.
+    init(_ title: String, loading: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.loading = loading
+        self.action = action
+    }
+
+    var body: some View {
+        Button(role: .destructive, action: action) {
+            Text(title)
+                .font(.linker(17, weight: .medium))
+                .foregroundStyle(isEnabled ? LinkerColor.destructiveRed : LinkerColor.textSecondary)
+                .opacity(loading ? 0 : 1)
+                .overlay {
+                    if loading { ProgressView().tint(LinkerColor.destructiveRed).controlSize(.small) }
+                }
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
     }
 }
 
@@ -151,6 +195,9 @@ private struct SaveActionPillStyle: ButtonStyle {
             SaveActionPill(label: "저장", loading: true) {}
         }
         PrimaryButton("완료") {}
+        PrimaryButton("완료") {}.disabled(true)
+        DestructiveButton("일정 삭제") {}
+        DestructiveButton("일정 삭제", loading: true) {}
     }
     .padding(16)
     .frame(maxHeight: .infinity)

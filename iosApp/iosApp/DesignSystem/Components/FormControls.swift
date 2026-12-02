@@ -43,56 +43,6 @@ struct AppInputCard: View {
     }
 }
 
-/// 검색용 40pt 텍스트필드 (Compose `AppSearchField`). 값이 있으면 박스 안 우측에 지우기 (⊗) 버튼.
-///
-/// 내비게이션 바에 붙는 검색이면 네이티브 `.searchable` 을 우선 고려한다. 이 컴포넌트는 커스텀 상단 바 안에 넣는 용도.
-struct AppSearchField: View {
-    /// 입력 값 바인딩. 지우기 버튼은 이 값을 빈 문자열로 만든다.
-    @Binding var text: String
-    /// 값이 비었을 때 회색 힌트.
-    var placeholder: String = "제목 검색"
-    /// `true` 면 나타날 때 자동 포커스.
-    var autoFocus: Bool = true
-    /// 키보드 검색 (return) 탭 콜백.
-    var onSubmit: () -> Void = {}
-
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            TextField(
-                "",
-                text: $text,
-                prompt: Text(placeholder).foregroundStyle(LinkerColor.textSecondary)
-            )
-            .font(.linker(15))
-            .foregroundStyle(LinkerColor.textPrimary)
-            .tint(LinkerColor.textPrimary)
-            .submitLabel(.search)
-            .onSubmit(onSubmit)
-            .focused($focused)
-
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(LinkerColor.textSecondary)
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("지우기")
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .frame(height: 40)
-        .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
-        .onAppear { if autoFocus { focused = true } }
-    }
-}
-
 /// 앱 공통 스위치 (Compose `AppSwitch`). 네이티브 `Toggle` 에 앱 파랑 틴트 + selection 햅틱.
 ///
 /// Compose 쪽은 Material 스위치의 thumb 확대 애니메이션을 피하려 UISwitch 를 직접 그렸지만,
@@ -170,14 +120,12 @@ struct SectionLabel: View {
 #Preview("Form controls") {
     @Previewable @State var nickname = "현진"
     @Previewable @State var code = ""
-    @Previewable @State var query = "데이트"
     @Previewable @State var on = true
     @Previewable @State var tab = "월"
     VStack(spacing: 12) {
         SectionLabel("프로필")
         AppInputCard(label: "닉네임", text: $nickname, placeholder: "닉네임")
         AppInputCard(label: "초대코드", text: $code, placeholder: "ABC123")
-        AppSearchField(text: $query, autoFocus: false)
         AppSwitch(isOn: $on)
         AppSegmentedControl(["월", "주", "일"], selection: $tab) { $0 }
     }
