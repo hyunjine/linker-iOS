@@ -321,7 +321,8 @@ final class MainModel {
     func toggleTaskDone(id: UUID, done: Bool) async -> Bool {
         do {
             try await schedules.setTaskDone(id: id, done: done)
-            WidgetSync.refresh()
+            WidgetSync.requestRefresh()
+            refreshSchedules()
             return true
         } catch {
             print("[Schedule] setTaskDone 실패: \(error)")
@@ -348,7 +349,7 @@ final class MainModel {
         let handlers = CoupleRealtimeHandlers(
             onSchedulesChanged: { [weak self] in
                 self?.refreshSchedules()
-                WidgetSync.refresh()  // 파트너 변경도 오늘 위젯에 반영
+                WidgetSync.requestRefresh()  // 파트너 변경도 오늘 위젯에 반영
             },
             onAnniversariesChanged: { [weak self] in self?.loadAnniversaries() },
             onPhotosChanged: { [weak self] in self?.photoRevision += 1 },

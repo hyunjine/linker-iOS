@@ -30,7 +30,10 @@ struct MainShellView: View {
             mainModel.coupleDidChange()
         }
         // Outlook 재택 미러 동기화 · 해제 (#455) → 달력 재조회.
-        .onChange(of: outlook.mirrorRevision) { mainModel.refreshSchedules() }
+        .onChange(of: outlook.mirrorRevision) {
+            mainModel.refreshSchedules()
+            WidgetSync.requestRefresh()
+        }
         .onDisappear { mainModel.stop() }
     }
 }

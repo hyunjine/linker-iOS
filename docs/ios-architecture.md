@@ -13,17 +13,23 @@
 | --- | --- |
 | `App/` | 진입점 (`LinkerApp`), 루트 (`RootView`) |
 | `App/Routing/` | `RootPhase` · `AppRoute` · `AppSheet` · `AppRouter` · route → 화면 매핑 · 부트스트랩 (`AppBootstrapper`) |
-| `App/Shell/` | 메인 셸 (NavigationStack + 드로어 + 시트), 온보딩 셸, 임시 `PlaceholderScreen` |
+| `App/Shell/` | 메인 셸 (NavigationStack + 드로어 + 시트, `MainModel` 소유), 온보딩 셸 |
 | `Core/Config/` | `AppConfig` — Info.plist 로 주입된 설정값 |
 | `Core/Supabase/` | `SupabaseProvider.client` — 앱 공유 클라이언트 |
 | `Core/Session/` | `SessionManager` (세션 상태 · 검사 · 포그라운드 처리), `SessionPolicy` (순수 판정 규칙) |
 | `Core/Concurrency/` | `withTimeout` 등 동시성 도우미 |
+| `Core/Date/` | `CalendarDate` — 시간대 없는 날짜 (`yyyy-MM-dd`) |
+| `Core/Events/` | 화면 간 재조회 신호 (`linkerProfileDidChange` · `linkerCoupleDidChange`) |
+| `Core/Push/` | `PushService` (FCM · 권한 · 기기 등록 · 알림 탭), `SilentPushHandlers` (silent push 종류별 처리기) |
+| `Core/Widget/` | `WidgetSync` · `WidgetPayloadBuilder` — App Group 위젯 payload |
+| `Core/DeepLink/` | 알림 · 위젯 탭 딥링크 (`DeepLinkCenter`) |
+| `Core/Outlook/` | MSAL · Graph · 재택 미러 동기화 (`OutlookSyncService`, `OutlookBackgroundSync`) |
 | `Data/Models/` | DB row 와 1:1 인 `Codable` 모델 |
 | `Data/Repositories/` | 테이블 · RPC 단위 Repository |
 | `Features/<Name>/` | 기능 화면 (`<Name>View`) + 화면 모델 (`<Name>Model`) |
 | `DesignSystem/` | 색 · 폰트 · Liquid Glass 컴포넌트 (#448 소유) |
 
-루트에 남은 `AppDelegate` · `LinkerPushBridge` · `WidgetSync` 는 Kotlin 브리지 (`import Shared`) 다. 담당 기능 이슈가 Swift 로 옮기며 `Features/` · `Core/` 로 이동하고, #457 에서 Kotlin 이 빠진다.
+앱 코드는 더 이상 Kotlin (`import Shared`) 을 부르지 않는다 (#449–#456). 빌드에 남은 Kotlin 프레임워크 · gradle 단계는 #457 에서 뺀다.
 
 ## 설정값 흐름
 
@@ -51,7 +57,6 @@ iosApp/Configuration/Config.xcconfig  (+ gitignore 된 Local.xcconfig 가 있으
 - 환경에서 꺼내 메서드만 부른다: `@Environment(AppRouter.self) var router` → `router.push(.search)`, `router.present(.dayDetail(date:))`, `router.openDrawer()`, `router.goHome()`.
 - 새 화면: `AppRoute` 에 case 추가 → `AppRoute+Destination.swift` switch 에 한 줄 → `Features/<Name>/<Name>View.swift`. 연관값은 id · 날짜처럼 다시 조회할 키만.
 - 여러 곳에서 여는 시트만 `AppSheet` 에 둔다. 한 화면 안의 시트 · 다이얼로그는 그 화면의 `.sheet` 로.
-- 기능 이슈는 자기 `Features/<Name>/` 의 placeholder 파일 (`PlaceholderScreen` 사용) 을 실제 화면으로 바꾼다. 모든 placeholder 가 사라지면 `PlaceholderScreen` 을 지운다.
 
 ## 데이터 패턴
 

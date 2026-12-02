@@ -150,7 +150,7 @@ final class TasksModel {
         Task {
             do {
                 try await schedules.setTaskDone(id: id, done: done)
-                WidgetSync.refresh()
+                WidgetSync.requestRefresh()
                 onScheduleChanged?()
             } catch {
                 print("[Tasks] setTaskDone 실패: \(error)")

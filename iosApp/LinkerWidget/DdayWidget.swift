@@ -97,6 +97,8 @@ struct DdayHomeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DdayProvider()) { entry in
             DdayHomeView(entry: entry)
+                // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/dday"))
                 .containerBackground(for: .widget) { Color.white }
         }
         .configurationDisplayName("디데이")
@@ -112,6 +114,8 @@ struct DdayLockWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DdayProvider()) { entry in
             DdayLockView(entry: entry)
+                // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/dday"))
                 .containerBackground(for: .widget) { Color.clear }
         }
         .configurationDisplayName("디데이")

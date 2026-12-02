@@ -42,7 +42,7 @@ struct SchedulesRepository: Sendable {
     /// - Parameter id: schedules.id.
     /// - Returns: draft. 없거나 RLS 로 안 보이면 nil.
     func draft(id: UUID) async throws -> ScheduleDraft? {
-        guard let row = try await row(id: id) else { return nil }
+        guard let row = try await schedule(id: id) else { return nil }
         let repeatRow = try await repeatRow(scheduleID: id)
         let rule = repeatRow?.rule ?? .none
         let endDate = repeatRow?.endsAt.flatMap { CalendarDate(iso: $0) }
@@ -152,7 +152,7 @@ struct SchedulesRepository: Sendable {
         let oldRepeatRow = oldSeriesID == nil ? nil : try await repeatRow(scheduleID: id)
         let oldRepeat = oldRepeatRow?.rule ?? .none
         let oldEndDate = oldRepeatRow?.endsAt.flatMap { CalendarDate(iso: $0) }
-        let oldIsPrivate = try await row(id: id)?.isPrivate ?? false
+        let oldIsPrivate = try await schedule(id: id)?.isPrivate ?? false
         let ruleChanged = oldRepeat != draft.repeat || oldEndDate != draft.repeatEndDate
         let privateTransition = !oldIsPrivate && draft.isPrivate
 
@@ -207,7 +207,7 @@ struct SchedulesRepository: Sendable {
     /// - Returns: 대표 row id.
     @discardableResult
     func updateThisAndFuture(id: UUID, draft: ScheduleDraft) async throws -> UUID {
-        guard let oldRow = try await row(id: id) else { return id }
+        guard let oldRow = try await schedule(id: id) else { return id }
         guard let seriesID = oldRow.seriesID else { return try await update(id: id, draft: draft) }
         let (coupleID, uid) = try await requireCoupleAndUser()
 
@@ -254,7 +254,7 @@ struct SchedulesRepository: Sendable {
     ///
     /// - Parameter id: schedules.id.
     func deleteThisAndFuture(id: UUID) async throws {
-        guard let row = try await row(id: id) else { return }
+        guard let row = try await schedule(id: id) else { return }
         guard let seriesID = row.seriesID else {
             try await deleteRow(id: id)
             return
@@ -308,7 +308,11 @@ struct SchedulesRepository: Sendable {
         return (coupleID, uid)
     }
 
-    private func row(id: UUID) async throws -> Schedule? {
+    /// id 로 스케줄 한 건. 없거나 RLS 로 안 보이면 (삭제 · 다른 커플) nil.
+    ///
+    /// - Parameter id: schedules.id.
+    /// - Returns: 스케줄 row.
+    func schedule(id: UUID) async throws -> Schedule? {
         let rows: [Schedule] = try await client.from("schedules").select().eq("id", value: id).limit(1).execute().value
         return rows.first
     }

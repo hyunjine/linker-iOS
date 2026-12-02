@@ -39,7 +39,7 @@ struct ProfileEditView: View {
                 Task {
                     if await model.save(values) {
                         // 캘린더 색이 바뀌었을 수 있어 오늘 위젯 payload 도 새로 만든다 (#246).
-                        WidgetSync.refresh()
+                        WidgetSync.requestRefresh()
                         NotificationCenter.default.post(name: .linkerProfileDidChange, object: nil)
                         router.pop()
                     }

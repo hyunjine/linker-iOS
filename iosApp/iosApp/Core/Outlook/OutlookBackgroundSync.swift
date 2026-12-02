@@ -6,7 +6,7 @@ import Foundation
 /// (`send-outlook-sync-push`) 가 30분마다 연동 유저 기기를 깨우고 기기가 ``OutlookSyncService/syncRange(from:to:)``
 /// 를 그대로 돌린다. 사용자에게 보이는 알림은 없다 (`content-available` 백그라운드 push).
 ///
-/// 진입: `AppDelegate` → `LinkerPushBridge.handleRemoteNotification` → ``run(session:)`` → (성공 시 위젯 갱신) → completionHandler.
+/// 진입: `AppDelegate` → ``SilentPushHandlers`` (`outlook_sync`, `LinkerApp` 에서 등록) → ``run(session:)`` → (성공 시 위젯 갱신) → completionHandler.
 /// 전체를 ``timeout`` 안에 끝낸다 — iOS 는 silent push 에 약 30초만 주고, 넘기면 이후 push 를 throttle 한다.
 enum OutlookBackgroundSync {
 

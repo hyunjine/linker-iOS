@@ -1,25 +1,21 @@
 import SwiftUI
-import Shared
 import GoogleSignIn
 import MSAL
 
-/// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터를 environment 로 주입한다 (#447).
+/// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터 · Outlook 연동 상태를 environment 로 주입한다 (#447).
 ///
-/// 아래 Kotlin 브리지 (`import Shared`) 연결은 기능 이슈가 Swift 로 옮길 때까지 유지한다
-/// (위젯 · 푸시 #456, 최종 제거 #457). 로그인 (#449) · Outlook (#455) 은 Swift 로 옮겼다.
+/// 로그인 (#449) · Outlook (#455) · 위젯 · 푸시 (#456) 는 모두 Swift 로 옮겼다 — 앱 코드는 Kotlin (`Shared`) 을 부르지 않는다.
 @main
 struct LinkerApp: App {
-    // 홈화면 · 잠금화면 위젯이 볼 오늘 일정 payload 를 앱이 write.
-    // scenePhase 변화 감지에 필요.
+    // 포그라운드 복귀 시 위젯 갱신 · 기기 등록에 필요.
     @Environment(\.scenePhase) private var scenePhase
 
-    // SwiftUI @main 은 기본적으로 UIApplicationDelegate 콜백을 못 받음.
-    // #194 silent push (자정 위젯 refresh) 처리에 didReceiveRemoteNotification 이
-    // 필요해 얇은 AppDelegate 를 붙임.
+    // APNs 토큰 · silent push (자정 위젯 갱신 #194 · Outlook sync #420) 콜백용 얇은 AppDelegate.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// 로그인 세션 상태. 생성 즉시 저장 세션 복원 · auth 이벤트 구독을 시작한다.
-    @State private var session = SessionManager()
+    /// 화면 밖 (위젯 · 푸시 · Outlook 백그라운드 sync) 에서도 쓰므로 init 에서 한 번 만들어 연결한다.
+    @State private var session: SessionManager
 
     /// 화면 이동 상태.
     @State private var router = AppRouter()
@@ -28,28 +24,35 @@ struct LinkerApp: App {
     @State private var outlook = OutlookLinkModel()
 
     init() {
-        // FCM: FirebaseApp.configure + Messaging/UNUserNotificationCenter delegate 세팅.
-        // 실제 알림 권한 요청은 아래 onAppear 에서 (앱 UI 뜬 뒤에 물어보는 게 UX 상 자연스러움).
-        LinkerPushBridge.shared.configure()
+        let session = SessionManager()
+        _session = State(initialValue: session)
+
+        // 푸시 · 위젯 (#456): Firebase · 알림 delegate · silent push 처리기 (`widget_refresh`) 연결.
+        // 권한 요청은 body 의 .task 에서 (앱 UI 가 뜬 뒤 묻는 게 자연스럽다).
+        PushService.shared.configure(session: session)
+        WidgetSync.configure(session: session)
+
+        // Outlook 30분 sync silent push (#420 · #455). 사용자 알림 없이 미러만 갱신하고, 바뀌었으면 위젯도 갱신한다.
+        SilentPushHandlers.register("outlook_sync") { _ in
+            switch await OutlookBackgroundSync.run(session: session) {
+            case .synced:
+                // 위젯 결과와 무관하게 sync 는 newData.
+                _ = await WidgetSync.refresh()
+                return .newData
+            case .skipped:
+                return .noData
+            case .failed:
+                return .failed
+            }
+        }
 
         // GoogleSignIn 설정 (#449). GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
         // 의 CLIENT_ID 를 그대로 재사용. Apple · Google 로그인은 Swift (Features/Auth) 가 직접 처리한다.
         GoogleSignInProvider.configure()
 
-        // Swift Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
-        // Kotlin 쪽 클라이언트는 남은 브리지가 처음 쓸 때 lazy 초기화된다.
+        // Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
         _ = SupabaseProvider.client
         print("[Supabase] host = \(AppConfig.supabaseURL.host() ?? "?")")
-
-        // shared → 위젯 refresh 브리지. 스케줄 CRUD 성공 후 CreateScheduleViewModel /
-        // MainViewModel.toggleTaskDone 이 이 handler 를 호출 → 앱이 foreground 에 있어도 즉시 반영.
-        WidgetBridge.shared.handler = { WidgetSync.refresh() }
-
-        // shared → FCM device 등록 브리지 (#317). shared App.kt 의 LaunchedEffect(status) 가
-        // SessionStatus.Authenticated 진입 시 ensureCurrentDeviceRegistered() 호출 → 여기서
-        // 위임해 캐시된 FCM 토큰을 user_devices 에 upsert. 한 앱 세션 안 계정 스왑 케이스
-        // (test1 로그아웃 → test2 로그인) 커버.
-        PushBridge.shared.handler = { LinkerPushBridge.shared.ensureFcmTokenRegistered() }
     }
 
     var body: some Scene {
@@ -62,6 +65,11 @@ struct LinkerApp: App {
                 // 디자인 시스템 팔레트 (LinkerColor) 는 라이트 전용 — 다크 모드에서도 라이트로 고정 (#448).
                 .preferredColorScheme(.light)
                 .onOpenURL { url in
+                    // 위젯 탭 (`linker://widget/...`, #456) → 메인에서 해당 화면으로.
+                    if let link = DeepLink(url: url) {
+                        DeepLinkCenter.shared.open(link)
+                        return
+                    }
                     // 두 provider 중 어느 스킴 콜백이든 각 SDK 가 판단 후 처리.
                     // Google (REVERSED_CLIENT_ID) 도 MSAL (msauth.<bundleId>) 도 통과시켜야 한다.
                     _ = GIDSignIn.sharedInstance.handle(url)
@@ -70,21 +78,19 @@ struct LinkerApp: App {
                         sourceApplication: nil
                     )
                 }
-                .onAppear {
-                    // 첫 진입 시 위젯 payload 갱신 (세션 없으면 shared 가 빈 items 로 반환).
-                    WidgetSync.refresh()
-                    // 알림 권한 요청 (사용자가 수락하면 APNs 등록 → Firebase 가 FCM 토큰 발급 → delegate).
-                    LinkerPushBridge.shared.requestPermissionAndToken()
+                .task {
+                    // 첫 진입 위젯 갱신 (진행 중인 갱신이 있으면 합쳐진다).
+                    WidgetSync.requestRefresh()
+                    // 알림 권한 요청 (수락하면 APNs 등록 → Firebase 가 FCM 토큰 발급 → delegate 가 user_devices 등록).
+                    await PushService.shared.requestAuthorization()
                 }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                // foreground 복귀 · 로그인 후 등에도 최신 오늘 일정 반영.
-                WidgetSync.refresh()
-                // FCM 토큰이 아직 user_devices 에 upsert 안 됐을 수 있음 (첫 실행 시 delegate
-                // 는 로그인 전 fire, 이후 캐시된 토큰이라 delegate 재fire X). 명시적 fetch 로
-                // gap 커버 — 세션 있을 때만 실제로 upsert 됨.
-                LinkerPushBridge.shared.ensureFcmTokenRegistered()
+                // 첫 진입 · 포그라운드 복귀마다 오늘 위젯 갱신 (로그아웃이면 빈 payload, 세션 미준비면 기존 유지).
+                WidgetSync.requestRefresh()
+                // 첫 실행엔 토큰 delegate 가 로그인 전에 와서 등록이 빠질 수 있다 — 세션이 있을 때만 실제 등록.
+                Task { await PushService.shared.registerCurrentDevice() }
             }
         }
     }

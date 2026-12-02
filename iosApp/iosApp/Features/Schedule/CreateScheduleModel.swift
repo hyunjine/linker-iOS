@@ -106,7 +106,7 @@ final class CreateScheduleModel {
                     endTime: draft.allDay ? nil : draft.endTime
                 )
             }
-            WidgetSync.refresh()
+            WidgetSync.requestRefresh()
             return true
         } catch {
             print("[Schedule] \(editing ? "수정" : "저장") 실패: \(error)")
@@ -134,7 +134,7 @@ final class CreateScheduleModel {
             if let original, original.source == "outlook", let externalID = original.externalID {
                 OutlookSyncService.writeBackDelete(externalId: externalID)
             }
-            WidgetSync.refresh()
+            WidgetSync.requestRefresh()
             return true
         } catch {
             print("[Schedule] 삭제 실패: \(error)")

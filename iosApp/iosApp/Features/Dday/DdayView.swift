@@ -43,6 +43,7 @@ struct DdayView: View {
             await model.saveAnchor(day)
             // milestone 이 공동 캘린더에 다시 쓰였으니 메인 달력도 다시 받는다.
             mainModel?.refreshSchedules()
+            WidgetSync.requestRefresh()  // 디데이 위젯
         }
     }
 }
