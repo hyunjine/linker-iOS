@@ -35,14 +35,8 @@ struct ProfileSetupView: View {
         }
         // 계정이 바뀌면 (로그아웃 → 다른 계정) 이전 입력이 남지 않도록 새로 만든다.
         .id(session.currentUserID)
-        .appNavigationBar(title: "프로필 편집")
-        .navigationBarBackButtonHidden()
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("뒤로가기", systemImage: "chevron.left") {
-                    Task { await session.signOut() }
-                }
-            }
-        }
+        .linkerNavigationBar(title: "프로필 편집", onBack: {
+            Task { await session.signOut() }
+        })
     }
 }

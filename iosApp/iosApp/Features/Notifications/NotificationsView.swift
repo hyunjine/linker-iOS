@@ -16,7 +16,7 @@ struct NotificationsView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "알림")
+            .linkerNavigationBar(title: "알림")
             .task {
                 // 진입 시 1회. 뒤로 돌아와 다시 보일 때 (상태가 이미 정해졌으면) 다시 받지 않는다.
                 if model.state == .loading { await model.load() }
@@ -39,6 +39,7 @@ struct NotificationsView: View {
                     NotificationList(groups: groups)
                 }
             }
+            .scrollsToTopOnTitleTap()
             .refreshable { await model.refresh() }
         }
     }

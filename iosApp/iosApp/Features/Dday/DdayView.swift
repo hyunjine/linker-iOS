@@ -19,7 +19,7 @@ struct DdayView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "디데이")
+            .linkerNavigationBar(title: "디데이")
             .task { await model.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }

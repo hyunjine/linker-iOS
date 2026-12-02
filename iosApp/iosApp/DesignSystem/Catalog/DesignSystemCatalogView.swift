@@ -14,7 +14,7 @@ import SwiftUI
 // │ AppInputCard         │ AppInputCard(label:text:placeholder:)                        │
 // │ AppSearchField       │ AppSearchField(text:placeholder:autoFocus:onSubmit:)         │
 // │ AppSwitch            │ AppSwitch(isOn:) → 네이티브 Toggle + tint                    │
-// │ AppTopBar            │ .appNavigationBar(title:) (스택 안) · AppTopBar (스택 밖)    │
+// │ AppTopBar            │ .linkerNavigationBar(title:) (스택 안) · AppTopBar (스택 밖) │
 // │ BackCircleButton     │ BackCircleButton → .buttonStyle(.glass) 원형                 │
 // │ CustomColorSheet     │ .customColorSheet(isPresented:initialHex:onConfirm:)         │
 // │ CustomColorSwatch    │ CustomColorSwatch(ringColor:action:)                         │
@@ -106,7 +106,7 @@ struct DesignSystemCatalogView: View {
             }
             .navigationTitle("Design System")
             .navigationDestination(for: DesignSystemCatalogPage.self) { page in
-                page.content.appNavigationBar(title: page.title)
+                page.content.linkerNavigationBar(title: page.title)
             }
         }
     }
@@ -268,7 +268,7 @@ struct TopBarsCatalogPage: View {
             CatalogHeader("SheetToolbar")
             SheetToolbar(title: "닉네임", onCancel: {}, onConfirm: {})
             SheetToolbar(title: "저장 중", confirmLoading: true, onCancel: {}, onConfirm: {})
-            CatalogHeader("Native navigation bar — this page (.appNavigationBar)")
+            CatalogHeader("Native navigation bar — this page (.linkerNavigationBar)")
         }
     }
 }
@@ -484,7 +484,7 @@ struct DrawerCatalogPage: View {
 #Preview("Colors") { ColorsCatalogPage() }
 #Preview("Typography") { TypographyCatalogPage() }
 #Preview("Buttons") { ButtonsCatalogPage() }
-#Preview("Top bars") { NavigationStack { TopBarsCatalogPage().appNavigationBar(title: "Top bars") } }
+#Preview("Top bars") { NavigationStack { TopBarsCatalogPage().linkerNavigationBar(title: "Top bars") } }
 #Preview("Forms") { FormsCatalogPage() }
 #Preview("Loading") { LoadingCatalogPage() }
 #Preview("Custom color sheet") { CustomColorCatalogPage(presented: true) }

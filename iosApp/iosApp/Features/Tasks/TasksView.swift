@@ -31,7 +31,7 @@ struct TasksView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "할 일 목록")
+        .linkerNavigationBar(title: "할 일")
         .task {
             model.onScheduleChanged = { [weak mainModel] in mainModel?.refreshSchedules() }
             await model.onAppear()
@@ -84,6 +84,7 @@ struct TasksView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
+        .scrollsToTopOnTitleTap()
     }
 
     /// "최신순 ≡" 버튼. 탭하면 iOS 풀다운 메뉴로 정렬을 고른다 (선택 항목 체크 표시).

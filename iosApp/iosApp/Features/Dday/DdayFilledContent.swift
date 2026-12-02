@@ -63,6 +63,7 @@ struct DdayFilledContent: View {
                 .padding(.bottom, 24)
             }
         }
+        .scrollsToTopOnTitleTap()
         .calendarPickerSheet(
             isPresented: $pickerShown,
             date: filled.anchor.date,

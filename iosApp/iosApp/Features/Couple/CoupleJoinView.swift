@@ -28,6 +28,7 @@ struct CoupleJoinView: View {
                     .padding(.top, 8)
             }
         }
+        .scrollsToTopOnTitleTap()
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -36,7 +37,7 @@ struct CoupleJoinView: View {
                 .padding(.bottom, 12)
         }
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "코드로 연결")
+        .linkerNavigationBar(title: "코드로 연결")
     }
 
     private func link() {
