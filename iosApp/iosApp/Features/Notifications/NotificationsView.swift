@@ -53,7 +53,7 @@ private struct NotificationList: View {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(group.label)
-                        .font(.pretendard(13, weight: .semibold))
+                        .font(.linker(13, weight: .semibold))
                         .foregroundStyle(LinkerColor.textSecondary)
                         .padding(.leading, 4)
                     VStack(spacing: 0) {
@@ -65,7 +65,7 @@ private struct NotificationList: View {
                 }
             }
             Text("최근 30일 동안 받은 알림만 보여요")
-                .font(.pretendard(12))
+                .font(.linker(12))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .frame(maxWidth: .infinity)
         }
@@ -86,16 +86,16 @@ private struct NotificationRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(item.title)
-                        .font(.pretendard(15, weight: .medium))
+                        .font(.linker(15, weight: .medium))
                         .foregroundStyle(LinkerColor.textPrimary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(timeLabel)
-                        .font(.pretendard(12))
+                        .font(.linker(12))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 Text(item.body)
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)

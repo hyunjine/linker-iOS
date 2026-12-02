@@ -89,10 +89,10 @@ struct CreateScheduleView: View {
         case .failed:
             VStack(spacing: 12) {
                 Text("일정을 불러오지 못했어요")
-                    .font(.pretendard(15))
+                    .font(.linker(15))
                     .foregroundStyle(LinkerColor.textSecondary)
                 Button("다시 시도") { Task { await model.load() } }
-                    .font(.pretendard(15, weight: .semibold))
+                    .font(.linker(15, weight: .semibold))
                     .buttonStyle(.glass)
             }
         case .ready:
@@ -107,7 +107,7 @@ struct CreateScheduleView: View {
             VStack(spacing: 20) {
                 FormCard {
                     TextField("", text: $model.draft.title, prompt: Text("제목을 입력하세요").foregroundStyle(LinkerColor.placeholderText))
-                        .font(.pretendard(17))
+                        .font(.linker(17))
                         .foregroundStyle(LinkerColor.textPrimary)
                         .tint(LinkerColor.primaryBlue)
                         .focused($titleFocused)
@@ -122,8 +122,8 @@ struct CreateScheduleView: View {
                         FormCard {
                             HStack {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text("비공개").font(.pretendard(17)).foregroundStyle(LinkerColor.textPrimary)
-                                    Text("나만 볼 수 있어요").font(.pretendard(13)).foregroundStyle(LinkerColor.textSecondary)
+                                    Text("비공개").font(.linker(17)).foregroundStyle(LinkerColor.textPrimary)
+                                    Text("나만 볼 수 있어요").font(.linker(13)).foregroundStyle(LinkerColor.textSecondary)
                                 }
                                 Spacer()
                                 AppSwitch(isOn: $model.draft.isPrivate, accessibilityLabel: "비공개")
@@ -143,7 +143,7 @@ struct CreateScheduleView: View {
                 FormCard {
                     if model.draft.showsAllDayToggle {
                         HStack {
-                            Text("종일").font(.pretendard(17)).foregroundStyle(LinkerColor.textPrimary)
+                            Text("종일").font(.linker(17)).foregroundStyle(LinkerColor.textPrimary)
                             Spacer()
                             AppSwitch(isOn: $model.draft.allDay, accessibilityLabel: "종일")
                         }
@@ -215,7 +215,7 @@ struct CreateScheduleView: View {
                     } label: {
                         ZStack {
                             Text("일정 삭제")
-                                .font(.pretendard(15, weight: .semibold))
+                                .font(.linker(15, weight: .semibold))
                                 .foregroundStyle(LinkerColor.destructiveRed)
                                 .opacity(model.deleting ? 0 : 1)
                             if model.deleting {
@@ -436,7 +436,7 @@ private struct FormRow: View {
                         .foregroundStyle(LinkerColor.chevron)
                 }
             }
-            .font(.pretendard(17))
+            .font(.linker(17))
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .contentShape(.rect)
@@ -453,7 +453,7 @@ private struct FormPickerRow<Picker: View>: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.pretendard(17))
+                .font(.linker(17))
                 .foregroundStyle(LinkerColor.textPrimary)
             Spacer(minLength: 12)
             picker()

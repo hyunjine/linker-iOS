@@ -49,7 +49,7 @@ struct EverytimeTimetableGrid: View {
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { day in
                         Text(day)
-                            .font(.pretendard(12))
+                            .font(.linker(12))
                             .foregroundStyle(LinkerColor.textSecondary)
                             .frame(width: colWidth, height: headerHeight)
                     }
@@ -60,7 +60,7 @@ struct EverytimeTimetableGrid: View {
                 ForEach(slotStart / slotsPerHour...slotEnd / slotsPerHour, id: \.self) { hour in
                     let y = headerHeight + rowHeight * CGFloat(hour - slotStart / slotsPerHour)
                     Text(String(format: "%02d", hour))
-                        .font(.pretendard(10))
+                        .font(.linker(10))
                         .foregroundStyle(LinkerColor.textSecondary.opacity(0.7))
                         .frame(width: gutter - 8, alignment: .leading)
                         .offset(x: 6, y: y - 8)
@@ -137,12 +137,12 @@ private struct LectureBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-                .font(.pretendard(10, weight: .semibold))
+                .font(.linker(10, weight: .semibold))
                 .foregroundStyle(palette.foreground)
                 .lineLimit(2)
             if showsPlace && !place.isEmpty {
                 Text(place)
-                    .font(.pretendard(9))
+                    .font(.linker(9))
                     .foregroundStyle(palette.foreground.opacity(0.7))
                     .lineLimit(1)
             }

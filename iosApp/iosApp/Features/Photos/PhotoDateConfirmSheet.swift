@@ -39,7 +39,7 @@ struct PhotoDateConfirmSheet: View {
     var body: some View {
         VStack(spacing: 16) {
             Text("사진 추가")
-                .font(.pretendard(17, weight: .semibold))
+                .font(.linker(17, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
 
             // 미리보기 — 사진첩 그리드와 같은 1:1 크롭으로 결과를 예상할 수 있게 한다.
@@ -57,7 +57,7 @@ struct PhotoDateConfirmSheet: View {
             // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업.
             HStack(spacing: 6) {
                 Text("날짜")
-                    .font(.pretendard(16, weight: .medium))
+                    .font(.linker(16, weight: .medium))
                     .foregroundStyle(LinkerColor.textPrimary)
                 Spacer()
                 AppDatePicker("날짜", selection: $date, in: PhotoDate.pickerRange(around: initialDate))
@@ -69,7 +69,7 @@ struct PhotoDateConfirmSheet: View {
 
             if failed {
                 Text("사진을 올리지 못했어요. 다시 시도해 주세요.")
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.destructiveRed)
             }
 

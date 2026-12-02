@@ -89,7 +89,7 @@ struct MainView: View {
             Button { pickerShown = true } label: {
                 HStack(spacing: 4) {
                     Text(verbatim: "\(model.visibleMonth.year). \(model.visibleMonth.month)")
-                        .font(.pretendard(22, weight: .bold))
+                        .font(.linker(22, weight: .bold))
                         .foregroundStyle(LinkerColor.calendarWeekdayText)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 13, weight: .semibold))
@@ -127,7 +127,7 @@ private struct WeekdaysRow: View {
         HStack(spacing: 0) {
             ForEach(Weekday.allCases, id: \.self) { day in
                 Text(day.koreanShort)
-                    .font(.pretendard(12, weight: .semibold))
+                    .font(.linker(12, weight: .semibold))
                     .foregroundStyle(MonthGrid.weekdayColor(day))
                     .frame(maxWidth: .infinity)
             }
@@ -211,7 +211,7 @@ private struct DayCell: View {
 
         VStack(spacing: Self.spacing) {
             Text(verbatim: "\(date.day)")
-                .font(.pretendard(17, weight: .bold))
+                .font(.linker(17, weight: .bold))
                 .foregroundStyle(isToday ? LinkerColor.calendarTodayText : numberColor)
                 .frame(width: 28, height: 28)
                 .background {
@@ -220,7 +220,7 @@ private struct DayCell: View {
 
             if let index = milestoneIndex, let tint = sorted[index].tint {
                 Text(verbatim: "🎂 \(Self.milestoneShortLabel(sorted[index].label))")
-                    .font(.pretendard(10, weight: .semibold))
+                    .font(.linker(10, weight: .semibold))
                     .foregroundStyle(tint)
                     .lineLimit(1)
                     .fixedSize()
@@ -229,7 +229,7 @@ private struct DayCell: View {
 
             if let lunar = entry?.lunarLabel {
                 Text(lunar)
-                    .font(.pretendard(9))
+                    .font(.linker(9))
                     .foregroundStyle(LinkerColor.calendarLunarText)
             }
 
@@ -336,7 +336,7 @@ private struct ChipText: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(10, weight: .bold))
+            .font(.linker(10, weight: .bold))
             .foregroundStyle(foreground)
             .lineLimit(1)
             .truncationMode(.tail)

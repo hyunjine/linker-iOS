@@ -77,7 +77,7 @@ struct CoupleInviteCodeView: View {
     private var pairedContent: some View {
         VStack(spacing: 8) {
             Text("이미 파트너와 연결됨")
-                .font(.pretendard(17, weight: .semibold))
+                .font(.linker(17, weight: .semibold))
                 .foregroundStyle(LinkerColor.textPrimary)
             Text("새 초대코드는 파트너 연결이 해제된 후에만 발급받을 수 있습니다.")
                 .linkerFont(.footnote)
@@ -108,11 +108,11 @@ private struct CodeCardRow: View {
                 Text(trailing)
                     .foregroundStyle(LinkerColor.textSecondary)
                 Text("›")
-                    .font(.pretendard(22, weight: .medium))
+                    .font(.linker(22, weight: .medium))
                     .foregroundStyle(LinkerColor.chevron)
             }
         }
-        .font(.pretendard(17))
+        .font(.linker(17))
         .padding(.horizontal, 16)
         .frame(height: 52)
         .contentShape(.rect)

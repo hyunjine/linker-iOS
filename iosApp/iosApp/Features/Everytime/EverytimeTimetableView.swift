@@ -64,7 +64,7 @@ struct EverytimeTimetableView: View {
             loadingContent
         } else if let error = payload.error, payload.timetable == nil {
             Text(error)
-                .font(.pretendard(14))
+                .font(.linker(14))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
@@ -116,7 +116,7 @@ private struct SemesterChips: View {
                     let active = semester.identifier == activeIdentifier
                     Button { onSelect(semester) } label: {
                         Text("\(String(semester.year))년 \(semester.semester)학기")
-                            .font(.pretendard(13, weight: active ? .semibold : .regular))
+                            .font(.linker(13, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? LinkerColor.onPrimary : LinkerColor.textPrimary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)

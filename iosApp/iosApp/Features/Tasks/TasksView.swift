@@ -102,7 +102,7 @@ struct TasksView: View {
         } label: {
             HStack(spacing: 2) {
                 Text(model.sort.label)
-                    .font(.pretendard(12))
+                    .font(.linker(12))
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 11, weight: .medium))
                     .frame(width: 16, height: 16)
@@ -130,12 +130,12 @@ private struct TaskRow: View {
         HStack(spacing: 12) {
             TaskCheckbox(checked: item.isDone, action: onToggle)
             Text(item.title)
-                .font(.pretendard(15, weight: .medium))
+                .font(.linker(15, weight: .medium))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(dateLabel)
-                .font(.pretendard(13, weight: .semibold))
+                .font(.linker(13, weight: .semibold))
                 .foregroundStyle(LinkerColor.textSecondary)
         }
         .padding(.horizontal, 12)

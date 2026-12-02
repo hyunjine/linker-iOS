@@ -239,7 +239,7 @@ private struct BrightnessSlider: View {
             CustomColorSwatch(ringColor: nil) { shown = true }
             CustomColorSwatch(ringColor: LinkerColor.calendarColor(for: picked)) { shown = true }
         }
-        Text(picked).font(.pretendard(15))
+        Text(picked).font(.linker(15))
     }
     .customColorSheet(isPresented: $shown, initialHex: picked) { picked = $0 }
 }

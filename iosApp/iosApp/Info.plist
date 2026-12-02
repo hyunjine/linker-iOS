@@ -40,14 +40,6 @@
 		<string>msauthv2</string>
 		<string>msauthv3</string>
 	</array>
-	<!-- Pretendard (#448). DesignSystem/Fonts 의 otf 는 번들 루트로 복사된다. -->
-	<key>UIAppFonts</key>
-	<array>
-		<string>pretendard_regular.otf</string>
-		<string>pretendard_medium.otf</string>
-		<string>pretendard_semibold.otf</string>
-		<string>pretendard_bold.otf</string>
-	</array>
 	<!-- Silent Push (content-available: 1) 를 백그라운드에서 받으려면 필수 (#194).
 	     매일 KST 자정에 서버가 발송해 앱을 잠깐 깨워 위젯 payload 를 갱신한다. -->
 	<key>UIBackgroundModes</key>

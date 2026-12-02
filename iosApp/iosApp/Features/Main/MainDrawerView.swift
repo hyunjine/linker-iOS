@@ -110,13 +110,13 @@ private struct CoupleProfileHeader: View {
                     Text(partnerName)
                 }
             }
-            .font(.pretendard(17, weight: .bold))
+            .font(.linker(17, weight: .bold))
             .foregroundStyle(LinkerColor.textPrimary)
             .padding(.top, 14)
 
             if partnerName == nil {
                 Text("상대방과 연결하고 일정을 공유해요")
-                    .font(.pretendard(13, weight: .medium))
+                    .font(.linker(13, weight: .medium))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .padding(.top, 4)
             }
@@ -163,7 +163,7 @@ private struct CoupleAvatar: View {
 
     private var initial: some View {
         Text(String(name.prefix(1)))
-            .font(.pretendard(26, weight: .semibold))
+            .font(.linker(26, weight: .semibold))
             .foregroundStyle(LinkerColor.avatarPlaceholderFg)
     }
 
@@ -203,7 +203,7 @@ private struct HeaderActionButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: systemImage).font(.system(size: 14, weight: .medium))
-                Text(title).font(.pretendard(14, weight: .semibold))
+                Text(title).font(.linker(14, weight: .semibold))
             }
             .foregroundStyle(LinkerColor.textPrimary)
             .frame(maxWidth: .infinity)
@@ -221,7 +221,7 @@ private struct DrawerSectionLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(12, weight: .semibold))
+            .font(.linker(12, weight: .semibold))
             .foregroundStyle(LinkerColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
@@ -251,7 +251,7 @@ private struct ToggleRow: View {
                 }
                 .frame(width: 22, height: 22)
                 Text(text)
-                    .font(.pretendard(15, weight: .semibold))
+                    .font(.linker(15, weight: .semibold))
                     .foregroundStyle(LinkerColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -279,7 +279,7 @@ private struct DrawerCard: View {
                     .foregroundStyle(LinkerColor.textPrimary)
                     .frame(width: 20)
                 Text(title)
-                    .font(.pretendard(15, weight: .medium))
+                    .font(.linker(15, weight: .medium))
                     .foregroundStyle(LinkerColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
@@ -303,7 +303,7 @@ private struct BottomNavItem: View {
         Button(action: action) {
             VStack(spacing: 7) {
                 Image(systemName: systemImage).font(.system(size: 20))
-                Text(label).font(.pretendard(12, weight: .semibold))
+                Text(label).font(.linker(12, weight: .semibold))
             }
             .foregroundStyle(LinkerColor.textPrimary)
             .frame(maxWidth: .infinity)

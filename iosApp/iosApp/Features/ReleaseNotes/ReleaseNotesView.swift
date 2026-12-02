@@ -67,11 +67,11 @@ private struct ReleaseCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(release.displayTitle)
-                            .font(.pretendard(18, weight: .bold))
+                            .font(.linker(18, weight: .bold))
                             .foregroundStyle(LinkerColor.textPrimary)
                         if let date = release.publishedAt?.prefix(10) {
                             Text(date)
-                                .font(.pretendard(12))
+                                .font(.linker(12))
                                 .foregroundStyle(LinkerColor.textSecondary)
                         }
                     }
@@ -91,7 +91,7 @@ private struct ReleaseCard: View {
                 Group {
                     if (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("설명이 없습니다.")
-                            .font(.pretendard(13))
+                            .font(.linker(13))
                             .foregroundStyle(LinkerColor.textSecondary)
                     } else {
                         ReleaseMarkdownView(blocks: blocks)
