@@ -156,23 +156,12 @@ private struct LectureBlock: View {
 }
 
 /// 강의 블록 색 (Kotlin `paletteFor`). 강의 id 해시로 고정 배정해 같은 강의는 항상 같은 색.
-///
-/// 디자인 시스템 (`LinkerColor`) 에 시간표 팔레트가 없어 이 기능 안에서만 정의한다 — 다른 화면에서 쓰게 되면 `LinkerColor` 로 옮긴다.
+/// 색 값은 ``LinkerColor/everytimeLecture``.
 struct EverytimePalette {
     /// 블록 배경 (파스텔).
     let background: Color
     /// 강의명 · 강의실 글자 (진한 톤).
     let foreground: Color
-
-    /// blue · orange · green · pink · purple · yellow.
-    private static let palette: [EverytimePalette] = [
-        .init(background: hex("#D6E8FF"), foreground: hex("#005AB4")),
-        .init(background: hex("#FFE1C8"), foreground: hex("#B45A00")),
-        .init(background: hex("#D3F0DC"), foreground: hex("#147837")),
-        .init(background: hex("#FFD7E1"), foreground: hex("#B41937")),
-        .init(background: hex("#E8D6F7"), foreground: hex("#692DAF")),
-        .init(background: hex("#FFF0BE"), foreground: hex("#8C6E00")),
-    ]
 
     /// 강의 id → 색. Kotlin 과 같은 해시 (`acc * 31 + code` 를 31비트로 자름) 라 두 앱의 색이 같다.
     ///
@@ -183,10 +172,7 @@ struct EverytimePalette {
         for unit in lectureID.utf16 {
             hash = (hash &* 31 &+ Int(unit)) & 0x7FFF_FFFF
         }
-        return palette[hash % palette.count]
-    }
-
-    private static func hex(_ value: String) -> Color {
-        Color(hexString: value) ?? .gray
+        let pair = LinkerColor.everytimeLecture[hash % LinkerColor.everytimeLecture.count]
+        return EverytimePalette(background: pair.background, foreground: pair.foreground)
     }
 }
