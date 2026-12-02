@@ -32,7 +32,6 @@ extension AppSheet {
     var content: some View {
         switch self {
         case let .dayDetail(date): DayDetailSheet(date: date)
-        case .yearMonthPicker: YearMonthPickerSheet()
         }
     }
 }
