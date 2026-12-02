@@ -32,8 +32,8 @@ import SwiftUI
 // │ YearMonthDayPicker   │ → 네이티브 DatePicker(.compact), 5분 단위는 appearance (#472)│
 // │ (디데이 날짜 선택)   │ .calendarPickerSheet(isPresented:date:in:onConfirm:)         │
 // │                      │ → DatePicker(.graphical) + "완료"                            │
-// │ YearMonthPicker      │ YearMonthWheelPicker(selection:range:) → UIDatePicker        │
-// │                      │ .yearAndMonth 휠 (메인 캘린더 제목 팝오버)                   │
+// │ YearMonthPicker      │ .calendarPopover(isPresented:date:in:onPick:)                │
+// │                      │ → DatePicker(.graphical) 팝오버 (메인 캘린더 제목, #491)     │
 // │ WheelPicker          │ (삭제, #472) 네이티브 피커로 대체                            │
 // └──────────────────────┴──────────────────────────────────────────────────────────────┘
 
@@ -358,6 +358,7 @@ struct CustomColorCatalogPage: View {
 struct PickersCatalogPage: View {
     @State private var date = Date()
     @State private var showCalendar: Bool
+    @State private var showPopover = false
 
     /// - Parameter presentingCalendar: 달력 시트를 열어 둔 상태로 시작 (미리보기용).
     init(presentingCalendar: Bool = false) {
@@ -384,9 +385,9 @@ struct PickersCatalogPage: View {
                 Spacer()
                 AppDatePicker("시각", selection: $date, displayedComponents: .hourAndMinute)
             }
-            CatalogHeader("YearMonthWheelPicker")
-            YearMonthWheelPicker(selection: $date, range: range)
-                .frame(height: 216)
+            CatalogHeader(".calendarPopover (.graphical)")
+            PrimaryButton("달력 팝오버") { showPopover = true }
+                .calendarPopover(isPresented: $showPopover, date: date, in: range) { date = $0 }
             CatalogHeader(".calendarPickerSheet (.graphical)")
             Text(date.formatted(date: .long, time: .shortened)).font(.pretendard(15))
             PrimaryButton("달력 시트") { showCalendar = true }
