@@ -5,8 +5,8 @@ import SwiftUI
 /// 5개 옵션 (안 함 · 매일 · 매주 · 매월 · 매년) → 선택에 따른 세부 설정 (요일 · 날짜 · 월) → 종료 날짜 휠 → "완료".
 /// 드래그 다운 · 스크림은 취소, "완료" 만 확정한다. 반복 없음이면 종료일은 nil 로 넘어간다.
 ///
-/// 종료일 기본값은 시작일 자체다 — 예전에 1년 뒤로 두었다가 연도 휠을 못 보고 저장해 365개 시리즈가 생긴 사고가 있어
-/// 명시적으로 고르지 않으면 1건짜리 시리즈만 생기게 한다.
+/// 종료일 기본값은 반복 종류별 기간 (``RepeatKind/defaultEndDate(from:)``) 이다 (#471). 사용자가 종료일 휠을 직접
+/// 움직이기 전까지는 종류를 바꿀 때마다 그 종류의 기본값으로 따라간다. 이미 반복이 있던 일정은 저장된 종료일을 유지한다.
 struct RepeatPickerSheet: View {
     /// 기본값 산정 기준 (일정 시작일). 종료일 최소값이기도 하다.
     let anchorDate: CalendarDate
@@ -15,17 +15,38 @@ struct RepeatPickerSheet: View {
 
     @State private var rule: RepeatRule
     @State private var endDate: Date
+    /// 종료일을 직접 골랐거나 기존 반복의 종료일을 이어받았는지. false 면 종류 전환 시 기본값을 다시 채운다.
+    @State private var endDateChosen: Bool
 
     /// - Parameters:
     ///   - current: 지금 규칙.
-    ///   - currentEndDate: 지금 종료일. nil 이면 시작일.
+    ///   - currentEndDate: 지금 종료일. 반복이 없거나 nil 이면 종류별 기본값.
     ///   - anchorDate: 일정 시작일.
     ///   - onConfirm: 확정 콜백.
     init(current: RepeatRule, currentEndDate: CalendarDate?, anchorDate: CalendarDate, onConfirm: @escaping (RepeatRule, CalendarDate?) -> Void) {
         self.anchorDate = anchorDate
         self.onConfirm = onConfirm
         _rule = State(initialValue: current)
-        _endDate = State(initialValue: max(currentEndDate ?? anchorDate, anchorDate).date)
+        let keepsEnd = current != .none && currentEndDate != nil
+        let initialEnd = keepsEnd ? (currentEndDate ?? anchorDate) : current.kind.defaultEndDate(from: anchorDate)
+        _endDate = State(initialValue: min(max(initialEnd, anchorDate), Self.maximumEnd(anchorDate)).date)
+        _endDateChosen = State(initialValue: keepsEnd)
+    }
+
+    /// 종료일 상한 — 시작 연도 + 10년 말일. 전개 상한 (1000) 안에서 충분한 범위.
+    private static func maximumEnd(_ anchor: CalendarDate) -> CalendarDate {
+        CalendarDate(year: anchor.year + 10, month: 12, day: 31)
+    }
+
+    /// 휠 바인딩. 사용자가 움직이면 이후 종류 전환에도 종료일을 유지한다.
+    private var endDateBinding: Binding<Date> {
+        Binding(
+            get: { endDate },
+            set: {
+                endDate = $0
+                endDateChosen = true
+            }
+        )
     }
 
     var body: some View {
@@ -35,18 +56,20 @@ struct RepeatPickerSheet: View {
                     ForEach(RepeatKind.allCases, id: \.self) { kind in
                         OptionRow(label: kind.label, selected: rule.kind == kind) {
                             rule = kind.rule(from: rule, anchor: anchorDate)
+                            if !endDateChosen {
+                                endDate = min(kind.defaultEndDate(from: anchorDate), Self.maximumEnd(anchorDate)).date
+                            }
                         }
                     }
                     subConfig
                     if rule != .none {
                         SectionDivider()
                         SubHeader(text: "종료 날짜")
-                        // 최대 10년 뒤 — 전개 상한 (1000) 안에서 충분한 범위.
                         DateWheelPicker(
-                            date: $endDate,
+                            date: endDateBinding,
                             mode: .date,
                             minimum: anchorDate.date,
-                            maximum: CalendarDate(year: anchorDate.year + 10, month: 12, day: 31).date
+                            maximum: Self.maximumEnd(anchorDate).date
                         )
                         .frame(height: 216)
                         .padding(.horizontal, 16)
