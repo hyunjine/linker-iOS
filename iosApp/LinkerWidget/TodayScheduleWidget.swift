@@ -80,6 +80,8 @@ struct TodayScheduleWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: TodayScheduleProvider()) { entry in
             TodayScheduleView(entry: entry)
+                // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/today"))
                 // 홈화면 위젯은 반투명 material 로 벽지가 은은히 비치도록 (이슈 #174).
                 // Lock screen accessory 는 iOS 가 자체 시스템 톤을 씌우므로 아래 배경은
                 // 사실상 무시됨 (AccessoryWidgetBackground 별도 사용).

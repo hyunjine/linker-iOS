@@ -52,6 +52,8 @@ struct SplitWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SplitProvider()) { entry in
             SplitView(entry: entry)
+                // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/today"))
                 .containerBackground(for: .widget) {
                     Rectangle().fill(.ultraThinMaterial)
                 }

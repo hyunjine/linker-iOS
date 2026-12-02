@@ -7,24 +7,25 @@
 
 ```
 Supabase
-   │  ( fetch by SchedulesRepository.listInRange(today,today) )
+   │  ( SchedulesRepository · UsersRepository · CouplesRepository · SpecialDayRepository )
    ▼
-KMP shared  ─  TodayWidgetPayloadBuilder.buildJson()  ── JSON String ──┐
-                                                                       │
-iosApp                                                                 │
-  ▸ WidgetSync.refresh()  ── writes JSON to App Group container  ◀─────┘
+iosApp  ─  Core/Widget/WidgetPayloadBuilder.build(session:)  ── WidgetPayload (Codable)
+  ▸ Core/Widget/WidgetSync.refresh()  ── writes JSON to App Group container
        (App Group: group.com.hyunjine.linker · file: widget-today.json)
        ▸ WidgetCenter.shared.reloadAllTimelines()
 
 LinkerWidget (extension)
   ▸ SharedTodayStore.read()  ── decodes JSON  ── TimelineEntry
   ▸ TodayScheduleView 가 family (Small / Medium / Lock) 에 맞춰 렌더
+  ▸ 탭 → `.widgetURL(linker://widget/<today|calendar|dday>)` → 앱 `DeepLink` → AppRouter
 ```
 
+- 앱 `WidgetPayload` 와 위젯 `WidgetTodayPayload` 는 JSON 키가 같아야 한다 (2.0.0 에서 Kotlin → Swift 로 옮김, #456).
 - 위젯이 Supabase 를 직접 조회하지 않는 이유: 위젯 refresh 마다 auth·네트워크 부담이 크고, App Group 파일 read 는
   즉시·오프라인 대응이 된다.
 - 위젯은 자정에 timeline reload 를 요청 (`Timeline(entries:[entry], policy:.after(midnight))`).
-- 앱은 foreground 진입 시마다 `WidgetSync.refresh()` 로 payload 갱신.
+- 앱은 시작 · foreground 진입 · 로그인 · 로그아웃 · 자정 silent push (`widget_refresh`) 마다 `WidgetSync.refresh()` 로 갱신하고,
+  일정 · 할 일 변경 직후엔 화면 모델이 `WidgetSync.requestRefresh()` 를 부른다.
 
 ## Xcode 수동 세팅 (한 번만)
 
@@ -78,10 +79,9 @@ Xcode 에서:
 - `LinkerWidget target` → Build Settings → `Info.plist File` → `iosApp/LinkerWidget/Info.plist`.
 - `Generate Info.plist File` 는 **NO** (이미 있는 파일 사용).
 
-### 6. Shared 프레임워크 링크 (앱 target 만)
+### 6. 프레임워크 링크
 
-`WidgetSync.swift` 가 shared 의 `TodayWidgetPayloadBuilder` 를 호출하므로 앱 target 은 이미 Shared 프레임워크에
-링크돼 있다. 위젯 target 은 Shared 를 링크하지 **않는다** (SDK · 네트워크 부담 · 바이너리 크기 방지).
+위젯 target 은 Supabase · Firebase 등 SDK 를 링크하지 않는다 (바이너리 크기 · 네트워크 부담). payload 는 앱이 만든다.
 
 ### 7. 빌드
 

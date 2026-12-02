@@ -21,6 +21,8 @@ struct RootView: View {
             }
         }
         .animation(.default, value: router.phase)
+        // 푸시 · 위젯 탭 딥링크 (#456) — 메인 단계 준비 후 적용.
+        .handlesDeepLinks()
         // 종류가 바뀔 때만 재시작 — 부트스트랩 중 토큰 갱신 (authenticated 재방출) 으로 취소되지 않도록.
         .task(id: session.status.kind) {
             await route(for: session.status.kind)
@@ -41,12 +43,15 @@ struct RootView: View {
             break  // 게이트 (스플래시) 유지
         case .notAuthenticated:
             router.resetToAuthGate()
+            WidgetSync.requestRefresh()  // 이전 계정 데이터가 위젯에 남지 않게 비운다 (#456)
         case .authenticated:
             guard !router.bootstrapped else {
                 print("[Auth] authenticated — 부트스트랩 완료 상태라 라우팅 생략")
                 return
             }
-            // TODO(#456): 로그인 시 FCM device 등록 (Kotlin ensureCurrentDeviceRegistered) 을 Swift 로 옮겨 여기서 호출.
+            // 로그인 (세션 복원 포함) 시 기기 등록 · 위젯 갱신 (#456) — 한 세션 안 계정 교체도 덮는다 (#317). 라우팅은 기다리지 않는다.
+            Task { await PushService.shared.registerCurrentDevice() }
+            WidgetSync.requestRefresh()
             guard let target = await bootstrapper.decideTarget(session: session), !Task.isCancelled else { return }
             print("[Auth] authenticated → \(target)")
             if router.phase != target { router.enter(target) }
