@@ -57,10 +57,12 @@ struct AnniversariesView: View {
             }
         } else if model.items.isEmpty {
             ScrollView {
-                Text("아직 기념일이 없어요.\n우측 상단 + 로 추가하세요.")
-                    .font(.pretendard(15))
-                    .foregroundStyle(LinkerColor.textSecondary)
-                    .containerRelativeFrame([.horizontal, .vertical])
+                LinkerEmptyState(
+                    "아직 기념일이 없어요",
+                    systemImage: "gift",
+                    description: "우측 상단 + 로 추가하세요."
+                )
+                .containerRelativeFrame([.horizontal, .vertical])
             }
         } else {
             ScrollView {
