@@ -9,7 +9,7 @@ final class ReleaseNotesModel {
 
     /// 화면 상태.
     enum State: Equatable {
-        /// 로딩 (스켈레톤).
+        /// 로딩 (로딩 스피너).
         case loading
         /// 실패 — 오류 문구.
         case failed(String)
@@ -27,10 +27,10 @@ final class ReleaseNotesModel {
         self.repository = repository
     }
 
-    /// 릴리즈를 다시 받는다. 스켈레톤은 실패여도 최소 0.8초 보인다 (#406 — 에러 화면이 깜빡이듯 뜨지 않게).
+    /// 릴리즈를 다시 받는다. 로딩 스피너는 실패여도 최소 0.8초 보인다 (#406 — 에러 화면이 깜빡이듯 뜨지 않게).
     func load() async {
         state = .loading
-        let result: Result<[GithubRelease], any Error> = await withSkeletonMinDuration {
+        let result: Result<[GithubRelease], any Error> = await withMinLoadingDuration {
             do { return .success(try await repository.fetchAll()) } catch { return .failure(error) }
         }
         switch result {

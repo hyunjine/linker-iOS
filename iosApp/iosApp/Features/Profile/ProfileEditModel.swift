@@ -8,7 +8,7 @@ final class ProfileEditModel {
 
     /// 화면 상태.
     enum State {
-        /// 프로필 조회 중 (스켈레톤).
+        /// 프로필 조회 중 (로딩 스피너).
         case loading
         /// 조회 완료 — 폼 초기값.
         case loaded(UserProfile)
@@ -33,7 +33,7 @@ final class ProfileEditModel {
         self.avatars = avatars
     }
 
-    /// 화면 진입 시 내 프로필을 새로 불러온다 (스켈레톤 최소 0.8초). 이미 불러왔으면 다시 부르지 않는다.
+    /// 화면 진입 시 내 프로필을 새로 불러온다 (로딩 스피너 최소 0.8초). 이미 불러왔으면 다시 부르지 않는다.
     func load() async {
         guard case .loading = state else { return }
         #if DEBUG
@@ -41,7 +41,7 @@ final class ProfileEditModel {
         #endif
         let users = self.users
         do {
-            let profile = try await withSkeletonMinDuration { try await users.myProfile() }
+            let profile = try await withMinLoadingDuration { try await users.myProfile() }
             state = profile.map { .loaded($0) } ?? .missing
             if profile == nil { print("[ProfileEdit] 프로필 없음 — 편집 화면 진입 취소") }
         } catch is CancellationError {

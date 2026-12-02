@@ -11,7 +11,7 @@ final class CoupleLinkModel {
 
     /// 화면 상태.
     enum State {
-        /// 첫 조회 중 (스켈레톤).
+        /// 첫 조회 중 (로딩 스피너).
         case loading
         /// 파트너 미합류 — 초대코드 만들기 · 코드로 연결 선택지.
         case notPaired
@@ -41,7 +41,7 @@ final class CoupleLinkModel {
     }
 
     /// 파트너 합류 상태 · 프로필을 다시 조회한다. 화면이 보일 때마다 불러 파트너 프로필 변경을 반영한다.
-    /// 첫 조회만 스켈레톤 최소 시간을 지킨다. 조회 실패는 Kotlin 과 같이 `.notPaired` 로 둔다.
+    /// 첫 조회만 로딩 스피너 최소 시간을 지킨다. 조회 실패는 Kotlin 과 같이 `.notPaired` 로 둔다.
     func refresh() async {
         #if DEBUG
         if isPreview { return }
@@ -61,7 +61,7 @@ final class CoupleLinkModel {
                 )
                 return .paired(partner: partner, usColorID: usColor)
             }
-            state = firstLoad ? try await withSkeletonMinDuration(operation: fetch) : try await fetch()
+            state = firstLoad ? try await withMinLoadingDuration(operation: fetch) : try await fetch()
         } catch is CancellationError {
             return
         } catch {

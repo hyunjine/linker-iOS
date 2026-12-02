@@ -82,7 +82,7 @@ final class NotificationsModel {
 
     /// 화면 상태.
     enum State: Equatable {
-        /// 최초 로딩 (스켈레톤).
+        /// 최초 로딩 (로딩 스피너).
         case loading
         /// 조회 실패 (다시 시도 버튼).
         case failed(String)
@@ -110,11 +110,11 @@ final class NotificationsModel {
         self.now = now
     }
 
-    /// 화면 전체를 스켈레톤으로 바꾸고 다시 받는다. 실패하면 에러 상태. 스켈레톤은 최소 0.8초 보인다 (#406).
+    /// 화면 전체를 로딩 스피너로 바꾸고 다시 받는다. 실패하면 에러 상태. 로딩 스피너는 최소 0.8초 보인다 (#406).
     func load() async {
         state = .loading
         do {
-            let groups = try await withSkeletonMinDuration { try await fetch() }
+            let groups = try await withMinLoadingDuration { try await fetch() }
             state = .loaded(groups)
         } catch is CancellationError {
             return

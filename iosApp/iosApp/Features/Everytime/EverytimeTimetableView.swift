@@ -88,18 +88,9 @@ struct EverytimeTimetableView: View {
         }
     }
 
-    /// 로딩 스켈레톤 (#400) — 학기 칩 자리 + 실제 격자 위 회색 강의 블록.
+    /// 조회 중 — 남은 영역 가운데 기본 스피너 (#490).
     private var loadingContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                ForEach(0..<3, id: \.self) { _ in
-                    SkeletonBox(Capsule(), color: LinkerColor.skeletonLabel)
-                        .frame(width: 96, height: 34)
-                }
-            }
-            EverytimeTimetableGrid(skeletonSlots: EverytimeSkeletonSlot.defaults)
-        }
-        .padding(.horizontal, 16)
+        LoadingContent()
     }
 }
 

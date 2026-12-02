@@ -85,7 +85,7 @@ struct CreateScheduleView: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            FormSkeleton()
+            LoadingContent()
         case .failed:
             VStack(spacing: 12) {
                 Text("일정을 불러오지 못했어요")
@@ -466,25 +466,5 @@ private struct FormPickerRow<Picker: View>: View {
 private struct FormDivider: View {
     var body: some View {
         Rectangle().fill(LinkerColor.separatorGrouped).frame(height: 0.5)
-    }
-}
-
-/// 편집 대상 조회 중 스켈레톤.
-private struct FormSkeleton: View {
-    var body: some View {
-        VStack(spacing: 20) {
-            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 56)
-            ForEach(0..<2, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 8) {
-                    SkeletonBar(width: 60, height: 12, color: LinkerColor.skeletonLabel)
-                    SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 44)
-                }
-            }
-            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 200)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .accessibilityLabel("불러오는 중")
     }
 }
