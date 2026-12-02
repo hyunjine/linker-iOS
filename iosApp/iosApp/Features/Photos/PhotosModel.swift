@@ -11,7 +11,7 @@ final class PhotosModel {
 
     /// 목록 상태.
     enum State {
-        /// 최초 로딩 (스켈레톤).
+        /// 최초 로딩 (로딩 스피너).
         case loading
         /// 커플 미연결 — 업로드 대신 연결 안내.
         case noCouple
@@ -34,7 +34,7 @@ final class PhotosModel {
     @ObservationIgnored private let users: UsersRepository
     /// 업로드가 실패한 사진 · 날짜. "다시 시도" 가 이 값으로 재업로드한다.
     @ObservationIgnored private var pendingRetry: (photo: PreparedPhoto, takenOn: String)?
-    /// 최초 로드를 마쳤는지. 이후 재조회는 스켈레톤 없이 조용히 바꾼다.
+    /// 최초 로드를 마쳤는지. 이후 재조회는 로딩 스피너 없이 조용히 바꾼다.
     @ObservationIgnored private var loadedOnce = false
 
     /// - Parameters:
@@ -45,14 +45,14 @@ final class PhotosModel {
         self.users = users
     }
 
-    /// 목록을 다시 불러온다. 최초 로드만 스켈레톤 최소 노출 시간을 지킨다.
+    /// 목록을 다시 불러온다. 최초 로드만 로딩 스피너 최소 노출 시간을 지킨다.
     /// 조회 실패는 Kotlin 과 같이 빈 목록으로 보여준다 (로그만 남김).
     func reload() async {
         let next: State?
         if loadedOnce {
             next = await fetch()
         } else {
-            next = await withSkeletonMinDuration { await fetch() }
+            next = await withMinLoadingDuration { await fetch() }
         }
         guard let next else { return }
         loadedOnce = true

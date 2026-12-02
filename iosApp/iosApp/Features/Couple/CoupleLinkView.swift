@@ -27,7 +27,8 @@ struct CoupleLinkView: View {
             VStack(alignment: .leading, spacing: 0) {
                 switch model.state {
                 case .loading:
-                    CoupleChoicesSkeleton()
+                    LoadingContent()
+                        .containerRelativeFrame(.vertical)
                 case .notPaired:
                     notPairedContent
                 case let .paired(partner, usColorID):
@@ -186,33 +187,6 @@ private struct CoupleChoiceCard: View {
             .contentShape(.rect(cornerRadius: 18))
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// 선택지 로딩 스켈레톤 — 설명 두 줄 + 카드 두 장 자리.
-private struct CoupleChoicesSkeleton: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                SkeletonBar(width: 200, height: 14, color: LinkerColor.skeletonLabel)
-                SkeletonBar(width: 150, height: 14, color: LinkerColor.skeletonLabel)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 6)
-            ForEach(0..<2, id: \.self) { index in
-                VStack(alignment: .leading, spacing: 8) {
-                    SkeletonBar(width: 140, height: 16)
-                    SkeletonBar(width: 200, height: 12)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 18)
-                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
-                .padding(.horizontal, 16)
-                .padding(.top, index == 0 ? 24 : 12)
-            }
-        }
-        .accessibilityLabel("불러오는 중")
     }
 }
 

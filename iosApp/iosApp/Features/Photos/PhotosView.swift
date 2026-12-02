@@ -90,7 +90,7 @@ struct PhotosView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            PhotoGridSkeleton()
+            LoadingContent()
         case .noCouple:
             messageState(
                 "사진첩은 상대방과 연결한 뒤 쓸 수 있어요.\n연결하면 둘이 함께 사진을 모을 수 있어요.",
@@ -207,28 +207,6 @@ private struct PhotoGrid: View {
             }
             .padding(.bottom, 24)
         }
-    }
-}
-
-/// 최초 로딩 스켈레톤 — 월 제목 자리 + 썸네일 칸.
-private struct PhotoGridSkeleton: View {
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: gridSpacing), count: 3)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SkeletonBar(width: 90, height: 15, color: LinkerColor.skeletonLabel)
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
-                .padding(.bottom, 8)
-            LazyVGrid(columns: columns, spacing: gridSpacing) {
-                ForEach(0..<12, id: \.self) { _ in
-                    SkeletonBox(Rectangle(), color: LinkerColor.skeletonLabel)
-                        .aspectRatio(1, contentMode: .fit)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityLabel("불러오는 중")
     }
 }
 

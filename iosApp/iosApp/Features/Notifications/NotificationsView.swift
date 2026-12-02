@@ -3,7 +3,7 @@ import SwiftUI
 /// 알림 내역 화면 (#303 · Figma Section 4280:86006). Kotlin `NotificationsScreen` 이식.
 ///
 /// 날짜별 그룹 (라벨 + 흰 카드) 을 쌓고 맨 아래 보관 기간 안내. 행은 탭 동작이 없다.
-/// 로딩 스켈레톤 · 에러 (다시 시도) · 빈 상태, 목록 · 빈 상태에서 당겨서 새로고침 (#365).
+/// 로딩 스피너 · 에러 (다시 시도) · 빈 상태, 목록 · 빈 상태에서 당겨서 새로고침 (#365).
 struct NotificationsView: View {
     @State private var model: NotificationsModel
 
@@ -27,7 +27,7 @@ struct NotificationsView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            NotificationsSkeleton()
+            LoadingContent()
         case .failed:
             NotificationsErrorState { Task { await model.load() } }
         case let .loaded(groups):
@@ -130,36 +130,6 @@ private extension NotificationKind {
         case .announcement: ("megaphone.fill", LinkerColor.notiAnnouncementBg, LinkerColor.notiAnnouncementFg)
         case .update: ("sparkles", LinkerColor.notiUpdateBg, LinkerColor.notiUpdateFg)
         }
-    }
-}
-
-/// 로딩 스켈레톤 (Figma Screen 3) — 그룹 라벨 자리 + 카드 안 5줄.
-private struct NotificationsSkeleton: View {
-    private let widths: [(CGFloat, CGFloat)] = [(180, 120), (140, 90), (200, 150), (160, 110), (120, 170)]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SkeletonBar(width: 36, height: 12, color: LinkerColor.skeletonLabel)
-                .padding(.leading, 4)
-            VStack(spacing: 0) {
-                ForEach(widths.indices, id: \.self) { index in
-                    HStack(spacing: 12) {
-                        SkeletonBox(Circle()).frame(width: 36, height: 36)
-                        VStack(alignment: .leading, spacing: 8) {
-                            SkeletonBar(width: widths[index].0, height: 14)
-                            SkeletonBar(width: widths[index].1, height: 12)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 16)
-                    .padding(.vertical, 14)
-                }
-            }
-            .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 18)
     }
 }
 

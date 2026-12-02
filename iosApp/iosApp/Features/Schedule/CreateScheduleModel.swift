@@ -65,7 +65,7 @@ final class CreateScheduleModel {
         guard let scheduleID else { return }
         if original == nil { phase = .loading }
         do {
-            let loaded = try await withSkeletonMinDuration { try await repository.draft(id: scheduleID) }
+            let loaded = try await withMinLoadingDuration { try await repository.draft(id: scheduleID) }
             guard let loaded else {
                 phase = original == nil ? .failed : .ready
                 return

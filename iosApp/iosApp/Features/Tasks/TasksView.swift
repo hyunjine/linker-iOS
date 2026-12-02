@@ -43,8 +43,7 @@ struct TasksView: View {
     @ViewBuilder
     private var content: some View {
         if model.isLoading {
-            TasksLoadingCard()
-                .frame(maxHeight: .infinity, alignment: .top)
+            LoadingContent()
         } else if let message = model.errorMessage {
             TasksErrorState(message: message) {
                 Task { await model.load() }
@@ -171,33 +170,6 @@ private struct TaskCheckbox: View {
         .buttonStyle(.plain)
         .accessibilityLabel(checked ? "완료 취소" : "완료")
         .sensoryFeedback(.selection, trigger: checked)
-    }
-}
-
-/// 로딩 스켈레톤 (#401) — 리스트와 같은 한 장짜리 카드에 행 배치 그대로 (체크박스 · 제목 · 날짜 자리).
-/// 탭 · 정렬 버튼은 로딩 중에도 실제 컴포넌트가 보인다.
-private struct TasksLoadingCard: View {
-    /// 행 제목 자리 폭. 줄마다 달라야 목록처럼 보인다.
-    private let titleWidths: [CGFloat] = [168, 120, 200, 144, 96, 180]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(titleWidths.enumerated()), id: \.offset) { _, width in
-                HStack(spacing: 12) {
-                    SkeletonBox(.rect(cornerRadius: 6))
-                        .frame(width: 22, height: 22)
-                    SkeletonBar(width: width, height: 15)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    SkeletonBar(width: 36, height: 13)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 20)
-            }
-        }
-        .background(LinkerColor.surfaceCard)
-        .clipShape(.rect(cornerRadius: 12))
-        .padding(.horizontal, 16)
-        .accessibilityLabel("불러오는 중")
     }
 }
 

@@ -164,15 +164,6 @@ enum LinkerColor {
     /// 업데이트 알림 아이콘.
     static let notiUpdateFg = calendarPurple
 
-    // MARK: 로딩 스켈레톤 (#303 · #408)
-
-    /// 카드 안 스켈레톤 블록.
-    static let skeletonFill = Color(rgb: 0xF0F0F2)
-    /// 카드 밖 그룹 라벨 자리.
-    static let skeletonLabel = Color(rgb: 0xE5E5EA)
-    /// shimmer 빛 띠 (반투명 흰색).
-    static let skeletonShimmer = Color(argb: 0x99FF_FFFF)
-
     // MARK: 커스텀 색상 스와치
 
     /// 커스텀 색상 스와치 무지개 링 (프로필 편집 · 커플 관리 공용).
