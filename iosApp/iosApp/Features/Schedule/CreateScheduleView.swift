@@ -234,6 +234,8 @@ struct CreateScheduleView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 28)
+            // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486).
+            .absorbsStrayTaps()
         }
         .scrollDismissesKeyboard(.interactively)
         // 종일 일정을 시간 일정으로 바꾸면 비어 있던 시각을 채운다 — 피커가 보여 주는 값이 저장되도록 (#472).

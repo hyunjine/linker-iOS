@@ -76,6 +76,8 @@ struct ProfileFormView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 11)
             }
+            // 카드 바깥 여백 탭이 닉네임 행으로 넘어가지 않게 (#486).
+            .absorbsStrayTaps()
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
