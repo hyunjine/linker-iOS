@@ -12,7 +12,7 @@ import SwiftUI
 // │ AppBottomSheet       │ .appBottomSheet(isPresented:|item:) → .sheet + detents       │
 // │ AppDrawer            │ AppDrawer(isOpen:drawer:content:) (커스텀)                   │
 // │ AppInputCard         │ AppInputCard(label:text:placeholder:)                        │
-// │ AppSearchField       │ AppSearchField(text:placeholder:autoFocus:onSubmit:)         │
+// │ AppSearchField       │ (삭제, #498) 네이티브 .searchable 로 대체                    │
 // │ AppSwitch            │ AppSwitch(isOn:) → 네이티브 Toggle + tint                    │
 // │ AppTopBar            │ .linkerNavigationBar(title:) (스택 안) · AppTopBar (스택 밖) │
 // │ BackCircleButton     │ BackCircleButton → .buttonStyle(.glass) 원형                 │
@@ -24,7 +24,8 @@ import SwiftUI
 // │ LoadingContent       │ LoadingContent() → 네이티브 ProgressView (#490)              │
 // │                      │ withMinLoadingDuration { }                                   │
 // │ ModalTopBar          │ ModalTopBar(title:leadingText:onLeading:trailingText:...)    │
-// │ PrimaryButton        │ PrimaryButton(_:action:) → .glassProminent                   │
+// │ PrimaryButton        │ PrimaryButton(_:action:) → .glassProminent 캡슐 (#498)       │
+// │ (삭제 버튼)          │ DestructiveButton(_:loading:action:) → .glass destructive    │
 // │ SectionLabel         │ SectionLabel(_:)                                             │
 // │ SegmentedControl     │ AppSegmentedControl(_:selection:label:) → Picker(.segmented) │
 // │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill            │
@@ -217,6 +218,9 @@ struct ButtonsCatalogPage: View {
         CatalogScroll {
             CatalogHeader("PrimaryButton")
             PrimaryButton("완료") {}
+            PrimaryButton("완료") {}.disabled(true)
+            CatalogHeader("DestructiveButton")
+            DestructiveButton("일정 삭제") {}
             CatalogHeader("Glass buttons (on colorful background)")
             HStack(spacing: 12) {
                 BackCircleButton {}
@@ -277,7 +281,6 @@ struct TopBarsCatalogPage: View {
 struct FormsCatalogPage: View {
     @State private var nickname = "현진"
     @State private var code = ""
-    @State private var query = "데이트"
     @State private var on = true
     @State private var off = false
     @State private var tab = "월"
@@ -288,9 +291,6 @@ struct FormsCatalogPage: View {
             AppInputCard(label: "닉네임", text: $nickname, placeholder: "닉네임")
             AppInputCard(label: "초대코드", text: $code, placeholder: "ABC123")
                 .textInputAutocapitalization(.characters)
-            SectionLabel("AppSearchField", horizontalPadding: 16)
-            AppSearchField(text: $query, autoFocus: false)
-            AppSearchField(text: .constant(""), autoFocus: false)
             SectionLabel("AppSwitch", horizontalPadding: 16)
             HStack(spacing: 16) {
                 AppSwitch(isOn: $on)

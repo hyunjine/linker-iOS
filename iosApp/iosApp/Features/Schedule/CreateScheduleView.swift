@@ -197,25 +197,10 @@ struct CreateScheduleView: View {
                 }
 
                 if model.editing && canEdit {
-                    Button {
+                    DestructiveButton("일정 삭제", loading: model.deleting) {
                         titleFocused = false
                         if model.isSeriesEdit { deleteScopeAlert = true } else { deleteConfirmAlert = true }
-                    } label: {
-                        ZStack {
-                            Text("일정 삭제")
-                                .font(.linker(15, weight: .semibold))
-                                .foregroundStyle(LinkerColor.destructiveRed)
-                                .opacity(model.deleting ? 0 : 1)
-                            if model.deleting {
-                                ProgressView().tint(LinkerColor.destructiveRed).controlSize(.small)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
-                        .contentShape(.rect(cornerRadius: 18))
                     }
-                    .buttonStyle(.plain)
                     .disabled(model.saving || model.deleting)
                 }
             }

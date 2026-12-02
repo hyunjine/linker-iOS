@@ -4,27 +4,28 @@ import SwiftUI
 ///
 /// - 입력 후 300ms debounce 로 검색, 빈 문자열은 결과 초기화.
 /// - 스케줄 탭 → 편집 화면, 기념일 탭 → 기념일 목록.
-/// - 상단은 글래스 뒤로가기 + 검색 필드 (`AppSearchField`, 자동 포커스). 내비게이션 바는 숨긴다.
+/// - 검색 필드는 네이티브 `.searchable` (iOS 26 Liquid Glass) 이다 (#498). 배치는 시스템 기본 (`.automatic`) 으로 둬
+///   iPhone 에서는 화면 하단 툴바에 놓이고, 키보드가 뜨면 그 위로 따라 올라온다. 진입 시 바로 포커스한다.
+///   필드 옆 원형 ✕ 는 시스템이 붙이는 검색 해제 버튼이다. 검색 중에도 내비게이션 바를 유지하고
+///   뒤로가기는 시스템 back 버튼을 쓴다.
 struct SearchView: View {
     @Environment(AppRouter.self) private var router
     @Environment(MainModel.self) private var mainModel: MainModel?
     @State private var model = SearchModel()
+    /// 검색 필드 포커스. 진입 시 `true` 로 올려 키보드를 바로 띄운다.
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            // Kotlin 과 같은 커스텀 상단 바 — 내비게이션 바 타이틀 자리로는 검색 필드 폭이 좁다.
-            HStack(spacing: 12) {
-                BackCircleButton { router.pop() }
-                AppSearchField(text: $model.query)
-            }
-            .frame(height: 54)
-            .padding(.horizontal, 16)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .toolbar(.hidden, for: .navigationBar)
+            .linkerNavigationBar(title: "검색")
+            .searchable(text: $model.query, prompt: "제목 검색")
+            // 검색이 활성이어도 내비게이션 바 (back · "검색") 를 숨기지 않는다 (Figma 124:704).
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
+            .searchFocused($searchFocused)
+            .onAppear { searchFocused = true }
             .task {
                 await model.loadColors(ownerColors: mainModel?.ownerColors, viewerID: mainModel?.myProfile?.id)
             }
@@ -94,6 +95,7 @@ private struct ResultsList: View {
             .padding(.vertical, 12)
         }
         .scrollDismissesKeyboard(.immediately)
+        .scrollsToTopOnTitleTap()
     }
 
     private func header(_ text: String) -> some View {
