@@ -2,7 +2,8 @@ import SwiftUI
 
 /// 디데이 화면 (Kotlin `DdayRoute`, #329). 드로어 "기념일" 진입.
 ///
-/// 상태별로 스켈레톤 (``DdayLoadingContent``) · 미설정 (``DdayEmptyContent``) · 설정됨 (``DdayFilledContent``) 을 그린다.
+/// 상태별로 스켈레톤 (``DdayLoadingContent``) · 미설정 (``DdayEmptyContent``) · 설정됨 (``DdayFilledContent``) ·
+/// 조회 실패 (``LoadFailedContent``) 를 그린다.
 /// 진입할 때와 포그라운드로 돌아올 때 다시 조회한다 (Kotlin `LifecycleResumeEffect`).
 struct DdayView: View {
     @State private var model: DdayModel
@@ -35,6 +36,10 @@ struct DdayView: View {
             DdayEmptyContent(onConfirmDate: save)
         case let .filled(filled):
             DdayFilledContent(filled: filled, onEditAnchor: save)
+        case .failed:
+            LoadFailedContent("디데이를 불러오지 못했어요") {
+                Task { await model.retry() }
+            }
         }
     }
 
@@ -63,6 +68,10 @@ func ddayPickerRange(today: CalendarDate) -> ClosedRange<Date> {
 
 #Preview("Empty") {
     NavigationStack { DdayView(model: DdayModel(previewState: .empty)) }
+}
+
+#Preview("Failed") {
+    NavigationStack { DdayView(model: DdayModel(previewState: .failed)) }
 }
 
 #Preview("Filled") {

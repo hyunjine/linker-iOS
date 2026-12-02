@@ -83,3 +83,14 @@ Outlook 재택 미러 주기 동기화 (#420). pg_cron (`send-outlook-sync-push`
 - `FCM_PROJECT_ID` · `FCM_SERVICE_ACCOUNT_JSON` — send-schedule-push 와 동일
 - `OUTLOOK_SYNC_PUSH_SECRET` — cron → 함수 인증용. 같은 값을 Vault 에도 저장:
   `select vault.create_secret('<값>', 'outlook_sync_push_secret');`
+
+## _shared/fcm.ts
+
+FCM HTTP v1 발송 공용 모듈 (#178). 푸시를 보내는 5개 함수가 import 한다 — 함수가 아니라 단독 배포되지 않는다.
+
+- 대상 선택: `user_devices.fid` 가 있으면 `message.fid`, 없으면 `message.token` (1.x 앱 · FID 미사용 기기).
+- 스테일 정리: 404 · 400 + `UNREGISTERED` · `INVALID_ARGUMENT` → token row 삭제 / fid 는 토큰 없는 row 삭제 ·
+  토큰 있는 row 는 fid 만 비우고 같은 메시지를 token 으로 재발송.
+- `fid` 컬럼이 아직 없으면 (마이그레이션 전, `42703`) 토큰만으로 조회 · 발송 — 배포 순서와 무관하게 안전.
+- `_shared/` 가 바뀌면 `supabase-deploy.yml` 이 전체 함수를 재배포한다.
+- 테스트: `deno test supabase/functions/_shared/`

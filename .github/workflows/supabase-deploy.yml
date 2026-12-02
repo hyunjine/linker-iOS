@@ -79,9 +79,15 @@ jobs:
               # `supabase/functions/<name>/<file>` 처럼 4-세그먼트 이상만 후보 → README.md 등 dir 밖 파일 배제.
               CHANGED_DIRS=$(git diff --name-only "$BEFORE" "$AFTER" -- supabase/functions/ \
                 | awk -F/ 'NF>=4 {print $3}' | sort -u)
-              # 실제 존재하는 함수 dir 집합과 교집합.
-              FUNCS=$(comm -12 <(echo "$ALL_FUNCS") <(echo "$CHANGED_DIRS") || true)
-              echo "mode=changed" >> "$GITHUB_OUTPUT"
+              if echo "$CHANGED_DIRS" | grep -qx '_shared'; then
+                # `_shared/` (#178) 는 단독 배포 대상이 아니지만 모든 함수가 import 할 수 있어 전체 재배포.
+                FUNCS="$ALL_FUNCS"
+                echo "mode=shared_changed" >> "$GITHUB_OUTPUT"
+              else
+                # 실제 존재하는 함수 dir 집합과 교집합.
+                FUNCS=$(comm -12 <(echo "$ALL_FUNCS") <(echo "$CHANGED_DIRS") || true)
+                echo "mode=changed" >> "$GITHUB_OUTPUT"
+              fi
             fi
           fi
 

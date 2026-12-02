@@ -4,7 +4,8 @@ import Observation
 /// 디데이 화면 상태 (Kotlin `DdayViewModel`, #329).
 ///
 /// 로드: 내 커플 → anchor, 내 · 파트너 프로필 (병렬) → anchor 가 있으면 ``State/filled(_:)``, 없으면 ``State/empty``.
-/// Kotlin 과 같이 각 조회 실패는 "없음" 으로 접는다 (오류 화면 없음).
+/// 커플 조회가 실패하면 anchor 유무를 알 수 없으니 ``State/failed`` (첫 조회) 로 두거나 직전 상태를 유지한다 (#469).
+/// "빈 상태 → 디데이 설정하기" 로 실제 시작일을 덮어쓰지 않게 하려는 것. 프로필 조회 실패는 이름 · 사진 없음으로 접는다.
 ///
 /// anchor 저장 (``saveAnchor(_:)``) 은 optimistic — 화면은 즉시 새 anchor 로 바뀌고, 서버 저장이 실패하면 이전 상태로 되돌린다.
 @MainActor
@@ -15,8 +16,10 @@ final class DdayModel {
     enum State: Equatable {
         /// 첫 조회 중 — Filled 형태 스켈레톤 (#398).
         case loading
-        /// anchor 미설정.
+        /// anchor 미설정 (커플 조회 성공 + 시작일 없음일 때만).
         case empty
+        /// 첫 조회 실패 — 오류 안내 + "다시 시도" (#469).
+        case failed
         /// anchor 설정됨.
         case filled(Filled)
     }
@@ -84,14 +87,28 @@ final class DdayModel {
         #if DEBUG
         if isPreview { return }
         #endif
-        let next: State
+        let next: State?
         if state == .loading {
             next = await withSkeletonMinDuration { await load() }
         } else {
             next = await load()
         }
         guard !Task.isCancelled else { return }
-        state = next
+        if let next {
+            state = next
+        } else {
+            // 커플 조회 실패: 이미 보여준 데이터 (filled · empty) 는 유지하고, 보여줄 게 없을 때만 실패 화면.
+            switch state {
+            case .loading, .failed: state = .failed
+            case .empty, .filled: break
+            }
+        }
+    }
+
+    /// "다시 시도" — 스켈레톤부터 다시 조회한다.
+    func retry() async {
+        state = .loading
+        await refresh()
     }
 
     /// anchor 저장 (신규 · 편집 공통). 화면은 즉시 Filled 로 바뀐다.
@@ -108,7 +125,7 @@ final class DdayModel {
             filled.anchor = newAnchor
             filled.today = now
             state = .filled(filled)
-        case .loading, .empty:
+        case .loading, .empty, .failed:
             state = .filled(Filled(anchor: newAnchor, today: now, myImageURL: nil, myName: "", partnerImageURL: nil, partnerName: ""))
         }
         #if DEBUG
@@ -131,14 +148,27 @@ final class DdayModel {
         await refresh()
     }
 
-    /// anchor · 프로필을 조회해 다음 상태를 만든다. 개별 실패는 nil 로 접는다 (Kotlin `runCatching`).
-    private func load() async -> State {
+    /// anchor · 프로필을 조회해 다음 상태를 만든다. 프로필 실패는 nil 로 접는다.
+    ///
+    /// - Returns: 다음 상태. 커플 조회가 실패하면 nil (anchor 유무를 모름).
+    private func load() async -> State? {
         let now = today()
-        async let couple = try? couples.myCouple()
+        let couples = couples
+        async let couple: Result<Couple?, any Error> = {
+            do { return .success(try await couples.myCouple()) } catch { return .failure(error) }
+        }()
         async let mine = try? users.myProfile()
         async let partner = try? users.partnerProfile()
-        let (c, m, p) = await (couple, mine, partner)
+        let (coupleResult, m, p) = await (couple, mine, partner)
 
+        let c: Couple?
+        switch coupleResult {
+        case let .success(value):
+            c = value
+        case let .failure(error):
+            print("[Dday] 커플 조회 실패: \(error)")
+            return nil
+        }
         guard let anchor = c?.ddayAnchorDate.flatMap(CalendarDate.init(iso:)) else { return .empty }
         return .filled(Filled(
             anchor: anchor,
