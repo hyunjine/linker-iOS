@@ -54,19 +54,11 @@ struct CouplePhotosRepository: Sendable {
     /// 현재 유저 id. 세션이 없으면 nil.
     var currentUserID: UUID? { client.auth.currentUser?.id }
 
-    /// 내 커플 id (`couple_members`). 캐시하지 않는다 — 커플 이동 · 파트너 참여가 즉시 반영돼야 한다.
-    /// Kotlin `CouplesRepository.myCoupleIdOrNull` 과 같은 조회.
+    /// 내 커플 id. 캐시하지 않는다 — 커플 이동 · 파트너 참여가 즉시 반영돼야 한다. ``CouplesRepository/myCoupleID()`` 위임.
     ///
     /// - Returns: 커플 id. 세션이 없거나 커플이 없으면 nil.
     func myCoupleID() async throws -> UUID? {
-        guard let uid = currentUserID else { return nil }
-        let rows: [CoupleMemberRow] = try await client.from("couple_members")
-            .select("couple_id")
-            .eq("user_id", value: uid)
-            .limit(1)
-            .execute()
-            .value
-        return rows.first?.coupleID
+        try await CouplesRepository(client: client).myCoupleID()
     }
 
     /// 내 커플의 전체 사진 (최신 날짜 먼저, 같은 날짜면 나중에 올린 것 먼저). 커플이 없으면 빈 배열.
@@ -220,15 +212,6 @@ struct CouplePhotosRepository: Sendable {
             await onChange()
         }
         await client.removeChannel(channel)
-    }
-}
-
-/// `couple_members` 에서 필요한 컬럼.
-private struct CoupleMemberRow: Decodable {
-    let coupleID: UUID
-
-    enum CodingKeys: String, CodingKey {
-        case coupleID = "couple_id"
     }
 }
 
