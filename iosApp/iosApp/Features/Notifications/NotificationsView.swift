@@ -29,7 +29,7 @@ struct NotificationsView: View {
         case .loading:
             NotificationsSkeleton()
         case .failed:
-            NotificationsErrorState { Task { await model.load() } }
+            LoadFailedContent("알림을 불러오지 못했어요") { Task { await model.load() } }
         case let .loaded(groups):
             ScrollView {
                 if groups.isEmpty {
@@ -163,47 +163,14 @@ private struct NotificationsSkeleton: View {
     }
 }
 
-/// 빈 상태 (Figma Screen 2) — 화면 가운데보다 살짝 위.
+/// 빈 상태 (Figma 434:2294).
 private struct NotificationsEmptyState: View {
     var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "bell")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(LinkerColor.textPrimary)
-                .frame(width: 80, height: 80)
-            Text("아직 받은 알림이 없어요")
-                .font(.pretendard(18, weight: .bold))
-                .foregroundStyle(LinkerColor.textPrimary)
-                .padding(.top, 16)
-            Text("일정을 등록하거나\n일정이 곧 시작되면 여기에 모여요")
-                .font(.pretendard(14, weight: .medium))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.top, 8)
-        }
-        .offset(y: -20)
-    }
-}
-
-/// 에러 상태 (Figma Screen 4).
-private struct NotificationsErrorState: View {
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("알림을 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text("네트워크 연결을 확인하고 다시 시도해 주세요")
-                .font(.pretendard(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .padding(.top, 6)
-            SaveActionPill(label: "다시 시도", action: onRetry)
-                .padding(.top, 16)
-        }
-        .offset(y: -20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        LinkerEmptyState(
+            "아직 받은 알림이 없어요",
+            systemImage: "bell.fill",
+            description: "일정을 등록하거나\n일정이 곧 시작되면 여기에 모여요"
+        )
     }
 }
 
