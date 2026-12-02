@@ -185,3 +185,19 @@ struct SectionLabel: View {
     .frame(maxHeight: .infinity)
     .background(LinkerColor.surfaceGray)
 }
+
+extension View {
+    /// 폼 컨테이너의 빈 영역 (카드 사이 여백 · 섹션 라벨 줄) 이 탭을 직접 받게 한다.
+    ///
+    /// SwiftUI 는 손가락 접촉 반경으로 히트 테스트해서, 터치 지점에 탭을 받을 뷰가 없으면 반경 안의 가장 가까운
+    /// `Button` 으로 탭을 넘긴다. 그래서 카드 위 · 아래 여백을 눌러도 근처 행 버튼이 눌린다 (#486).
+    /// 컨테이너 뒤에 빈 탭 영역을 깔면 여백 터치는 여기서 끝나고, 행 버튼은 보이는 카드 안에서만 반응한다.
+    func absorbsStrayTaps() -> some View {
+        background {
+            Color.clear
+                .contentShape(.rect)
+                .onTapGesture {}
+                .accessibilityHidden(true)
+        }
+    }
+}
