@@ -3,8 +3,12 @@ import Shared
 import GoogleSignIn
 import MSAL
 
+/// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터를 environment 로 주입한다 (#447).
+///
+/// 아래 Kotlin 브리지 (`import Shared`) 연결은 기능 이슈가 Swift 로 옮길 때까지 유지한다
+/// (로그인 #449 · Outlook #455 · 위젯 · 푸시 #456, 최종 제거 #457).
 @main
-struct iOSApp: App {
+struct LinkerApp: App {
     // 홈화면 · 잠금화면 위젯이 볼 오늘 일정 payload 를 앱이 write.
     // scenePhase 변화 감지에 필요.
     @Environment(\.scenePhase) private var scenePhase
@@ -13,6 +17,12 @@ struct iOSApp: App {
     // #194 silent push (자정 위젯 refresh) 처리에 didReceiveRemoteNotification 이
     // 필요해 얇은 AppDelegate 를 붙임.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    /// 로그인 세션 상태. 생성 즉시 저장 세션 복원 · auth 이벤트 구독을 시작한다.
+    @State private var session = SessionManager()
+
+    /// 화면 이동 상태.
+    @State private var router = AppRouter()
 
     init() {
         // Debug 빌드에서만 테스트용 email/password 로그인 UI 를 노출하기 위한 플래그.
@@ -64,8 +74,10 @@ struct iOSApp: App {
             OutlookAuthProvider.shared.accessToken { token in callback(token) }
         }
 
-        // Supabase 클라이언트 lazy 초기화 트리거. 링킹 · Secrets 주입 조기 검증.
-        print("[Supabase] project = \(SupabaseProvider.shared.warmUp())")
+        // Swift Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
+        // Kotlin 쪽 클라이언트는 남은 브리지가 처음 쓸 때 lazy 초기화된다.
+        _ = SupabaseProvider.client
+        print("[Supabase] host = \(AppConfig.supabaseURL.host() ?? "?")")
 
         // shared → 위젯 refresh 브리지. 스케줄 CRUD 성공 후 CreateScheduleViewModel /
         // MainViewModel.toggleTaskDone 이 이 handler 를 호출 → 앱이 foreground 에 있어도 즉시 반영.
@@ -80,7 +92,9 @@ struct iOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environment(session)
+                .environment(router)
                 .onOpenURL { url in
                     // 두 provider 중 어느 스킴 콜백이든 각 SDK 가 판단 후 처리.
                     // Google (REVERSED_CLIENT_ID) 도 MSAL (msauth.<bundleId>) 도 통과시켜야 한다.
