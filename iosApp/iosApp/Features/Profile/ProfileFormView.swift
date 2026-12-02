@@ -127,7 +127,7 @@ struct ProfileFormView: View {
             .accessibilityLabel("프로필 사진")
 
             Button("사진 변경") { photoPickerShown = true }
-                .font(.pretendard(15))
+                .font(.linker(15))
                 .foregroundStyle(LinkerColor.primaryBlue)
                 .buttonStyle(.plain)
         }
@@ -150,7 +150,7 @@ struct ProfileFormView: View {
             }
         } else {
             Text("👤")
-                .font(.pretendard(56))
+                .font(.linker(56))
                 .foregroundStyle(LinkerColor.avatarPlaceholderFg)
         }
     }
@@ -178,7 +178,7 @@ struct ProfileFormView: View {
             // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업. 미래 날짜는 고를 수 없다.
             HStack(spacing: 6) {
                 Text("생년월일")
-                    .font(.pretendard(17))
+                    .font(.linker(17))
                     .foregroundStyle(LinkerColor.textPrimary)
                 Spacer(minLength: 12)
                 AppDatePicker("생년월일", selection: $birthDate, in: ProfileFormatting.minBirthDate...Date.now)
@@ -206,10 +206,10 @@ private struct InfoRow: View {
                     .foregroundStyle(LinkerColor.textSecondary)
                     .lineLimit(1)
                 Text("›")
-                    .font(.pretendard(22))
+                    .font(.linker(22))
                     .foregroundStyle(LinkerColor.chevron)
             }
-            .font(.pretendard(17))
+            .font(.linker(17))
             .padding(.horizontal, 16)
             .frame(height: 52)
             .contentShape(.rect)

@@ -115,7 +115,7 @@ struct ReleaseMarkdownView: View {
             HStack(spacing: 8) {
                 Capsule().fill(LinkerColor.separator).frame(width: 3)
                 inline(text)
-                    .font(.pretendard(14))
+                    .font(.linker(14))
                     .foregroundStyle(LinkerColor.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +133,7 @@ struct ReleaseMarkdownView: View {
                 .padding(.vertical, 4)
         case let .paragraph(text):
             inline(text)
-                .font(.pretendard(14))
+                .font(.linker(14))
                 .foregroundStyle(LinkerColor.textPrimary)
         }
     }
@@ -144,19 +144,19 @@ struct ReleaseMarkdownView: View {
             inline(text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.pretendard(14))
+        .font(.linker(14))
         .foregroundStyle(LinkerColor.textPrimary)
         .padding(.leading, CGFloat(indent) * 16)
     }
 
     private func headingFont(_ level: Int) -> Font {
         switch level {
-        case 1: .pretendard(20, weight: .bold)
-        case 2: .pretendard(18, weight: .semibold)
-        case 3: .pretendard(15, weight: .semibold)
-        case 4: .pretendard(14, weight: .semibold)
-        case 5: .pretendard(13, weight: .semibold)
-        default: .pretendard(12, weight: .semibold)
+        case 1: .linker(20, weight: .bold)
+        case 2: .linker(18, weight: .semibold)
+        case 3: .linker(15, weight: .semibold)
+        case 4: .linker(14, weight: .semibold)
+        case 5: .linker(13, weight: .semibold)
+        default: .linker(12, weight: .semibold)
         }
     }
 

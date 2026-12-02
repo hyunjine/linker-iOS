@@ -46,7 +46,7 @@ struct EverytimeURLSheet: View {
                 .focused($focused)
                 .onSubmit { if canConfirm { onConfirm(trimmed) } }
             Text(hint.text)
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(hint.color)
                 .padding(.horizontal, 4)
         }

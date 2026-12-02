@@ -89,7 +89,7 @@ struct MoreView: View {
                         .frame(width: 6, height: 6)
                 }
                 Text(model.updateAvailable ? "새 버전이 나왔어요. 업데이트하고 새 기능을 만나 보세요." : "최신 버전을 사용하고 있어요.")
-                    .font(.pretendard(12))
+                    .font(.linker(12))
                     .foregroundStyle(LinkerColor.textSecondary)
             }
             .padding(.leading, 4)

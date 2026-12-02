@@ -70,7 +70,7 @@ private struct SocialLoginButton: View {
                 icon
                     .frame(width: 18, height: 18)
                 Text(provider.title)
-                    .font(.pretendard(17, weight: .semibold))
+                    .font(.linker(17, weight: .semibold))
             }
             .opacity(loading ? 0 : 1)
             .overlay {

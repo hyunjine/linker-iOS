@@ -25,7 +25,7 @@ struct AppInputCard: View {
     var body: some View {
         HStack(spacing: 0) {
             Text(label)
-                .font(.pretendard(17))
+                .font(.linker(17))
                 .foregroundStyle(LinkerColor.textPrimary)
                 .frame(width: labelWidth, alignment: .leading)
             TextField(
@@ -33,7 +33,7 @@ struct AppInputCard: View {
                 text: $text,
                 prompt: placeholder.map { Text($0).foregroundStyle(LinkerColor.textSecondary) }
             )
-            .font(.pretendard(17))
+            .font(.linker(17))
             .foregroundStyle(LinkerColor.textPrimary)
             .tint(LinkerColor.primaryBlue)
         }
@@ -65,7 +65,7 @@ struct AppSearchField: View {
                 text: $text,
                 prompt: Text(placeholder).foregroundStyle(LinkerColor.textSecondary)
             )
-            .font(.pretendard(15))
+            .font(.linker(15))
             .foregroundStyle(LinkerColor.textPrimary)
             .tint(LinkerColor.textPrimary)
             .submitLabel(.search)

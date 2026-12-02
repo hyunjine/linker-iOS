@@ -14,7 +14,7 @@ final class DdayModel {
 
     /// 화면 상태.
     enum State: Equatable {
-        /// 첫 조회 중 — Filled 형태 스켈레톤 (#398).
+        /// 첫 조회 중 — 로딩 스피너.
         case loading
         /// anchor 미설정 (커플 조회 성공 + 시작일 없음일 때만).
         case empty
@@ -81,7 +81,7 @@ final class DdayModel {
     @ObservationIgnored private var isPreview = false
     #endif
 
-    /// 진입 · 포그라운드 복귀 시 다시 조회한다. 스켈레톤을 띄운 첫 조회만 최소 노출 시간 (0.8초) 을 보장한다 (#406).
+    /// 진입 · 포그라운드 복귀 시 다시 조회한다. 로딩 스피너를 띄운 첫 조회만 최소 노출 시간 (0.8초) 을 보장한다 (#406).
     /// 취소되면 상태를 바꾸지 않는다.
     func refresh() async {
         #if DEBUG
@@ -89,7 +89,7 @@ final class DdayModel {
         #endif
         let next: State?
         if state == .loading {
-            next = await withSkeletonMinDuration { await load() }
+            next = await withMinLoadingDuration { await load() }
         } else {
             next = await load()
         }
@@ -105,7 +105,7 @@ final class DdayModel {
         }
     }
 
-    /// "다시 시도" — 스켈레톤부터 다시 조회한다.
+    /// "다시 시도" — 로딩 스피너부터 다시 조회한다.
     func retry() async {
         state = .loading
         await refresh()

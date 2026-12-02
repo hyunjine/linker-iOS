@@ -3,7 +3,7 @@ import SwiftUI
 /// 릴리즈 노트 화면 (#255). Kotlin `ReleaseNotesScreen` 이식.
 ///
 /// 진입마다 GitHub Releases 를 받아 최신 → 과거 순 카드로 보여준다. 최신 카드만 펼친 채 시작하고,
-/// 헤더 (제목 · 날짜 · 셰브론) 탭으로 접고 편다. 로딩 스켈레톤 (#399) · 에러 (다시 시도) · 빈 상태.
+/// 헤더 (제목 · 날짜 · 셰브론) 탭으로 접고 편다. 로딩 스피너 (#399) · 에러 (다시 시도) · 빈 상태.
 struct ReleaseNotesView: View {
     @State private var model: ReleaseNotesModel
 
@@ -26,14 +26,11 @@ struct ReleaseNotesView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            ReleaseNotesSkeleton()
+            LoadingContent()
         case let .failed(message):
-            ReleaseNotesErrorState(message: message) { Task { await model.load() } }
+            LoadFailedContent("릴리즈 노트를 불러오지 못했어요", message: message) { Task { await model.load() } }
         case let .loaded(releases) where releases.isEmpty:
-            Text("표시할 릴리즈가 없어요")
-                .font(.pretendard(15))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LinkerEmptyState("표시할 릴리즈가 없어요", systemImage: "doc.text")
         case let .loaded(releases):
             ScrollView {
                 LazyVStack(spacing: 12) {
@@ -71,11 +68,11 @@ private struct ReleaseCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(release.displayTitle)
-                            .font(.pretendard(18, weight: .bold))
+                            .font(.linker(18, weight: .bold))
                             .foregroundStyle(LinkerColor.textPrimary)
                         if let date = release.publishedAt?.prefix(10) {
                             Text(date)
-                                .font(.pretendard(12))
+                                .font(.linker(12))
                                 .foregroundStyle(LinkerColor.textSecondary)
                         }
                     }
@@ -95,7 +92,7 @@ private struct ReleaseCard: View {
                 Group {
                     if (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("설명이 없습니다.")
-                            .font(.pretendard(13))
+                            .font(.linker(13))
                             .foregroundStyle(LinkerColor.textSecondary)
                     } else {
                         ReleaseMarkdownView(blocks: blocks)
@@ -108,82 +105,6 @@ private struct ReleaseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
         .clipShape(.rect(cornerRadius: 12))
-    }
-}
-
-/// 로딩 스켈레톤 (#399) — 목록과 같은 배치. 최신 카드는 펼친 상태 (헤더 + 본문 줄), 나머지는 접힌 카드.
-private struct ReleaseNotesSkeleton: View {
-    /// 펼친 첫 카드 본문의 줄 폭 비율.
-    private let bodyLines: [CGFloat] = [0.9, 0.75, 0.85, 0.6]
-    /// 접힌 카드 제목 폭.
-    private let collapsedTitles: [CGFloat] = [88, 72, 96, 80]
-
-    var body: some View {
-        VStack(spacing: 12) {
-            SkeletonReleaseCard(titleWidth: 104) {
-                VStack(alignment: .leading, spacing: 10) {
-                    SkeletonBar(width: 72, height: 16)
-                    ForEach(bodyLines.indices, id: \.self) { index in
-                        SkeletonBox(.rect(cornerRadius: 7))
-                            .frame(height: 14)
-                            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in
-                                (width - 64) * bodyLines[index]
-                            }
-                    }
-                }
-                .padding([.horizontal, .bottom], 16)
-            }
-            ForEach(collapsedTitles.indices, id: \.self) { index in
-                SkeletonReleaseCard(titleWidth: collapsedTitles[index]) { EmptyView() }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-    }
-}
-
-/// 스켈레톤 릴리즈 카드 한 장 — 헤더 (제목 · 날짜 · 셰브론 자리) + 선택적 본문.
-private struct SkeletonReleaseCard<Body: View>: View {
-    let titleWidth: CGFloat
-    @ViewBuilder let content: () -> Body
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    SkeletonBar(width: titleWidth, height: 18)
-                    SkeletonBar(width: 72, height: 12)
-                }
-                Spacer()
-                SkeletonBox(.rect(cornerRadius: 6)).frame(width: 20, height: 20)
-            }
-            .padding(16)
-            content()
-        }
-        .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
-    }
-}
-
-/// 에러 상태 — 제목 · 오류 문구 · 다시 시도.
-private struct ReleaseNotesErrorState: View {
-    let message: String
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("릴리즈 노트를 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text(message)
-                .font(.pretendard(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-            SaveActionPill(label: "다시 시도", action: onRetry)
-                .padding(.top, 16)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

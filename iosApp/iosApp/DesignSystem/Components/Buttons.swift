@@ -24,7 +24,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.pretendard(17, weight: .semibold))
+                .font(.linker(17, weight: .semibold))
                 .foregroundStyle(LinkerColor.onPrimary)
                 .frame(maxWidth: .infinity, minHeight: 24)
         }
@@ -105,7 +105,7 @@ struct SaveActionPill: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.pretendard(15, weight: .semibold))
+                .font(.linker(15, weight: .semibold))
                 .foregroundStyle(LinkerColor.onPrimary)
                 .opacity(loading ? 0 : 1)
                 .overlay {

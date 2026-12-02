@@ -59,7 +59,7 @@ struct OutlookNameSheetContent: View {
                 .onSubmit { if canConfirm { onConfirm(trimmed) } }
                 .focused($focused)
             Text("TeamAIVN 캘린더의 \"재택(이름) 09:00-18:00\" 에서 괄호 안 이름과 똑같이 입력해 주세요.")
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)

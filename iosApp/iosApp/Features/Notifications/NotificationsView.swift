@@ -3,7 +3,7 @@ import SwiftUI
 /// 알림 내역 화면 (#303 · Figma Section 4280:86006). Kotlin `NotificationsScreen` 이식.
 ///
 /// 날짜별 그룹 (라벨 + 흰 카드) 을 쌓고 맨 아래 보관 기간 안내. 행은 탭 동작이 없다.
-/// 로딩 스켈레톤 · 에러 (다시 시도) · 빈 상태, 목록 · 빈 상태에서 당겨서 새로고침 (#365).
+/// 로딩 스피너 · 에러 (다시 시도) · 빈 상태, 목록 · 빈 상태에서 당겨서 새로고침 (#365).
 struct NotificationsView: View {
     @State private var model: NotificationsModel
 
@@ -27,9 +27,9 @@ struct NotificationsView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            NotificationsSkeleton()
+            LoadingContent()
         case .failed:
-            NotificationsErrorState { Task { await model.load() } }
+            LoadFailedContent("알림을 불러오지 못했어요") { Task { await model.load() } }
         case let .loaded(groups):
             ScrollView {
                 if groups.isEmpty {
@@ -54,7 +54,7 @@ private struct NotificationList: View {
             ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(group.label)
-                        .font(.pretendard(13, weight: .semibold))
+                        .font(.linker(13, weight: .semibold))
                         .foregroundStyle(LinkerColor.textSecondary)
                         .padding(.leading, 4)
                     VStack(spacing: 0) {
@@ -66,7 +66,7 @@ private struct NotificationList: View {
                 }
             }
             Text("최근 30일 동안 받은 알림만 보여요")
-                .font(.pretendard(12))
+                .font(.linker(12))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .frame(maxWidth: .infinity)
         }
@@ -87,16 +87,16 @@ private struct NotificationRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(item.title)
-                        .font(.pretendard(15, weight: .medium))
+                        .font(.linker(15, weight: .medium))
                         .foregroundStyle(LinkerColor.textPrimary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(timeLabel)
-                        .font(.pretendard(12))
+                        .font(.linker(12))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 Text(item.body)
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.textSecondary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,77 +134,14 @@ private extension NotificationKind {
     }
 }
 
-/// 로딩 스켈레톤 (Figma Screen 3) — 그룹 라벨 자리 + 카드 안 5줄.
-private struct NotificationsSkeleton: View {
-    private let widths: [(CGFloat, CGFloat)] = [(180, 120), (140, 90), (200, 150), (160, 110), (120, 170)]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SkeletonBar(width: 36, height: 12, color: LinkerColor.skeletonLabel)
-                .padding(.leading, 4)
-            VStack(spacing: 0) {
-                ForEach(widths.indices, id: \.self) { index in
-                    HStack(spacing: 12) {
-                        SkeletonBox(Circle()).frame(width: 36, height: 36)
-                        VStack(alignment: .leading, spacing: 8) {
-                            SkeletonBar(width: widths[index].0, height: 14)
-                            SkeletonBar(width: widths[index].1, height: 12)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, 12)
-                    .padding(.trailing, 16)
-                    .padding(.vertical, 14)
-                }
-            }
-            .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 12))
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 18)
-    }
-}
-
-/// 빈 상태 (Figma Screen 2) — 화면 가운데보다 살짝 위.
+/// 빈 상태 (Figma 434:2294).
 private struct NotificationsEmptyState: View {
     var body: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "bell")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(LinkerColor.textPrimary)
-                .frame(width: 80, height: 80)
-            Text("아직 받은 알림이 없어요")
-                .font(.pretendard(18, weight: .bold))
-                .foregroundStyle(LinkerColor.textPrimary)
-                .padding(.top, 16)
-            Text("일정을 등록하거나\n일정이 곧 시작되면 여기에 모여요")
-                .font(.pretendard(14, weight: .medium))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.top, 8)
-        }
-        .offset(y: -20)
-    }
-}
-
-/// 에러 상태 (Figma Screen 4).
-private struct NotificationsErrorState: View {
-    let onRetry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("알림을 불러오지 못했어요")
-                .font(.pretendard(16, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
-            Text("네트워크 연결을 확인하고 다시 시도해 주세요")
-                .font(.pretendard(13))
-                .foregroundStyle(LinkerColor.textSecondary)
-                .padding(.top, 6)
-            SaveActionPill(label: "다시 시도", action: onRetry)
-                .padding(.top, 16)
-        }
-        .offset(y: -20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        LinkerEmptyState(
+            "아직 받은 알림이 없어요",
+            systemImage: "bell.fill",
+            description: "일정을 등록하거나\n일정이 곧 시작되면 여기에 모여요"
+        )
     }
 }
 

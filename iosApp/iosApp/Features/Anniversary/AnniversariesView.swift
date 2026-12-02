@@ -48,17 +48,19 @@ struct AnniversariesView: View {
     @ViewBuilder
     private var content: some View {
         if !model.loaded {
-            AnniversariesSkeleton()
+            LoadingContent()
         } else if model.loadFailed {
             LoadFailedContent("기념일을 불러오지 못했어요") {
                 Task { await model.retry() }
             }
         } else if model.items.isEmpty {
             ScrollView {
-                Text("아직 기념일이 없어요.\n우측 상단 + 로 추가하세요.")
-                    .font(.pretendard(15))
-                    .foregroundStyle(LinkerColor.textSecondary)
-                    .containerRelativeFrame([.horizontal, .vertical])
+                LinkerEmptyState(
+                    "아직 기념일이 없어요",
+                    systemImage: "gift",
+                    description: "우측 상단 + 로 추가하세요."
+                )
+                .containerRelativeFrame([.horizontal, .vertical])
             }
             .scrollsToTopOnTitleTap()
         } else {
@@ -107,10 +109,10 @@ private struct AnniversaryRow: View {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                        .font(.pretendard(17, weight: .semibold))
+                        .font(.linker(17, weight: .semibold))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Text(Self.subtitle(for: item))
-                        .font(.pretendard(13))
+                        .font(.linker(13))
                         .foregroundStyle(LinkerColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,7 +122,7 @@ private struct AnniversaryRow: View {
             .accessibilityHint("수정")
 
             Button("삭제", action: onDelete)
-                .font(.pretendard(13))
+                .font(.linker(13))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
@@ -146,34 +148,6 @@ private struct AnniversaryRow: View {
 /// - Returns: 표기 문자열.
 func anniversaryDateText(_ day: CalendarDate) -> String {
     "\(day.dottedSpaced)."
-}
-
-/// 첫 조회 스켈레톤 — 카드 3장.
-private struct AnniversariesSkeleton: View {
-    private let widths: [CGFloat] = [120, 96, 140]
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(widths, id: \.self) { width in
-                HStack {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SkeletonBar(width: width, height: 16)
-                        SkeletonBar(width: 110, height: 12)
-                    }
-                    Spacer()
-                    SkeletonBar(width: 28, height: 12)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 14))
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("불러오는 중")
-    }
 }
 
 #if DEBUG

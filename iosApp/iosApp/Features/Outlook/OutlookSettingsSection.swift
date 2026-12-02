@@ -16,12 +16,12 @@ struct OutlookSettingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("캘린더 연동")
-                .font(.pretendard(13, weight: .medium))
+                .font(.linker(13, weight: .medium))
                 .foregroundStyle(LinkerColor.textSecondary)
                 .padding(.leading, 4)
             card
             Text(hint)
-                .font(.pretendard(12))
+                .font(.linker(12))
                 .foregroundStyle(outlook.error != nil ? LinkerColor.destructiveRed : LinkerColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 4)
@@ -97,7 +97,7 @@ struct OutlookSettingsSection: View {
     ) -> some View {
         let content = HStack(spacing: 8) {
             Text(label)
-                .font(.pretendard(16, weight: .medium))
+                .font(.linker(16, weight: .medium))
                 .foregroundStyle(labelColor)
                 .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
@@ -113,9 +113,9 @@ struct OutlookSettingsSection: View {
     }
 
     /// 우측 값 문구.
-    private func value(_ text: String, color: Color = LinkerColor.textSecondary, weight: PretendardWeight = .regular) -> some View {
+    private func value(_ text: String, color: Color = LinkerColor.textSecondary, weight: LinkerFontWeight = .regular) -> some View {
         Text(text)
-            .font(.pretendard(16, weight: weight))
+            .font(.linker(16, weight: weight))
             .foregroundStyle(color)
             .lineLimit(1)
     }

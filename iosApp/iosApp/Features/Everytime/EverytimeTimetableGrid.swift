@@ -1,33 +1,10 @@
 import SwiftUI
 
-/// 스켈레톤 강의 블록 자리 (요일 0=월 · 5분 슬롯 시작/끝). 격자 위에 흩어져 있어야 시간표처럼 보인다.
-struct EverytimeSkeletonSlot: Hashable {
-    /// 요일 (0=월 ~ 4=금).
-    let day: Int
-    /// 시작 슬롯 (108 = 09:00).
-    let startSlot: Int
-    /// 끝 슬롯.
-    let endSlot: Int
-
-    /// Kotlin `SkeletonSlots` 와 같은 배치.
-    static let defaults: [EverytimeSkeletonSlot] = [
-        .init(day: 0, startSlot: 120, endSlot: 138),
-        .init(day: 2, startSlot: 120, endSlot: 138),
-        .init(day: 1, startSlot: 144, endSlot: 162),
-        .init(day: 3, startSlot: 144, endSlot: 162),
-        .init(day: 4, startSlot: 132, endSlot: 156),
-        .init(day: 0, startSlot: 180, endSlot: 198),
-        .init(day: 2, startSlot: 174, endSlot: 198),
-    ]
-}
-
 /// 요일 (월~금) × 시간 (09~19) 격자 위에 강의 블록을 절대 좌표로 배치한다 (Kotlin `TimetableCard`).
 /// 폭은 부모 폭에서 계산하고 높이는 슬롯 × ``rowHeight`` 로 고정. 범위 밖 강의는 잘린다.
 struct EverytimeTimetableGrid: View {
     /// 표시할 강의.
     var lectures: [EverytimeLecture] = []
-    /// 로딩 스켈레톤 블록 자리. 강의와 같은 좌표 계산으로 그린다.
-    var skeletonSlots: [EverytimeSkeletonSlot] = []
 
     private let slotStart = 108   // 09:00
     private let slotEnd = 228     // 19:00
@@ -49,7 +26,7 @@ struct EverytimeTimetableGrid: View {
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { day in
                         Text(day)
-                            .font(.pretendard(12))
+                            .font(.linker(12))
                             .foregroundStyle(LinkerColor.textSecondary)
                             .frame(width: colWidth, height: headerHeight)
                     }
@@ -60,7 +37,7 @@ struct EverytimeTimetableGrid: View {
                 ForEach(slotStart / slotsPerHour...slotEnd / slotsPerHour, id: \.self) { hour in
                     let y = headerHeight + rowHeight * CGFloat(hour - slotStart / slotsPerHour)
                     Text(String(format: "%02d", hour))
-                        .font(.pretendard(10))
+                        .font(.linker(10))
                         .foregroundStyle(LinkerColor.textSecondary.opacity(0.7))
                         .frame(width: gutter - 8, alignment: .leading)
                         .offset(x: 6, y: y - 8)
@@ -78,14 +55,6 @@ struct EverytimeTimetableGrid: View {
                         .fill(LinkerColor.surfaceGray)
                         .frame(width: 1, height: cardHeight - headerHeight - 8)
                         .offset(x: gutter + colWidth * CGFloat(i), y: headerHeight)
-                }
-
-                // 스켈레톤 블록
-                ForEach(skeletonSlots, id: \.self) { slot in
-                    let frame = blockFrame(day: slot.day, start: slot.startSlot - slotStart, end: slot.endSlot - slotStart, colWidth: colWidth)
-                    SkeletonBox(.rect(cornerRadius: 6))
-                        .frame(width: frame.width, height: frame.height)
-                        .offset(x: frame.minX, y: frame.minY)
                 }
 
                 // 강의 블록
@@ -137,12 +106,12 @@ private struct LectureBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-                .font(.pretendard(10, weight: .semibold))
+                .font(.linker(10, weight: .semibold))
                 .foregroundStyle(palette.foreground)
                 .lineLimit(2)
             if showsPlace && !place.isEmpty {
                 Text(place)
-                    .font(.pretendard(9))
+                    .font(.linker(9))
                     .foregroundStyle(palette.foreground.opacity(0.7))
                     .lineLimit(1)
             }

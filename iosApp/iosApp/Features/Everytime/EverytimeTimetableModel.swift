@@ -33,7 +33,7 @@ final class EverytimeTimetableModel {
 
     /// 활성 탭. 프로필 조회 뒤 등록 여부에 따라 바뀔 수 있다.
     private(set) var activeOwner: Owner = .me
-    /// 프로필 조회 중 (스켈레톤).
+    /// 프로필 조회 중 (로딩 스피너).
     private(set) var loadingProfiles = true
     /// 내 닉네임.
     private(set) var myNickname = ""
@@ -110,10 +110,10 @@ final class EverytimeTimetableModel {
         let partnerID = partnerProfile?.everytimeIdentifier.nonBlank
         // 첫 진입 시 등록된 사람 탭으로. 둘 다 있거나 없으면 본인.
         let initial: Owner = (myID == nil && partnerID != nil) ? .partner : .me
-        // 시간표 조회로 이어지지 않으면 여기서 스켈레톤이 끝나므로 최소 노출 시간을 보장한다 (#406).
-        // 이어지면 조회 쪽이 스켈레톤을 이어받아 보장한다.
+        // 시간표 조회로 이어지지 않으면 여기서 로딩 스피너가 끝나므로 최소 노출 시간을 보장한다 (#406).
+        // 이어지면 조회 쪽이 로딩 스피너를 이어받아 보장한다.
         if (initial == .me ? myID : partnerID) == nil {
-            let remaining = skeletonMinDuration - (clock.now - begin)
+            let remaining = minLoadingDuration - (clock.now - begin)
             if remaining > .zero { try? await Task.sleep(for: remaining) }
         }
         myNickname = meProfile?.nickname ?? ""
@@ -134,7 +134,7 @@ final class EverytimeTimetableModel {
         fetchActiveIfNeeded()
     }
 
-    /// 학기를 바꾼다. 이미 보고 있는 학기면 무시. 기존 표를 유지한 채 바로 바꾼다 (스켈레톤 없음).
+    /// 학기를 바꾼다. 이미 보고 있는 학기면 무시. 기존 표를 유지한 채 바로 바꾼다 (로딩 스피너 없음).
     ///
     /// - Parameter semester: 고른 학기.
     func selectSemester(_ semester: EverytimeSemester) {
@@ -188,14 +188,14 @@ final class EverytimeTimetableModel {
     }
 
     private func fetch(_ owner: Owner, identifier: String) {
-        // 시간표가 아직 없으면 스켈레톤이 뜨므로 최소 노출 시간 보장 (#406). 학기 전환은 기존 표 유지라 바로 반영.
-        let showsSkeleton = tab(owner).timetable == nil
+        // 시간표가 아직 없으면 로딩 스피너가 뜨므로 최소 노출 시간 보장 (#406). 학기 전환은 기존 표 유지라 바로 반영.
+        let showsLoading = tab(owner).timetable == nil
         update(owner) { $0.loading = true; $0.error = nil }
         Task { [everytime] in
             let load = { () async -> Result<EverytimeTimetable, any Error> in
                 await Self.capture { try await everytime.fetchTimetable(identifier: identifier) }
             }
-            let result = showsSkeleton ? await withSkeletonMinDuration { await load() } : await load()
+            let result = showsLoading ? await withMinLoadingDuration { await load() } : await load()
             switch result {
             case let .success(data):
                 update(owner) { tab in
@@ -243,7 +243,7 @@ extension EverytimeTimetableModel {
     ///   - myIdentifier: 내 identifier.
     ///   - partnerIdentifier: 상대방 identifier.
     ///   - me: 본인 탭 상태.
-    ///   - loadingProfiles: 프로필 조회 중 (스켈레톤) 으로 둘지.
+    ///   - loadingProfiles: 프로필 조회 중 (로딩 스피너) 으로 둘지.
     /// - Returns: 상태가 채워진 모델.
     static func preview(
         active: Owner = .me,

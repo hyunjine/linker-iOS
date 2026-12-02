@@ -7,7 +7,7 @@ import SwiftUI
 // │ Compose              │ SwiftUI                                                      │
 // ├──────────────────────┼──────────────────────────────────────────────────────────────┤
 // │ Color.kt             │ LinkerColor.* (Theme/LinkerColor.swift, 색 정의는 여기만)    │
-// │ Pretendard TextStyle │ Font.pretendard(size, weight:) · .linkerFont(LinkerTextStyle)│
+// │ TextStyle            │ Font.linker(size, weight:) · .linkerFont(LinkerTextStyle)    │
 // │ AppAlertDialog       │ .appAlert(_:isPresented:message:actions:) → 네이티브 .alert  │
 // │ AppBottomSheet       │ .appBottomSheet(isPresented:|item:) → .sheet + detents       │
 // │ AppDrawer            │ AppDrawer(isOpen:drawer:content:) (커스텀)                   │
@@ -21,19 +21,19 @@ import SwiftUI
 // │ FrostedTopBar        │ FrostedTopBar(title:onBack:)                                 │
 // │ LiquidGlass          │ 네이티브 .glassEffect(_:in:) · GlassEffectContainer          │
 // │ ListBottomSheet      │ .listBottomSheet(isPresented:options:selection:label:onSelect:)│
+// │ LoadingContent       │ LoadingContent() → 네이티브 ProgressView (#490)              │
+// │                      │ withMinLoadingDuration { }                                   │
 // │ ModalTopBar          │ ModalTopBar(title:leadingText:onLeading:trailingText:...)    │
 // │ PrimaryButton        │ PrimaryButton(_:action:) → .glassProminent                   │
 // │ SectionLabel         │ SectionLabel(_:)                                             │
 // │ SegmentedControl     │ AppSegmentedControl(_:selection:label:) → Picker(.segmented) │
 // │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill            │
-// │ Skeleton             │ SkeletonBar · SkeletonBox · .skeletonShimmer() ·             │
-// │                      │ withSkeletonMinDuration { }                                  │
 // │ TimePickerSheet ·    │ AppDatePicker(_:selection:in:displayedComponents:)           │
 // │ YearMonthDayPicker   │ → 네이티브 DatePicker(.compact), 5분 단위는 appearance (#472)│
 // │ (디데이 날짜 선택)   │ .calendarPickerSheet(isPresented:date:in:onConfirm:)         │
 // │                      │ → DatePicker(.graphical) + "완료"                            │
-// │ YearMonthPicker      │ YearMonthWheelPicker(selection:range:) → UIDatePicker        │
-// │                      │ .yearAndMonth 휠 (메인 캘린더 제목 팝오버)                   │
+// │ YearMonthPicker      │ .calendarPopover(isPresented:date:in:onPick:)                │
+// │                      │ → DatePicker(.graphical) 팝오버 (메인 캘린더 제목, #491)     │
 // │ WheelPicker          │ (삭제, #472) 네이티브 피커로 대체                            │
 // └──────────────────────┴──────────────────────────────────────────────────────────────┘
 
@@ -49,8 +49,8 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
     case topBars
     /// 입력 · 스위치 · 세그먼트.
     case forms
-    /// 스켈레톤.
-    case skeleton
+    /// 로딩 · 조회 실패.
+    case loading
     /// 커스텀 색상.
     case customColor
     /// 날짜 · 시각 피커 (iOS 기본).
@@ -70,7 +70,7 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
         case .buttons: "Buttons · Glass"
         case .topBars: "Top bars"
         case .forms: "Form controls"
-        case .skeleton: "Skeleton"
+        case .loading: "Loading"
         case .customColor: "Custom color"
         case .pickers: "Pickers"
         case .overlays: "Sheets · Alerts"
@@ -86,7 +86,7 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
         case .buttons: ButtonsCatalogPage()
         case .topBars: TopBarsCatalogPage()
         case .forms: FormsCatalogPage()
-        case .skeleton: SkeletonCatalogPage()
+        case .loading: LoadingCatalogPage()
         case .customColor: CustomColorCatalogPage()
         case .pickers: PickersCatalogPage()
         case .overlays: OverlaysCatalogPage()
@@ -137,7 +137,7 @@ private struct CatalogHeader: View {
 
     var body: some View {
         Text(text)
-            .font(.pretendard(13, weight: .semibold))
+            .font(.linker(13, weight: .semibold))
             .foregroundStyle(LinkerColor.textTertiary)
             .padding(.top, 4)
     }
@@ -164,7 +164,6 @@ struct ColorsCatalogPage: View {
         ("drawerButtonBg", LinkerColor.drawerButtonBg), ("drawerCheckBlue", LinkerColor.drawerCheckBlue),
         ("taskCheckBorder", LinkerColor.taskCheckBorder), ("notiPartnerBg", LinkerColor.notiPartnerBg),
         ("notiReminderBg", LinkerColor.notiReminderBg), ("notiAnnouncementBg", LinkerColor.notiAnnouncementBg),
-        ("skeletonFill", LinkerColor.skeletonFill), ("skeletonLabel", LinkerColor.skeletonLabel),
     ]
 
     var body: some View {
@@ -186,7 +185,7 @@ struct ColorsCatalogPage: View {
                             .fill(color)
                             .stroke(LinkerColor.separator, lineWidth: 0.5)
                             .frame(width: 28, height: 28)
-                        Text(name).font(.pretendard(12)).foregroundStyle(LinkerColor.textPrimary)
+                        Text(name).font(.linker(12)).foregroundStyle(LinkerColor.textPrimary)
                     }
                 }
             }
@@ -201,7 +200,7 @@ struct TypographyCatalogPage: View {
             ForEach(LinkerTextStyle.allCases, id: \.self) { style in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(String(describing: style)) · \(Int(style.size)) \(String(describing: style.weight))")
-                        .font(.pretendard(11))
+                        .font(.linker(11))
                         .foregroundStyle(LinkerColor.textSecondary)
                     Text("다람쥐 헌 쳇바퀴에 타고파 123")
                         .linkerFont(style)
@@ -236,7 +235,7 @@ struct ButtonsCatalogPage: View {
                         .frame(width: 44, height: 44)
                         .glassEffect(.regular, in: .circle)
                     Text("Liquid Glass")
-                        .font(.pretendard(15, weight: .semibold))
+                        .font(.linker(15, weight: .semibold))
                         .padding(.horizontal, 16)
                         .frame(height: 44)
                         .glassEffect(.regular.tint(LinkerColor.primaryBlue.opacity(0.4)), in: .capsule)
@@ -304,26 +303,18 @@ struct FormsCatalogPage: View {
     }
 }
 
-/// 스켈레톤 페이지.
-struct SkeletonCatalogPage: View {
+/// 로딩 · 조회 실패 페이지.
+struct LoadingCatalogPage: View {
     var body: some View {
         CatalogScroll {
-            SkeletonBar(width: 80, height: 12, color: LinkerColor.skeletonLabel)
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(0..<4, id: \.self) { _ in
-                    HStack(spacing: 12) {
-                        SkeletonBox(Circle()).frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 8) {
-                            SkeletonBar(width: 180, height: 14)
-                            SkeletonBar(width: 110, height: 12)
-                        }
-                    }
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
-            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 120)
+            SectionLabel("LoadingContent", horizontalPadding: 16)
+            LoadingContent()
+                .frame(height: 160)
+                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
+            SectionLabel("LoadFailedContent", horizontalPadding: 16)
+            LoadFailedContent("디데이를 불러오지 못했어요") {}
+                .frame(height: 200)
+                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
         }
     }
 }
@@ -344,7 +335,7 @@ struct CustomColorCatalogPage: View {
             HStack(spacing: 12) {
                 CustomColorSwatch(ringColor: nil) { shown = true }
                 CustomColorSwatch(ringColor: LinkerColor.calendarColor(for: picked)) { shown = true }
-                Text(picked).font(.pretendard(15))
+                Text(picked).font(.linker(15))
             }
             CatalogHeader("CustomColorSheetContent (inline)")
             CustomColorSheetContent(initialHex: picked, onCancel: {}, onConfirm: { picked = $0 })
@@ -358,6 +349,7 @@ struct CustomColorCatalogPage: View {
 struct PickersCatalogPage: View {
     @State private var date = Date()
     @State private var showCalendar: Bool
+    @State private var showPopover = false
 
     /// - Parameter presentingCalendar: 달력 시트를 열어 둔 상태로 시작 (미리보기용).
     init(presentingCalendar: Bool = false) {
@@ -375,20 +367,20 @@ struct PickersCatalogPage: View {
         CatalogScroll(background: LinkerColor.surfaceCard) {
             CatalogHeader("AppDatePicker (.compact)")
             HStack {
-                Text("날짜").font(.pretendard(17))
+                Text("날짜").font(.linker(17))
                 Spacer()
                 AppDatePicker("날짜", selection: $date, in: range)
             }
             HStack {
-                Text("시각 (5분 단위)").font(.pretendard(17))
+                Text("시각 (5분 단위)").font(.linker(17))
                 Spacer()
                 AppDatePicker("시각", selection: $date, displayedComponents: .hourAndMinute)
             }
-            CatalogHeader("YearMonthWheelPicker")
-            YearMonthWheelPicker(selection: $date, range: range)
-                .frame(height: 216)
+            CatalogHeader(".calendarPopover (.graphical)")
+            PrimaryButton("달력 팝오버") { showPopover = true }
+                .calendarPopover(isPresented: $showPopover, date: date, in: range) { date = $0 }
             CatalogHeader(".calendarPickerSheet (.graphical)")
-            Text(date.formatted(date: .long, time: .shortened)).font(.pretendard(15))
+            Text(date.formatted(date: .long, time: .shortened)).font(.linker(15))
             PrimaryButton("달력 시트") { showCalendar = true }
         }
         .calendarPickerSheet(isPresented: $showCalendar, date: date, in: range) { date = $0 }
@@ -437,7 +429,7 @@ struct OverlaysCatalogPage: View {
         .appBottomSheet(isPresented: $showSheet) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("기본 상태").linkerFont(.headline)
-                Text("콘텐츠 높이에 맞춰 열리는 바텀시트").font(.pretendard(15)).foregroundStyle(LinkerColor.textSecondary)
+                Text("콘텐츠 높이에 맞춰 열리는 바텀시트").font(.linker(15)).foregroundStyle(LinkerColor.textSecondary)
                 PrimaryButton("닫기") { showSheet = false }.padding(.top, 8)
             }
             .padding(.horizontal, 24)
@@ -474,7 +466,7 @@ struct DrawerCatalogPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("샘플 드로워").linkerFont(.headline).padding(.bottom, 16)
                 ForEach(1...4, id: \.self) { i in
-                    Text("메뉴 항목 \(i)").font(.pretendard(15)).frame(height: 44)
+                    Text("메뉴 항목 \(i)").font(.linker(15)).frame(height: 44)
                 }
             }
             .padding(20)
@@ -494,7 +486,7 @@ struct DrawerCatalogPage: View {
 #Preview("Buttons") { ButtonsCatalogPage() }
 #Preview("Top bars") { NavigationStack { TopBarsCatalogPage().linkerNavigationBar(title: "Top bars") } }
 #Preview("Forms") { FormsCatalogPage() }
-#Preview("Skeleton") { SkeletonCatalogPage() }
+#Preview("Loading") { LoadingCatalogPage() }
 #Preview("Custom color sheet") { CustomColorCatalogPage(presented: true) }
 #Preview("Pickers") { PickersCatalogPage() }
 #Preview("Calendar sheet") { PickersCatalogPage(presentingCalendar: true) }

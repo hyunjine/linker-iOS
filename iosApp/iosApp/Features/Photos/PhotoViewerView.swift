@@ -37,7 +37,7 @@ struct PhotoViewerView: View {
                 Color.clear
             case .notFound:
                 Text("사진을 찾을 수 없어요.\n이미 삭제되었을 수 있어요.")
-                    .font(.pretendard(15))
+                    .font(.linker(15))
                     .lineSpacing(4)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(LinkerColor.textSecondary)
@@ -90,7 +90,7 @@ struct PhotoViewerView: View {
             infoCard(date: PhotoDate.display(photo.takenOn), uploader: photo.uploaderLabel)
             if model.deleteFailed {
                 Text("삭제하지 못했어요. 다시 시도해 주세요.")
-                    .font(.pretendard(13))
+                    .font(.linker(13))
                     .foregroundStyle(LinkerColor.destructiveRed)
                     .padding(.horizontal, 4)
             }
@@ -99,7 +99,7 @@ struct PhotoViewerView: View {
                     confirmsDelete = true
                 } label: {
                     Text(model.deleting ? "삭제 중…" : "사진 삭제")
-                        .font(.pretendard(16, weight: .medium))
+                        .font(.linker(16, weight: .medium))
                         .foregroundStyle(LinkerColor.destructiveRed)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
@@ -127,11 +127,11 @@ struct PhotoViewerView: View {
     private func infoRow(_ label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .font(.pretendard(16, weight: .medium))
+                .font(.linker(16, weight: .medium))
                 .foregroundStyle(LinkerColor.textPrimary)
             Spacer()
             Text(value)
-                .font(.pretendard(16))
+                .font(.linker(16))
                 .foregroundStyle(LinkerColor.textSecondary)
         }
         .padding(16)

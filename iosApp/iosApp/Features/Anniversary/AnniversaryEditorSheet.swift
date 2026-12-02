@@ -42,7 +42,7 @@ struct AnniversaryEditorSheet: View {
         VStack(spacing: 20) {
             ZStack {
                 Text(target == .new ? "기념일 추가" : "기념일 수정")
-                    .font(.pretendard(17, weight: .semibold))
+                    .font(.linker(17, weight: .semibold))
                     .foregroundStyle(LinkerColor.textPrimary)
                 HStack {
                     CircleCloseButton { dismiss() }
@@ -65,7 +65,7 @@ struct AnniversaryEditorSheet: View {
                 // iOS 기본 compact 피커 (#472) — 탭하면 시스템 달력 팝업.
                 HStack(spacing: 6) {
                     Text("날짜")
-                        .font(.pretendard(17))
+                        .font(.linker(17))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Spacer()
                     AppDatePicker("날짜", selection: dateBinding, in: Self.dateRange())
@@ -81,7 +81,7 @@ struct AnniversaryEditorSheet: View {
 
                 HStack {
                     Text("매년 반복")
-                        .font(.pretendard(17))
+                        .font(.linker(17))
                         .foregroundStyle(LinkerColor.textPrimary)
                     Spacer()
                     AppSwitch(isOn: $draft.repeatYearly, accessibilityLabel: "매년 반복")
