@@ -96,8 +96,16 @@ final class CreateScheduleModel {
             case let (id?, nil): try await repository.update(id: id, draft: draft)
             }
             print("[Schedule] \(editing ? "수정" : "저장") 성공 (scope=\(String(describing: scope)))")
-            // TODO(#455): original.source == "outlook" (재택 미러) 이면 원본 Outlook 일정의 제목 · 날짜 · 시각도 갱신
-            // (Kotlin `OutlookSyncService.pushEdit`). 실패해도 화면 흐름은 계속.
+            // 재택 미러 (#455) 면 원본 Outlook 일정의 날짜 · 시각도 반영 (Kotlin `pushEdit`). 실패해도 화면 흐름은 계속.
+            if let original, original.source == "outlook", let externalID = original.externalID {
+                OutlookSyncService.writeBackEdit(
+                    externalId: externalID,
+                    previousDate: original.startDate.iso,
+                    newDate: draft.startDate.iso,
+                    startTime: draft.allDay ? nil : draft.startTime,
+                    endTime: draft.allDay ? nil : draft.endTime
+                )
+            }
             WidgetSync.refresh()
             return true
         } catch {
@@ -122,7 +130,10 @@ final class CreateScheduleModel {
                 try await repository.deleteOnlyThis(id: scheduleID)
             }
             print("[Schedule] 삭제 성공: \(scheduleID) (scope=\(String(describing: scope)))")
-            // TODO(#455): original.source == "outlook" 이면 원본 Outlook 일정도 삭제 (Kotlin `OutlookSyncService.pushDelete`).
+            // 재택 미러 (#455) 면 원본 Outlook 일정도 삭제 (Kotlin `pushDelete`).
+            if let original, original.source == "outlook", let externalID = original.externalID {
+                OutlookSyncService.writeBackDelete(externalId: externalID)
+            }
             WidgetSync.refresh()
             return true
         } catch {

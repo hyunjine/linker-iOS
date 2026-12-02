@@ -6,7 +6,7 @@ import MSAL
 /// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터를 environment 로 주입한다 (#447).
 ///
 /// 아래 Kotlin 브리지 (`import Shared`) 연결은 기능 이슈가 Swift 로 옮길 때까지 유지한다
-/// (Outlook #455 · 위젯 · 푸시 #456, 최종 제거 #457). Apple · Google 로그인은 #449 에서 Swift 로 옮겼다.
+/// (위젯 · 푸시 #456, 최종 제거 #457). 로그인 (#449) · Outlook (#455) 은 Swift 로 옮겼다.
 @main
 struct LinkerApp: App {
     // 홈화면 · 잠금화면 위젯이 볼 오늘 일정 payload 를 앱이 write.
@@ -24,6 +24,9 @@ struct LinkerApp: App {
     /// 화면 이동 상태.
     @State private var router = AppRouter()
 
+    /// Outlook 재택 연동 상태 (#455). 더보기 섹션이 그리고, 로그인 확정 · 포그라운드 복귀 때 자동 동기화한다.
+    @State private var outlook = OutlookLinkModel()
+
     init() {
         // FCM: FirebaseApp.configure + Messaging/UNUserNotificationCenter delegate 세팅.
         // 실제 알림 권한 요청은 아래 onAppear 에서 (앱 UI 뜬 뒤에 물어보는 게 UX 상 자연스러움).
@@ -32,20 +35,6 @@ struct LinkerApp: App {
         // GoogleSignIn 설정 (#449). GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
         // 의 CLIENT_ID 를 그대로 재사용. Apple · Google 로그인은 Swift (Features/Auth) 가 직접 처리한다.
         GoogleSignInProvider.configure()
-
-        // Outlook (MSAL) 로그인 브리지 — 4개 handler 를 shared 의 OutlookAuthClient 가 호출.
-        OutlookAuthBridge.shared.loginHandler = { callback in
-            OutlookAuthProvider.shared.signIn { result in callback(result) }
-        }
-        OutlookAuthBridge.shared.signOutHandler = { callback in
-            OutlookAuthProvider.shared.signOut { callback() }
-        }
-        OutlookAuthBridge.shared.currentAccountHandler = { callback in
-            OutlookAuthProvider.shared.currentAccount { account in callback(account) }
-        }
-        OutlookAuthBridge.shared.accessTokenHandler = { callback in
-            OutlookAuthProvider.shared.accessToken { token in callback(token) }
-        }
 
         // Swift Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
         // Kotlin 쪽 클라이언트는 남은 브리지가 처음 쓸 때 lazy 초기화된다.
@@ -66,8 +55,10 @@ struct LinkerApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(OutlookAutoSync(session: session, outlook: outlook))
                 .environment(session)
                 .environment(router)
+                .environment(outlook)
                 // 디자인 시스템 팔레트 (LinkerColor) 는 라이트 전용 — 다크 모드에서도 라이트로 고정 (#448).
                 .preferredColorScheme(.light)
                 .onOpenURL { url in

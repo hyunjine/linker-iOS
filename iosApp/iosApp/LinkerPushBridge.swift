@@ -131,7 +131,7 @@ final class LinkerPushBridge: NSObject, UNUserNotificationCenterDelegate, Messag
     }
 
     /// 서버 30분 주기 Outlook 재택 sync 깨우기 (#420, `send-outlook-sync-push`).
-    /// shared `OutlookBackgroundSync.run` (자체 20초 timeout) → 성공하면 위젯 갱신 → completionHandler.
+    /// Swift `OutlookBackgroundSync.run` (자체 20초 timeout) → 성공하면 위젯 갱신 → completionHandler.
     /// iOS 는 약 30초만 주므로 25초 안전 타이머로 completionHandler 를 반드시 한 번 호출한다.
     ///
     /// - Parameter completionHandler: AppDelegate 가 넘긴 iOS 완료 콜백. 정확히 한 번만 호출.
@@ -150,19 +150,15 @@ final class LinkerPushBridge: NSObject, UNUserNotificationCenterDelegate, Messag
             if !finished { print("[OutlookBg] 25초 안전 타이머 — failed 로 종료") }
             finish(.failed)
         }
-        OutlookBackgroundSync.shared.run(auth: OutlookAuthClient()) { outcome, error in
-            if let error = error {
-                print("[OutlookBg] run 실패: \(error)")
-                finish(.failed)
-                return
-            }
-            switch outcome {
+        // Swift OutlookBackgroundSync (#455, 자체 20초 timeout). 오류를 던지지 않고 Outcome 만 돌려준다.
+        Task { @MainActor in
+            switch await OutlookBackgroundSync.run() {
             case .synced:
                 // 미러가 바뀌었을 수 있으니 오늘 위젯도 갱신. 위젯 갱신 결과와 무관하게 sync 는 newData.
                 WidgetSync.refresh { _ in finish(.newData) }
             case .failed:
                 finish(.failed)
-            default:
+            case .skipped:
                 // 미연동 · 세션 미준비 · 이미 sync 중 — .failed 가 쌓이면 iOS 가 silent push 를 더 강하게 throttle.
                 finish(.noData)
             }

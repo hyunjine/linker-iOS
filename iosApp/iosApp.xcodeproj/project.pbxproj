@@ -27,6 +27,13 @@
 			remoteGlobalIDString = BDC1030530414CAD0018F84A;
 			remoteInfo = LinkerWidgetExtension;
 		};
+		455A00000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6A46FEA3C2ABC6AB37FC73F7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC68E6B7F5087EDAC76D1FEE;
+			remoteInfo = iosApp;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,6 +55,7 @@
 		BDC1030730414CAD0018F84A /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		BDC1030930414CAD0018F84A /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		CAA19F5C0767436843DE3BCB /* Linker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linker.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		455A00000000000000000001 /* iosAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -89,6 +97,11 @@
 			path = LinkerWidget;
 			sourceTree = "<group>";
 		};
+		455A00000000000000000002 /* iosAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iosAppTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,6 +128,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		455A00000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -123,6 +143,7 @@
 			children = (
 				CAA19F5C0767436843DE3BCB /* Linker.app */,
 				BDC1030630414CAD0018F84A /* LinkerWidgetExtension.appex */,
+				455A00000000000000000001 /* iosAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -133,6 +154,7 @@
 				233C92811BCC42C0FC21E086 /* Configuration */,
 				9B135DE6C167A223EDE36E4F /* iosApp */,
 				BDC1030B30414CAD0018F84A /* LinkerWidget */,
+				455A00000000000000000002 /* iosAppTests */,
 				BD8F01CF303BF1B8000751CF /* Frameworks */,
 				20518BDB74316BC93738C1EB /* Products */,
 			);
@@ -205,6 +227,29 @@
 			productReference = BDC1030630414CAD0018F84A /* LinkerWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		455A00000000000000000006 /* iosAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 455A0000000000000000000B /* Build configuration list for PBXNativeTarget "iosAppTests" */;
+			buildPhases = (
+				455A00000000000000000004 /* Sources */,
+				455A00000000000000000003 /* Frameworks */,
+				455A00000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				455A00000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				455A00000000000000000002 /* iosAppTests */,
+			);
+			name = iosAppTests;
+			packageProductDependencies = (
+			);
+			productName = iosAppTests;
+			productReference = 455A00000000000000000001 /* iosAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -220,6 +265,10 @@
 					};
 					BDC1030530414CAD0018F84A = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					455A00000000000000000006 = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = AC68E6B7F5087EDAC76D1FEE;
 					};
 				};
 			};
@@ -245,6 +294,7 @@
 			targets = (
 				AC68E6B7F5087EDAC76D1FEE /* iosApp */,
 				BDC1030530414CAD0018F84A /* LinkerWidgetExtension */,
+				455A00000000000000000006 /* iosAppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -258,6 +308,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BDC1030430414CAD0018F84A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		455A00000000000000000005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -326,6 +383,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		455A00000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -333,6 +397,11 @@
 			isa = PBXTargetDependency;
 			target = BDC1030530414CAD0018F84A /* LinkerWidgetExtension */;
 			targetProxy = BDC1031530414CAE0018F84A /* PBXContainerItemProxy */;
+		};
+		455A00000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC68E6B7F5087EDAC76D1FEE /* iosApp */;
+			targetProxy = 455A00000000000000000007 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -595,6 +664,40 @@
 			};
 			name = Debug;
 		};
+		455A00000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = YCCX589JXZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hyunjine.linker.iosAppTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Linker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Linker";
+			};
+			name = Debug;
+		};
+		455A0000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = YCCX589JXZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hyunjine.linker.iosAppTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Linker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Linker";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -621,6 +724,15 @@
 			buildConfigurations = (
 				BDC1031930414CAE0018F84A /* Debug */,
 				BDC1031A30414CAE0018F84A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		455A0000000000000000000B /* Build configuration list for PBXNativeTarget "iosAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				455A00000000000000000009 /* Debug */,
+				455A0000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

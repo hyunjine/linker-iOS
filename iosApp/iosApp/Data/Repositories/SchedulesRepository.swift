@@ -14,7 +14,8 @@ struct SchedulesRepository: Sendable {
     /// 반복 전개 상한. "매일 · 종료 100년 뒤" 같은 실수에도 안전하게.
     static let maxSeriesInstances = 1000
 
-    private let client: SupabaseClient
+    /// Supabase 클라이언트. Outlook 미러 확장 (`SchedulesRepository+OutlookMirror`) 도 쓴다.
+    let client: SupabaseClient
 
     /// - Parameter client: 사용할 Supabase 클라이언트. 기본은 앱 공유 클라이언트.
     init(client: SupabaseClient = SupabaseProvider.client) {

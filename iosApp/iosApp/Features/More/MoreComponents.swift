@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 더보기 화면 (#385) 의 섹션 · 카드 · 행 조각. `MoreOutlookSection` (#455) 도 같은 모양을 쓰도록 internal 로 둔다.
+// 더보기 화면 (#385) 의 섹션 · 카드 · 행 조각. 다른 기능 화면도 같은 모양을 쓸 수 있게 internal 로 둔다.
 
 /// 섹션 — 13pt Medium 회색 라벨 + 내용 (카드 · 안내).
 struct MoreSection<Content: View>: View {

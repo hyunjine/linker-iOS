@@ -32,7 +32,7 @@
 	<!-- msauthv2/msauthv3 (Microsoft Authenticator broker 감지용 쿼리 스킴).
 	     최신 MSAL SDK 는 MSALPublicClientApplication 초기화 단계에서 이 두 스킴 등록을
 	     필수 검증한다 (없으면 init 실패 → "The required query schemes ... are not registered").
-	     broker 위임으로 인한 stuck 은 OutlookAuthProvider.acquireInteractive 에서
+	     broker 위임으로 인한 stuck 은 OutlookAuthClient.acquireInteractive 에서
 	     webviewType = .authenticationSession 강제로 별도 차단하므로, 여기 스킴 등록은
 	     init 통과 용도이며 runtime 에서 broker 가 호출되지 않는다. -->
 	<key>LSApplicationQueriesSchemes</key>

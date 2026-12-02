@@ -7,6 +7,7 @@ import SwiftUI
 /// push 된 화면 (일정 편집 등) 이 같은 인스턴스를 본다 (#450).
 struct MainShellView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(OutlookLinkModel.self) private var outlook
     @State private var mainModel = MainModel()
 
     var body: some View {
@@ -28,6 +29,8 @@ struct MainShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: .linkerCoupleDidChange)) { _ in
             mainModel.coupleDidChange()
         }
+        // Outlook 재택 미러 동기화 · 해제 (#455) → 달력 재조회.
+        .onChange(of: outlook.mirrorRevision) { mainModel.refreshSchedules() }
         .onDisappear { mainModel.stop() }
     }
 }
