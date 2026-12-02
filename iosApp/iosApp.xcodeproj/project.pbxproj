@@ -16,6 +16,7 @@
 		BDC1030A30414CAD0018F84A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BDC1030930414CAD0018F84A /* SwiftUI.framework */; };
 		BDC1031730414CAE0018F84A /* LinkerWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BDC1030630414CAD0018F84A /* LinkerWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BDF0019F30527F01003AE4D9 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = BDF0019E30527F01003AE4D9 /* MSAL */; };
+		A1B2C3D4E5F6A7B8C9D0E1F4 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F6A7B8C9D0E1F3 /* Supabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 			files = (
 				BD6748AC30454ABF001737E5 /* FirebaseMessaging in Frameworks */,
 				BDF0019F30527F01003AE4D9 /* MSAL in Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0E1F4 /* Supabase in Frameworks */,
 				BD6748AA30454ABF001737E5 /* FirebaseCore in Frameworks */,
 				BD6748AE30454ABF001737E5 /* FirebaseCrashlytics in Frameworks */,
 				BD6748B230454ABF001737E5 /* GoogleSignIn in Frameworks */,
@@ -175,6 +177,7 @@
 				BD6748B130454ABF001737E5 /* GoogleSignIn */,
 				BD6748B330454ABF001737E5 /* GoogleSignInSwift */,
 				BDF0019E30527F01003AE4D9 /* MSAL */,
+				A1B2C3D4E5F6A7B8C9D0E1F3 /* Supabase */,
 			);
 			productName = iosApp;
 			productReference = CAA19F5C0767436843DE3BCB /* Linker.app */;
@@ -233,6 +236,7 @@
 				BD6748A830454A46001737E5 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				BD6748B030454ABF001737E5 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				BDF0019B3052773A003AE4D9 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */,
+				A1B2C3D4E5F6A7B8C9D0E1F2 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 20518BDB74316BC93738C1EB /* Products */;
@@ -648,6 +652,14 @@
 				minimumVersion = 2.15.0;
 			};
 		};
+		A1B2C3D4E5F6A7B8C9D0E1F2 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.55.8;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -680,6 +692,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BDF0019B3052773A003AE4D9 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */;
 			productName = MSAL;
+		};
+		A1B2C3D4E5F6A7B8C9D0E1F3 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1B2C3D4E5F6A7B8C9D0E1F2 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

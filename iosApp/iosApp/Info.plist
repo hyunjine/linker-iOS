@@ -61,5 +61,12 @@
 	     Messaging.messaging().apnsToken 을 세팅. Firebase 공식 권장 SwiftUI 통합 패턴. -->
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
+	<!-- Supabase 접속 정보 (#447). Config.xcconfig (· Local.xcconfig override) 의 build setting 을
+	     빌드 시점에 치환. xcconfig 는 `//` 를 주석으로 잘라 URL 을 통째로 못 담으므로 host 만 받아
+	     여기서 scheme 을 붙인다. Swift 에서는 AppConfig 로만 읽는다. -->
+	<key>LinkerSupabaseURL</key>
+	<string>https://$(SUPABASE_HOST)</string>
+	<key>LinkerSupabasePublishableKey</key>
+	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 </dict>
 </plist>
