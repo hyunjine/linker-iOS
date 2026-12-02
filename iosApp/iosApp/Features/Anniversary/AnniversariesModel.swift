@@ -58,7 +58,7 @@ final class AnniversariesModel {
     /// - Parameter draft: 입력값.
     func add(_ draft: AnniversaryDraft) async {
         await mutate("저장") {
-            try await self.repository.create(title: draft.title, date: draft.date.isoString, repeatYearly: draft.repeatYearly)
+            try await self.repository.create(title: draft.title, date: draft.date.iso, repeatYearly: draft.repeatYearly)
         }
     }
 
@@ -69,7 +69,7 @@ final class AnniversariesModel {
     ///   - draft: 새 입력값.
     func update(id: UUID, _ draft: AnniversaryDraft) async {
         await mutate("수정") {
-            try await self.repository.update(id: id, title: draft.title, date: draft.date.isoString, repeatYearly: draft.repeatYearly)
+            try await self.repository.update(id: id, title: draft.title, date: draft.date.iso, repeatYearly: draft.repeatYearly)
         }
     }
 
@@ -104,7 +104,7 @@ struct AnniversaryDraft: Equatable, Sendable {
     /// 제목 (앞뒤 공백 제거 후 저장).
     var title: String
     /// 날짜.
-    var date: CalendarDay
+    var date: CalendarDate
     /// 매년 반복.
     var repeatYearly: Bool
 }

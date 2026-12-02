@@ -11,7 +11,7 @@ struct DdayFilledContent: View {
     /// 화면 데이터.
     let filled: DdayModel.Filled
     /// 피커에서 새 anchor 를 확정했을 때.
-    let onEditAnchor: (CalendarDay) -> Void
+    let onEditAnchor: (CalendarDate) -> Void
 
     @State private var pickerShown = false
     @State private var tab: Tab = .upcoming
@@ -65,9 +65,9 @@ struct DdayFilledContent: View {
         }
         .yearMonthDayPickerSheet(
             isPresented: $pickerShown,
-            date: filled.anchor.startOfDay(),
+            date: filled.anchor.date,
             in: ddayPickerRange(today: filled.today),
-            onConfirm: { onEditAnchor(CalendarDay(date: $0)) }
+            onConfirm: { onEditAnchor(CalendarDate($0)) }
         )
     }
 
@@ -126,7 +126,7 @@ private struct ProfilePhotoTile: View {
 /// 큰 "N일" 카운터 + `YYYY. MM. DD 부터` + 연필. 서브라인 전체가 편집 탭 영역.
 private struct DayCounter: View {
     let days: Int
-    let anchor: CalendarDay
+    let anchor: CalendarDate
     let onEdit: () -> Void
 
     var body: some View {

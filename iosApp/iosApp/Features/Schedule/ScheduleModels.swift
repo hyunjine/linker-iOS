@@ -1,0 +1,285 @@
+import Foundation
+
+// Kotlin `feature/schedule/ScheduleModels.kt` 이식. 일정 편집 화면 · SchedulesRepository 가 공유하는 도메인 모델.
+
+/// 일정의 성격. 세그먼트 UI 는 두 항목 (`할 일` / `일정`) 만 노출한다. 종일 vs 시간은 ``ScheduleDraft/allDay`` 로 구분.
+enum ScheduleType: String, CaseIterable, Hashable, Sendable {
+    /// 완료 체크 가능한 항목.
+    case task
+    /// 시간 or 종일 일정.
+    case schedule
+
+    /// 표시 라벨.
+    var label: String {
+        switch self {
+        case .task: "할 일"
+        case .schedule: "일정"
+        }
+    }
+
+    /// DB `schedules.type` 값.
+    var dbValue: String { rawValue }
+
+    /// 라우트 진입 종류 → 일정 종류.
+    ///
+    /// - Parameter entry: 라우트 연관값.
+    init(_ entry: ScheduleEntryType) {
+        switch entry {
+        case .task: self = .task
+        case .schedule: self = .schedule
+        }
+    }
+}
+
+/// 시간 있는 일정의 시작 시각 기준 몇 분 전에 알림을 보낼지 (#251). DB `reminder_minutes_before`.
+enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
+    case atTime = 0
+    case fiveMinutes = 5
+    case tenMinutes = 10
+    case fifteenMinutes = 15
+    case thirtyMinutes = 30
+    case oneHour = 60
+
+    /// 분 값.
+    var minutesBefore: Int { rawValue }
+
+    /// 표시 라벨.
+    var label: String {
+        switch self {
+        case .atTime: "정각"
+        case .fiveMinutes: "5분 전"
+        case .tenMinutes: "10분 전"
+        case .fifteenMinutes: "15분 전"
+        case .thirtyMinutes: "30분 전"
+        case .oneHour: "1시간 전"
+        }
+    }
+
+    /// 시트 · 저장 기본값.
+    static let `default`: ReminderOffset = .fiveMinutes
+
+    /// DB 값 → 항목. 알 수 없는 값은 기본값.
+    ///
+    /// - Parameter minutes: DB 분 값.
+    /// - Returns: 대응 항목.
+    static func from(minutes: Int) -> ReminderOffset {
+        ReminderOffset(rawValue: minutes) ?? .default
+    }
+}
+
+/// 일정 소유자 (보는 사람 관점). 편집 · 삭제 권한 판단에 사용.
+enum ScheduleOwner: String, CaseIterable, Hashable, Sendable {
+    case me
+    /// 상대방 일정은 조회만 가능.
+    case partner
+    /// 양쪽 다 편집 · 삭제 가능.
+    case us
+
+    /// 표시 라벨.
+    var label: String {
+        switch self {
+        case .me: "나"
+        case .partner: "상대방"
+        case .us: "공동"
+        }
+    }
+
+    /// DB `owner_kind` 값.
+    var dbValue: String { rawValue }
+}
+
+/// 반복 시리즈 인스턴스를 편집 · 삭제할 때 적용 범위.
+enum SeriesEditScope: Sendable {
+    /// 이 스케줄만 — 인스턴스를 시리즈에서 떼어 단독 row 로.
+    case onlyThis
+    /// 이후 모든 반복 — 현재 인스턴스 이후 시리즈 rows 에 일괄 반영.
+    case thisAndFuture
+}
+
+/// 반복 규칙. 종료 날짜는 ``ScheduleDraft/repeatEndDate`` 로 따로 둔다.
+enum RepeatRule: Hashable, Sendable {
+    case none
+    case daily
+    /// 매주 — 요일 다중 선택.
+    case weekly(Set<Weekday>)
+    /// 매월 — 기준 일.
+    case monthly(day: Int)
+    /// 매년 — 기준 월 · 일.
+    case yearly(month: Int, day: Int)
+
+    /// 표시 라벨.
+    var label: String { kind.label }
+
+    /// 서브값을 뺀 종류.
+    var kind: RepeatKind {
+        switch self {
+        case .none: .none
+        case .daily: .daily
+        case .weekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        }
+    }
+}
+
+/// ``RepeatRule`` 의 종류 (서브값 없이). 반복 시트 옵션 행.
+enum RepeatKind: CaseIterable, Hashable, Sendable {
+    case none, daily, weekly, monthly, yearly
+
+    /// 표시 라벨.
+    var label: String {
+        switch self {
+        case .none: "반복 안함"
+        case .daily: "매일"
+        case .weekly: "매주"
+        case .monthly: "매월"
+        case .yearly: "매년"
+        }
+    }
+
+    /// 이 종류로 전환한 규칙. 같은 종류면 기존 서브값을 유지하고, 아니면 기준일로 기본값을 만든다.
+    ///
+    /// - Parameters:
+    ///   - current: 지금 규칙.
+    ///   - anchor: 기본값 산정 기준일 (일정 시작일).
+    /// - Returns: 전환된 규칙.
+    func rule(from current: RepeatRule, anchor: CalendarDate) -> RepeatRule {
+        if current.kind == self { return current }
+        switch self {
+        case .none: return .none
+        case .daily: return .daily
+        case .weekly: return .weekly([anchor.weekday])
+        case .monthly: return .monthly(day: anchor.day)
+        case .yearly: return .yearly(month: anchor.month, day: anchor.day)
+        }
+    }
+}
+
+/// 편집 중인 일정. 화면이 소유하고 저장 시점에 커밋한다.
+///
+/// - `startTime` · `endTime` 은 `"HH:mm"` (24h, 5분 스텝).
+/// - `repeat` 가 `.none` 이 아니면 `repeatEndDate` 가 함께 있어야 한다 (반복 시트가 강제). 저장 시 종료일까지 인스턴스를 미리 만든다.
+struct ScheduleDraft: Hashable, Sendable {
+    var title: String = ""
+    var startDate: CalendarDate
+    var endDate: CalendarDate
+    var type: ScheduleType = .schedule
+    var allDay: Bool = false
+    var startTime: String? = ScheduleDraft.defaultStartTimeNow()
+    var endTime: String? = ScheduleDraft.defaultEndTimeNow()
+    var `repeat`: RepeatRule = .none
+    var repeatEndDate: CalendarDate?
+    /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251).
+    var reminderMinutesBefore: Int = ReminderOffset.default.minutesBefore
+    /// 종일 · 할 일의 알림 시각 `"HH:mm"` (#251).
+    var reminderTime: String = ScheduleDraft.defaultTaskReminderTime
+    var owner: ScheduleOwner = .me
+    /// 비공개 — 파트너에게 RLS 로 감춘다. `owner = .us` 와는 상호 배제.
+    var isPrivate: Bool = false
+    /// 원본 row 의 created_by. 신규는 nil.
+    var createdBy: UUID?
+    /// 반복 시리즈 id. 시리즈 인스턴스 편집이면 채워진다.
+    var seriesID: UUID?
+    /// 생성 출처 (`internal` · `outlook` · `dday_milestone`). Outlook 재택 미러 (#455) 는 저장 · 삭제 후 원본도 갱신해야 한다.
+    var source: String = "internal"
+    /// 외부 provider 이벤트 id (Outlook Graph event.id).
+    var externalID: String?
+
+    /// 지금 보는 사람이 편집할 수 있는지 (상대방 일정이 아닐 때).
+    var isEditableByCurrentUser: Bool { owner != .partner }
+
+    /// 시각 행 노출 여부 — 일정 유형이고 종일이 아닐 때.
+    var showsTimeRows: Bool { type == .schedule && !allDay }
+
+    /// 종일 토글 노출 여부 — 일정 유형일 때.
+    var showsAllDayToggle: Bool { type == .schedule }
+
+    /// 종일 · 할 일 알림 시각 기본값 (오전 9시).
+    static let defaultTaskReminderTime = "09:00"
+
+    /// 신규 일정 시작 시각 기본값. 현재 시각을 5분 단위로 올린 `"HH:mm"`.
+    ///
+    /// - Returns: `"HH:mm"`.
+    static func defaultStartTimeNow() -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let total = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let rounded = ((total + 4) / 5) * 5 % (24 * 60)
+        return HourMinuteText.format(totalMinutes: rounded)
+    }
+
+    /// 신규 일정 종료 시각 기본값. 시작 + 1시간 (24시간 wrap).
+    ///
+    /// - Returns: `"HH:mm"`.
+    static func defaultEndTimeNow() -> String {
+        HourMinuteText.plusOneHour(defaultStartTimeNow())
+    }
+}
+
+/// `"HH:mm"` 문자열 도우미.
+enum HourMinuteText {
+    /// 분 → `"HH:mm"`.
+    ///
+    /// - Parameter totalMinutes: 0 ... 1439.
+    /// - Returns: `"HH:mm"`.
+    static func format(totalMinutes: Int) -> String {
+        String(format: "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+    }
+
+    /// `"HH:mm"` → 분. 형식이 다르면 nil.
+    ///
+    /// - Parameter text: `"HH:mm"`.
+    /// - Returns: 0 ... 1439.
+    static func minutes(_ text: String) -> Int? {
+        let p = text.split(separator: ":")
+        guard p.count >= 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
+        return h * 60 + m
+    }
+
+    /// 1시간 뒤 (24시간 wrap).
+    ///
+    /// - Parameter text: `"HH:mm"`.
+    /// - Returns: `"HH:mm"`.
+    static func plusOneHour(_ text: String) -> String {
+        format(totalMinutes: ((minutes(text) ?? 0) + 60) % (24 * 60))
+    }
+
+    /// 두 `"HH:mm"` 비교. 파싱 실패면 같다고 본다.
+    ///
+    /// - Parameters:
+    ///   - a: 왼쪽.
+    ///   - b: 오른쪽.
+    /// - Returns: 음수 · 0 · 양수.
+    static func compare(_ a: String, _ b: String) -> Int {
+        guard let am = minutes(a), let bm = minutes(b) else { return 0 }
+        return am - bm
+    }
+
+    /// `"HH:mm"` 또는 `"HH:mm:ss"` → `"오전 10:00"` (시는 2자리, 상세 시트 · 알림 시각 표기). Kotlin `toKoreanClock`.
+    ///
+    /// - Parameter text: 시각 문자열.
+    /// - Returns: 표시 문자열. 비었거나 형식이 다르면 nil.
+    static func koreanClock(_ text: String?) -> String? {
+        guard let text, text.count >= 5, let h = Int(text.prefix(2)) else { return nil }
+        let m = text.dropFirst(3).prefix(2)
+        let (period, hour12): (String, Int) = switch h {
+        case 0: ("오전", 12)
+        case ..<12: ("오전", h)
+        case 12: ("오후", 12)
+        default: ("오후", h - 12)
+        }
+        return "\(period) \(String(format: "%02d", hour12)):\(m)"
+    }
+
+    /// `"HH:mm"` → `"오후 2:05"` (시는 자릿수 그대로, 편집 화면 행 표기). nil · 공백은 "미설정".
+    ///
+    /// - Parameter text: `"HH:mm"`.
+    /// - Returns: 표시 문자열.
+    static func editorLabel(_ text: String?) -> String {
+        guard let text, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return "미설정" }
+        let p = text.split(separator: ":")
+        guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return text }
+        let ampm = h < 12 ? "오전" : "오후"
+        let h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h)
+        return "\(ampm) \(h12):\(String(format: "%02d", m))"
+    }
+}

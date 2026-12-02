@@ -6,6 +6,7 @@ import SwiftUI
 struct AnniversariesView: View {
     @State private var model: AnniversariesModel
     @State private var editor: AnniversaryEditorTarget?
+    @Environment(MainModel.self) private var mainModel: MainModel?
 
     /// - Parameter model: 화면 모델. nil 이면 실제 Repository 를 쓰는 모델.
     init(model: AnniversariesModel? = nil) {
@@ -26,6 +27,8 @@ struct AnniversariesView: View {
             }
             .task { await model.reload() }
             .refreshable { await model.reload() }
+            // 추가 · 수정 · 삭제 결과를 메인 달력 기념일 chip 에도 반영.
+            .onChange(of: model.items) { mainModel?.loadAnniversaries() }
             .appBottomSheet(
                 item: $editor,
                 sizing: .detents([.large]),
@@ -128,7 +131,7 @@ private struct AnniversaryRow: View {
 
     /// `yyyy. MM. dd.` (+ ` · 매년`).
     static func subtitle(for item: Anniversary) -> String {
-        let base = CalendarDay(isoString: item.date).map(anniversaryDateText) ?? item.date
+        let base = CalendarDate(iso: item.date).map(anniversaryDateText) ?? item.date
         return item.repeatYearly ? "\(base) · 매년" : base
     }
 }
@@ -137,7 +140,7 @@ private struct AnniversaryRow: View {
 ///
 /// - Parameter day: 날짜.
 /// - Returns: 표기 문자열.
-func anniversaryDateText(_ day: CalendarDay) -> String {
+func anniversaryDateText(_ day: CalendarDate) -> String {
     "\(day.dottedSpaced)."
 }
 

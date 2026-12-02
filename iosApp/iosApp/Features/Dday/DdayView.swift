@@ -7,6 +7,7 @@ import SwiftUI
 struct DdayView: View {
     @State private var model: DdayModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(MainModel.self) private var mainModel: MainModel?
 
     /// - Parameter model: 화면 모델. nil 이면 실제 Repository 를 쓰는 모델.
     init(model: DdayModel? = nil) {
@@ -37,8 +38,12 @@ struct DdayView: View {
         }
     }
 
-    private func save(_ day: CalendarDay) {
-        Task { await model.saveAnchor(day) }
+    private func save(_ day: CalendarDate) {
+        Task {
+            await model.saveAnchor(day)
+            // milestone 이 공동 캘린더에 다시 쓰였으니 메인 달력도 다시 받는다.
+            mainModel?.refreshSchedules()
+        }
     }
 }
 
@@ -46,8 +51,8 @@ struct DdayView: View {
 ///
 /// - Parameter today: 오늘.
 /// - Returns: 피커 범위.
-func ddayPickerRange(today: CalendarDay) -> ClosedRange<Date> {
-    CalendarDay(year: today.year - 100, month: 1, day: 1).startOfDay()...today.startOfDay()
+func ddayPickerRange(today: CalendarDate) -> ClosedRange<Date> {
+    CalendarDate(year: today.year - 100, month: 1, day: 1).date...today.date
 }
 
 #if DEBUG
@@ -62,8 +67,8 @@ func ddayPickerRange(today: CalendarDay) -> ClosedRange<Date> {
 #Preview("Filled") {
     NavigationStack {
         DdayView(model: DdayModel(previewState: .filled(.init(
-            anchor: CalendarDay(year: 2025, month: 3, day: 22),
-            today: CalendarDay(year: 2025, month: 6, day: 27),
+            anchor: CalendarDate(year: 2025, month: 3, day: 22),
+            today: CalendarDate(year: 2025, month: 6, day: 27),
             myImageURL: nil, myName: "현진",
             partnerImageURL: nil, partnerName: "민교"
         ))))

@@ -26,11 +26,11 @@ struct AnniversaryEditorSheet: View {
         self.onConfirm = onConfirm
         switch target {
         case .new:
-            _draft = State(initialValue: AnniversaryDraft(title: "", date: .today(), repeatYearly: true))
+            _draft = State(initialValue: AnniversaryDraft(title: "", date: .today, repeatYearly: true))
         case let .edit(item):
             _draft = State(initialValue: AnniversaryDraft(
                 title: item.title,
-                date: CalendarDay(isoString: item.date) ?? .today(),
+                date: CalendarDate(iso: item.date) ?? .today,
                 repeatYearly: item.repeatYearly
             ))
         }
@@ -114,16 +114,16 @@ struct AnniversaryEditorSheet: View {
         .onAppear { if target == .new { titleFocused = true } }
         .yearMonthDayPickerSheet(
             isPresented: $datePickerShown,
-            date: draft.date.startOfDay(),
+            date: draft.date.date,
             in: Self.dateRange(),
-            onConfirm: { draft.date = CalendarDay(date: $0) }
+            onConfirm: { draft.date = CalendarDate($0) }
         )
     }
 
     /// 선택 범위: 1900-01-01 ~ (올해 + 100)-12-31 (Kotlin 과 같음).
     private static func dateRange() -> ClosedRange<Date> {
-        let today = CalendarDay.today()
-        return CalendarDay(year: 1900, month: 1, day: 1).startOfDay()...CalendarDay(year: today.year + 100, month: 12, day: 31).startOfDay()
+        let today = CalendarDate.today
+        return CalendarDate(year: 1900, month: 1, day: 1).date...CalendarDate(year: today.year + 100, month: 12, day: 31).date
     }
 }
 

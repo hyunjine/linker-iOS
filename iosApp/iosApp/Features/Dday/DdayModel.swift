@@ -24,9 +24,9 @@ final class DdayModel {
     /// 설정된 디데이 화면 데이터.
     struct Filled: Equatable {
         /// 디데이 시작 날짜.
-        var anchor: CalendarDay
+        var anchor: CalendarDate
         /// 오늘.
-        var today: CalendarDay
+        var today: CalendarDate
         /// 내 프로필 사진 URL.
         var myImageURL: String?
         /// 내 닉네임 (사진 없을 때 이니셜).
@@ -43,7 +43,7 @@ final class DdayModel {
     @ObservationIgnored private let couples: CouplesRepository
     @ObservationIgnored private let users: UsersRepository
     @ObservationIgnored private let schedules: SchedulesRepository
-    @ObservationIgnored private let today: @Sendable () -> CalendarDay
+    @ObservationIgnored private let today: @Sendable () -> CalendarDate
 
     /// - Parameters:
     ///   - couples: anchor 조회 · 저장.
@@ -54,7 +54,7 @@ final class DdayModel {
         couples: CouplesRepository = CouplesRepository(),
         users: UsersRepository = UsersRepository(),
         schedules: SchedulesRepository = SchedulesRepository(),
-        today: @escaping @Sendable () -> CalendarDay = { CalendarDay.today() }
+        today: @escaping @Sendable () -> CalendarDate = { CalendarDate.today }
     ) {
         self.couples = couples
         self.users = users
@@ -70,7 +70,7 @@ final class DdayModel {
         self.couples = CouplesRepository()
         self.users = UsersRepository()
         self.schedules = SchedulesRepository()
-        self.today = { CalendarDay.today() }
+        self.today = { CalendarDate.today }
         self.state = state
         self.isPreview = true
     }
@@ -100,7 +100,7 @@ final class DdayModel {
     /// 실패하면 이전 상태로 되돌린다.
     ///
     /// - Parameter newAnchor: 새 시작 날짜.
-    func saveAnchor(_ newAnchor: CalendarDay) async {
+    func saveAnchor(_ newAnchor: CalendarDate) async {
         let previous = state
         let now = today()
         switch previous {
@@ -116,13 +116,13 @@ final class DdayModel {
         #endif
 
         do {
-            try await couples.updateDdayAnchor(newAnchor.isoString)
+            try await couples.updateDdayAnchor(newAnchor.iso)
         } catch {
             print("[Dday] anchor 저장 실패, 이전 상태로 revert: \(error)")
             state = previous
             return
         }
-        let milestones = DdayMilestones.build(anchor: newAnchor).map { (label: $0.label, date: $0.date.isoString) }
+        let milestones = DdayMilestones.build(anchor: newAnchor).map { (label: $0.label, date: $0.date) }
         do {
             try await schedules.replaceDdayMilestones(milestones)
         } catch {
@@ -139,7 +139,7 @@ final class DdayModel {
         async let partner = try? users.partnerProfile()
         let (c, m, p) = await (couple, mine, partner)
 
-        guard let anchor = c?.ddayAnchorDate.flatMap(CalendarDay.init(isoString:)) else { return .empty }
+        guard let anchor = c?.ddayAnchorDate.flatMap(CalendarDate.init(iso:)) else { return .empty }
         return .filled(Filled(
             anchor: anchor,
             today: now,

@@ -5,7 +5,7 @@ struct DdayMilestone: Hashable, Sendable {
     /// "100일" · "1주년" 등 사용자에게 보여줄 이름.
     let label: String
     /// 실제 도래 날짜.
-    let date: CalendarDay
+    let date: CalendarDate
     /// `date - today` 부호 있는 차이. 미래는 양수 (D-N), 과거는 음수 (D+N 로 표기).
     let deltaDays: Int
 
@@ -43,11 +43,11 @@ enum DdayMilestones {
     ///   - maxYears: 주년 상한 (1...maxYears).
     /// - Returns: (라벨, 도래 날짜) 목록.
     static func build(
-        anchor: CalendarDay,
+        anchor: CalendarDate,
         dayMilestones: [Int] = defaultDayMilestones,
         maxYears: Int = defaultMaxYears
-    ) -> [(label: String, date: CalendarDay)] {
-        var out: [(label: String, date: CalendarDay)] = dayMilestones.map { ("\($0)일", anchor.adding(days: $0 - 1)) }
+    ) -> [(label: String, date: CalendarDate)] {
+        var out: [(label: String, date: CalendarDate)] = dayMilestones.map { ("\($0)일", anchor.adding(days: $0 - 1)) }
         if maxYears >= 1 {
             out += (1...maxYears).map { ("\($0)주년", anchor.adding(years: $0)) }
         }
@@ -63,7 +63,7 @@ enum DdayMilestones {
     ///   - anchor: 디데이 시작 날짜.
     ///   - today: 오늘.
     /// - Returns: 날짜 오름차순 milestone 목록.
-    static func compute(anchor: CalendarDay, today: CalendarDay) -> [DdayMilestone] {
+    static func compute(anchor: CalendarDate, today: CalendarDate) -> [DdayMilestone] {
         build(anchor: anchor).map { DdayMilestone(label: $0.label, date: $0.date, deltaDays: today.days(until: $0.date)) }
     }
 
@@ -90,7 +90,7 @@ enum DdayMilestones {
     ///   - anchor: 디데이 시작 날짜.
     ///   - today: 오늘.
     /// - Returns: 며칠째.
-    static func daysSinceAnchor(anchor: CalendarDay, today: CalendarDay) -> Int {
+    static func daysSinceAnchor(anchor: CalendarDate, today: CalendarDate) -> Int {
         anchor.days(until: today) + 1
     }
 }
