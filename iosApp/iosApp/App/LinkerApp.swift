@@ -95,6 +95,8 @@ struct LinkerApp: App {
             RootView()
                 .environment(session)
                 .environment(router)
+                // 디자인 시스템 팔레트 (LinkerColor) 는 라이트 전용 — 다크 모드에서도 라이트로 고정 (#448).
+                .preferredColorScheme(.light)
                 .onOpenURL { url in
                     // 두 provider 중 어느 스킴 콜백이든 각 SDK 가 판단 후 처리.
                     // Google (REVERSED_CLIENT_ID) 도 MSAL (msauth.<bundleId>) 도 통과시켜야 한다.
