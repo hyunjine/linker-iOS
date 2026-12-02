@@ -14,21 +14,21 @@ import SwiftUI
 // │ AppInputCard         │ AppInputCard(label:text:placeholder:)                        │
 // │ AppSearchField       │ (삭제, #498) 네이티브 .searchable 로 대체                    │
 // │ AppSwitch            │ AppSwitch(isOn:) → 네이티브 Toggle + tint                    │
-// │ AppTopBar            │ .appNavigationBar(title:) (스택 안) · AppTopBar (스택 밖)    │
+// │ AppTopBar            │ .linkerNavigationBar(title:) (스택 안) · AppTopBar (스택 밖) │
 // │ BackCircleButton     │ BackCircleButton → .buttonStyle(.glass) 원형                 │
 // │ CustomColorSheet     │ .customColorSheet(isPresented:initialHex:onConfirm:)         │
 // │ CustomColorSwatch    │ CustomColorSwatch(ringColor:action:)                         │
 // │ FrostedTopBar        │ FrostedTopBar(title:onBack:)                                 │
 // │ LiquidGlass          │ 네이티브 .glassEffect(_:in:) · GlassEffectContainer          │
 // │ ListBottomSheet      │ .listBottomSheet(isPresented:options:selection:label:onSelect:)│
+// │ LoadingContent       │ LoadingContent() → 네이티브 ProgressView (#490)              │
+// │                      │ withMinLoadingDuration { }                                   │
 // │ ModalTopBar          │ ModalTopBar(title:leadingText:onLeading:trailingText:...)    │
 // │ PrimaryButton        │ PrimaryButton(_:action:) → .glassProminent 캡슐 (#498)       │
 // │ (삭제 버튼)          │ DestructiveButton(_:loading:action:) → .glass destructive    │
 // │ SectionLabel         │ SectionLabel(_:)                                             │
 // │ SegmentedControl     │ AppSegmentedControl(_:selection:label:) → Picker(.segmented) │
 // │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill            │
-// │ Skeleton             │ SkeletonBar · SkeletonBox · .skeletonShimmer() ·             │
-// │                      │ withSkeletonMinDuration { }                                  │
 // │ TimePickerSheet ·    │ AppDatePicker(_:selection:in:displayedComponents:)           │
 // │ YearMonthDayPicker   │ → 네이티브 DatePicker(.compact), 5분 단위는 appearance (#472)│
 // │ (디데이 날짜 선택)   │ .calendarPickerSheet(isPresented:date:in:onConfirm:)         │
@@ -50,8 +50,8 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
     case topBars
     /// 입력 · 스위치 · 세그먼트.
     case forms
-    /// 스켈레톤.
-    case skeleton
+    /// 로딩 · 조회 실패.
+    case loading
     /// 커스텀 색상.
     case customColor
     /// 날짜 · 시각 피커 (iOS 기본).
@@ -71,7 +71,7 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
         case .buttons: "Buttons · Glass"
         case .topBars: "Top bars"
         case .forms: "Form controls"
-        case .skeleton: "Skeleton"
+        case .loading: "Loading"
         case .customColor: "Custom color"
         case .pickers: "Pickers"
         case .overlays: "Sheets · Alerts"
@@ -87,7 +87,7 @@ enum DesignSystemCatalogPage: String, CaseIterable, Identifiable {
         case .buttons: ButtonsCatalogPage()
         case .topBars: TopBarsCatalogPage()
         case .forms: FormsCatalogPage()
-        case .skeleton: SkeletonCatalogPage()
+        case .loading: LoadingCatalogPage()
         case .customColor: CustomColorCatalogPage()
         case .pickers: PickersCatalogPage()
         case .overlays: OverlaysCatalogPage()
@@ -107,7 +107,7 @@ struct DesignSystemCatalogView: View {
             }
             .navigationTitle("Design System")
             .navigationDestination(for: DesignSystemCatalogPage.self) { page in
-                page.content.appNavigationBar(title: page.title)
+                page.content.linkerNavigationBar(title: page.title)
             }
         }
     }
@@ -165,7 +165,6 @@ struct ColorsCatalogPage: View {
         ("drawerButtonBg", LinkerColor.drawerButtonBg), ("drawerCheckBlue", LinkerColor.drawerCheckBlue),
         ("taskCheckBorder", LinkerColor.taskCheckBorder), ("notiPartnerBg", LinkerColor.notiPartnerBg),
         ("notiReminderBg", LinkerColor.notiReminderBg), ("notiAnnouncementBg", LinkerColor.notiAnnouncementBg),
-        ("skeletonFill", LinkerColor.skeletonFill), ("skeletonLabel", LinkerColor.skeletonLabel),
     ]
 
     var body: some View {
@@ -273,7 +272,7 @@ struct TopBarsCatalogPage: View {
             CatalogHeader("SheetToolbar")
             SheetToolbar(title: "닉네임", onCancel: {}, onConfirm: {})
             SheetToolbar(title: "저장 중", confirmLoading: true, onCancel: {}, onConfirm: {})
-            CatalogHeader("Native navigation bar — this page (.appNavigationBar)")
+            CatalogHeader("Native navigation bar — this page (.linkerNavigationBar)")
         }
     }
 }
@@ -304,26 +303,18 @@ struct FormsCatalogPage: View {
     }
 }
 
-/// 스켈레톤 페이지.
-struct SkeletonCatalogPage: View {
+/// 로딩 · 조회 실패 페이지.
+struct LoadingCatalogPage: View {
     var body: some View {
         CatalogScroll {
-            SkeletonBar(width: 80, height: 12, color: LinkerColor.skeletonLabel)
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(0..<4, id: \.self) { _ in
-                    HStack(spacing: 12) {
-                        SkeletonBox(Circle()).frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 8) {
-                            SkeletonBar(width: 180, height: 14)
-                            SkeletonBar(width: 110, height: 12)
-                        }
-                    }
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
-            SkeletonBox(RoundedRectangle(cornerRadius: 18)).frame(height: 120)
+            SectionLabel("LoadingContent", horizontalPadding: 16)
+            LoadingContent()
+                .frame(height: 160)
+                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
+            SectionLabel("LoadFailedContent", horizontalPadding: 16)
+            LoadFailedContent("디데이를 불러오지 못했어요") {}
+                .frame(height: 200)
+                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
         }
     }
 }
@@ -493,9 +484,9 @@ struct DrawerCatalogPage: View {
 #Preview("Colors") { ColorsCatalogPage() }
 #Preview("Typography") { TypographyCatalogPage() }
 #Preview("Buttons") { ButtonsCatalogPage() }
-#Preview("Top bars") { NavigationStack { TopBarsCatalogPage().appNavigationBar(title: "Top bars") } }
+#Preview("Top bars") { NavigationStack { TopBarsCatalogPage().linkerNavigationBar(title: "Top bars") } }
 #Preview("Forms") { FormsCatalogPage() }
-#Preview("Skeleton") { SkeletonCatalogPage() }
+#Preview("Loading") { LoadingCatalogPage() }
 #Preview("Custom color sheet") { CustomColorCatalogPage(presented: true) }
 #Preview("Pickers") { PickersCatalogPage() }
 #Preview("Calendar sheet") { PickersCatalogPage(presentingCalendar: true) }

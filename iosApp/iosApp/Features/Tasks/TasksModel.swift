@@ -53,7 +53,7 @@ final class TasksModel {
         var isDone: Bool
     }
 
-    /// 최초 (스켈레톤) 로딩 중.
+    /// 최초 로딩 중 (로딩 스피너).
     private(set) var isLoading = true
     /// 로딩 실패 메시지. nil 이면 정상.
     private(set) var errorMessage: String?
@@ -96,7 +96,7 @@ final class TasksModel {
             }
     }
 
-    /// 화면이 나타날 때마다 부른다. 첫 진입은 스켈레톤 로딩, 이후 (편집 화면에서 돌아올 때 등) 는 조용히 갱신.
+    /// 화면이 나타날 때마다 부른다. 첫 진입은 로딩 스피너, 이후 (편집 화면에서 돌아올 때 등) 는 조용히 갱신.
     /// Kotlin `scheduleRefreshTick` 변경 시 `load(silent = true)` 대응.
     func onAppear() async {
         #if DEBUG
@@ -107,19 +107,19 @@ final class TasksModel {
 
     /// 서버에서 두 탭 데이터를 다시 받는다.
     ///
-    /// - Parameter silent: true 면 스켈레톤 없이 백그라운드 갱신. 실패해도 기존 리스트를 유지한다.
+    /// - Parameter silent: true 면 로딩 스피너 없이 백그라운드 갱신. 실패해도 기존 리스트를 유지한다.
     func load(silent: Bool = false) async {
         if !silent {
             isLoading = true
             errorMessage = nil
         }
         do {
-            // 스켈레톤을 띄운 로딩만 최소 노출 시간 보장 (#406). silent 갱신은 바로 반영.
+            // 로딩 스피너를 띄운 로딩만 최소 노출 시간 보장 (#406). silent 갱신은 바로 반영.
             let fetched: [Item]
             if silent {
                 fetched = try await fetchItems()
             } else {
-                fetched = try await withSkeletonMinDuration { try await fetchItems() }
+                fetched = try await withMinLoadingDuration { try await fetchItems() }
             }
             items = fetched
             isLoading = false

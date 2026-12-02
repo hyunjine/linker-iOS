@@ -35,7 +35,8 @@ struct DayDetailSheet: View {
                 } else if loadFailed {
                     failedState
                 } else {
-                    SkeletonSections()
+                    LoadingContent()
+                        .padding(.top, 40)
                 }
             }
             .padding(.top, 28)
@@ -88,12 +89,12 @@ struct DayDetailSheet: View {
         .padding(.top, 40)
     }
 
-    /// 상세를 읽는다. 첫 로드만 스켈레톤 최소 노출 시간을 지킨다.
+    /// 상세를 읽는다. 첫 로드만 로딩 스피너 최소 노출 시간을 지킨다.
     private func load() async {
         loadFailed = false
         let isFirst = detail == nil
         let loaded = isFirst
-            ? await withSkeletonMinDuration { await model.loadDayDetail(day) }
+            ? await withMinLoadingDuration { await model.loadDayDetail(day) }
             : await model.loadDayDetail(day)
         guard !Task.isCancelled else { return }
         if let loaded {
@@ -311,28 +312,5 @@ private struct OwnerPill: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(tint.opacity(0.18), in: .capsule)
-    }
-}
-
-/// 첫 로드 중 스켈레톤 — 섹션 헤더 + 행 두 줄씩.
-private struct SkeletonSections: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            ForEach(0..<3, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 14) {
-                    SkeletonBar(width: 70, height: 12, color: LinkerColor.skeletonLabel)
-                    ForEach(0..<2, id: \.self) { _ in
-                        HStack(spacing: 12) {
-                            SkeletonBox(RoundedRectangle(cornerRadius: 6)).frame(width: 22, height: 22)
-                            SkeletonBar(width: 160, height: 14)
-                            Spacer()
-                            SkeletonBox(Capsule()).frame(width: 36, height: 18)
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-        }
-        .accessibilityLabel("불러오는 중")
     }
 }

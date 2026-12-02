@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 디데이 화면 (Kotlin `DdayRoute`, #329). 드로어 "기념일" 진입.
 ///
-/// 상태별로 스켈레톤 (``DdayLoadingContent``) · 미설정 (``DdayEmptyContent``) · 설정됨 (``DdayFilledContent``) ·
+/// 상태별로 로딩 스피너 (``LoadingContent``) · 미설정 (``DdayEmptyContent``) · 설정됨 (``DdayFilledContent``) ·
 /// 조회 실패 (``LoadFailedContent``) 를 그린다.
 /// 진입할 때와 포그라운드로 돌아올 때 다시 조회한다 (Kotlin `LifecycleResumeEffect`).
 struct DdayView: View {
@@ -19,7 +19,7 @@ struct DdayView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "디데이")
+            .linkerNavigationBar(title: "디데이")
             .task { await model.refresh() }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
@@ -31,7 +31,7 @@ struct DdayView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            DdayLoadingContent()
+            LoadingContent()
         case .empty:
             DdayEmptyContent(onConfirmDate: save)
         case let .filled(filled):

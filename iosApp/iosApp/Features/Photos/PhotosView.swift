@@ -38,16 +38,13 @@ struct PhotosView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "사진첩") {
-            if isCoupleLinked {
-                Button(action: openPicker) {
-                    Image(systemName: "plus")
-                        .foregroundStyle(LinkerColor.textPrimary)
-                }
-                .accessibilityLabel("사진 추가")
-                .disabled(model.preparing)
-            }
-        }
+        .linkerNavigationBar(
+            title: "사진첩",
+            // 커플 미연결이면 올릴 대상이 없어 숨긴다.
+            trailing: isCoupleLinked
+                ? .icon("plus", accessibilityLabel: "사진 추가", isEnabled: !model.preparing, action: openPicker)
+                : nil
+        )
         .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images, preferredItemEncoding: .current)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
@@ -90,7 +87,7 @@ struct PhotosView: View {
     private var content: some View {
         switch model.state {
         case .loading:
-            PhotoGridSkeleton()
+            LoadingContent()
         case .noCouple:
             LinkerEmptyState(
                 "상대방과 연결해 주세요",
@@ -203,28 +200,7 @@ private struct PhotoGrid: View {
             }
             .padding(.bottom, 24)
         }
-    }
-}
-
-/// 최초 로딩 스켈레톤 — 월 제목 자리 + 썸네일 칸.
-private struct PhotoGridSkeleton: View {
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: gridSpacing), count: 3)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SkeletonBar(width: 90, height: 15, color: LinkerColor.skeletonLabel)
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
-                .padding(.bottom, 8)
-            LazyVGrid(columns: columns, spacing: gridSpacing) {
-                ForEach(0..<12, id: \.self) { _ in
-                    SkeletonBox(Rectangle(), color: LinkerColor.skeletonLabel)
-                        .aspectRatio(1, contentMode: .fit)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityLabel("불러오는 중")
+        .scrollsToTopOnTitleTap()
     }
 }
 

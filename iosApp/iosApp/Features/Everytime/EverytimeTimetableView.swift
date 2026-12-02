@@ -28,7 +28,7 @@ struct EverytimeTimetableView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "에브리타임 시간표")
+        .linkerNavigationBar(title: "에브리타임 시간표", trailing: editAction)
         .task { await model.start() }
         .appBottomSheet(
             isPresented: $showsURLSheet,
@@ -50,6 +50,12 @@ struct EverytimeTimetableView: View {
             isPresented: Binding(get: { model.urlSaveError != nil && !showsURLSheet }, set: { if !$0 { model.clearURLSaveError() } }),
             actions: [AlertAction("확인", style: .cancel)]
         )
+    }
+
+    /// 내비게이션 바 우측 "편집" (Figma 224:2113) — 내 URL 이 등록돼 있을 때만, 탭하면 URL 수정 시트.
+    private var editAction: NavigationBarTrailing? {
+        guard !model.loadingProfiles, model.myIdentifier != nil else { return nil }
+        return .text("편집") { showsURLSheet = true }
     }
 
     @ViewBuilder
@@ -85,21 +91,13 @@ struct EverytimeTimetableView: View {
                 }
                 .padding(.bottom, 16)
             }
+            .scrollsToTopOnTitleTap()
         }
     }
 
-    /// 로딩 스켈레톤 (#400) — 학기 칩 자리 + 실제 격자 위 회색 강의 블록.
+    /// 조회 중 — 남은 영역 가운데 기본 스피너 (#490).
     private var loadingContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                ForEach(0..<3, id: \.self) { _ in
-                    SkeletonBox(Capsule(), color: LinkerColor.skeletonLabel)
-                        .frame(width: 96, height: 34)
-                }
-            }
-            EverytimeTimetableGrid(skeletonSlots: EverytimeSkeletonSlot.defaults)
-        }
-        .padding(.horizontal, 16)
+        LoadingContent()
     }
 }
 

@@ -17,14 +17,12 @@ struct AnniversariesView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LinkerColor.surfaceGray)
-            .appNavigationBar(title: "기념일") {
-                Button {
+            .linkerNavigationBar(
+                title: "기념일",
+                trailing: .icon("plus", accessibilityLabel: "기념일 추가") {
                     if !model.busy { editor = .new }
-                } label: {
-                    Image(systemName: "plus")
                 }
-                .accessibilityLabel("기념일 추가")
-            }
+            )
             .task { await model.reload() }
             .refreshable { await model.reload() }
             // 추가 · 수정 · 삭제 결과를 메인 달력 기념일 chip 에도 반영.
@@ -50,7 +48,7 @@ struct AnniversariesView: View {
     @ViewBuilder
     private var content: some View {
         if !model.loaded {
-            AnniversariesSkeleton()
+            LoadingContent()
         } else if model.loadFailed {
             LoadFailedContent("기념일을 불러오지 못했어요") {
                 Task { await model.retry() }
@@ -64,6 +62,7 @@ struct AnniversariesView: View {
                 )
                 .containerRelativeFrame([.horizontal, .vertical])
             }
+            .scrollsToTopOnTitleTap()
         } else {
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -79,6 +78,7 @@ struct AnniversariesView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .scrollsToTopOnTitleTap()
         }
     }
 }
@@ -148,34 +148,6 @@ private struct AnniversaryRow: View {
 /// - Returns: 표기 문자열.
 func anniversaryDateText(_ day: CalendarDate) -> String {
     "\(day.dottedSpaced)."
-}
-
-/// 첫 조회 스켈레톤 — 카드 3장.
-private struct AnniversariesSkeleton: View {
-    private let widths: [CGFloat] = [120, 96, 140]
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(widths, id: \.self) { width in
-                HStack {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SkeletonBar(width: width, height: 16)
-                        SkeletonBar(width: 110, height: 12)
-                    }
-                    Spacer()
-                    SkeletonBar(width: 28, height: 12)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 14))
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("불러오는 중")
-    }
 }
 
 #if DEBUG

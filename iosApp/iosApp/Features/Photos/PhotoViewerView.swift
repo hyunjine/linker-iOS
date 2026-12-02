@@ -63,7 +63,7 @@ struct PhotoViewerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "사진")
+        .linkerNavigationBar(title: "사진")
         .appAlert(
             "사진을 삭제할까요?",
             isPresented: $confirmsDelete,

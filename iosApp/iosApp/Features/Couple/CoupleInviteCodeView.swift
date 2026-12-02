@@ -24,9 +24,10 @@ struct CoupleInviteCodeView: View {
                 codeContent(code: code)
             }
         }
+        .scrollsToTopOnTitleTap()
         .scrollBounceBehavior(.basedOnSize)
         .background(LinkerColor.surfaceGray)
-        .appNavigationBar(title: "내 초대코드")
+        .linkerNavigationBar(title: "내 초대코드")
         .task { await model.load() }
         .onDisappear {
             NotificationCenter.default.post(name: .linkerCoupleDidChange, object: nil)
