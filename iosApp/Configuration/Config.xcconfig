@@ -23,11 +23,12 @@ MARKETING_VERSION=2.0.0
 CURRENT_PROJECT_VERSION=1
 
 // Supabase (프로젝트 guxpohhhacljwhyiskdk).
-// 주의: 아래 URL 은 build.gradle.kts 가 자체 파싱해 씀. Xcode 의 xcconfig 프리프로세서
-// 는 `//` 뒤를 주석으로 취급해 URL 을 truncate 할 수 있으므로, iOS 쪽 build setting
-// (Info.plist substitution 등) 으로는 이 값을 참조하지 않는다 — shared Kotlin/Native
-// framework 안의 `Secrets.SupabaseUrl` 상수로만 소비된다.
+// 주의: SUPABASE_URL 은 build.gradle.kts 가 자체 파싱해 씀. Xcode 의 xcconfig 프리프로세서
+// 는 `//` 뒤를 주석으로 취급해 URL 을 truncate 하므로, Swift 앱 (#447) 은 SUPABASE_URL 대신
+// SUPABASE_HOST 를 쓴다 — Info.plist 의 `LinkerSupabaseURL = https://$(SUPABASE_HOST)` 로
+// 조합돼 `AppConfig.supabaseURL` 로 읽힌다. SUPABASE_URL 은 Kotlin 코드 제거 (#457) 때 같이 지운다.
 SUPABASE_URL=https://guxpohhhacljwhyiskdk.supabase.co
+SUPABASE_HOST=guxpohhhacljwhyiskdk.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_1O5ktPM0NZNlVg8lFWeA4w_Mae55UqH
 
 // Google OAuth Web Client ID (Android Credential Manager · Supabase audience 검증)
@@ -40,3 +41,8 @@ HOLIDAY_API_KEY=MDrnWhPMe%2FUxsbwq%2FchXWEaPt81DPw%2BIkTIDFm0O8n%2BKF29ZHGKyyA1F
 // 회사 테넌트 단일 등록 (#242, 앱 이름 "Dashborad" · 사내 다른 앱과 공용). authority 는 테넌트 ID 고정.
 // MSAL SDK (iOS/Android) 및 Graph API 접근 audience 로 소비.
 OUTLOOK_CLIENT_ID=7e970034-cbcd-4a89-9e40-0a3dc40024db
+
+// 로컬 override (#447). gitignore 된 `Local.xcconfig` 가 있으면 위 값을 덮어쓴다 (local.properties 의
+// Swift 앱 대응). 예: 다른 Supabase 프로젝트로 붙어 보기 — `SUPABASE_HOST=...` · `SUPABASE_PUBLISHABLE_KEY=...`.
+// 파일이 없으면 (Xcode Cloud 포함) 조용히 건너뛴다.
+#include? "Local.xcconfig"
