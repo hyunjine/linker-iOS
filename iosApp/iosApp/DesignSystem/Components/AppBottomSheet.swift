@@ -95,7 +95,12 @@ private struct SheetBackground: ViewModifier {
 
     func body(content: Content) -> some View {
         if let color {
-            content.presentationBackground(color)
+            // iOS 26 부분 높이 시트는 presentationBackground 만으로는 Liquid Glass 가 비쳐 뒤 콘텐츠가 번진다.
+            // 콘텐츠 뒤에도 같은 색을 깔아 기존 앱의 불투명 흰 시트를 유지한다.
+            content
+                .frame(maxWidth: .infinity)
+                .background(color, ignoresSafeAreaEdges: .all)
+                .presentationBackground(color)
         } else {
             content
         }
