@@ -51,6 +51,10 @@ struct AnniversariesView: View {
     private var content: some View {
         if !model.loaded {
             AnniversariesSkeleton()
+        } else if model.loadFailed {
+            LoadFailedContent("기념일을 불러오지 못했어요") {
+                Task { await model.retry() }
+            }
         } else if model.items.isEmpty {
             ScrollView {
                 Text("아직 기념일이 없어요.\n우측 상단 + 로 추가하세요.")
