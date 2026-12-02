@@ -20,9 +20,8 @@ enum AppConfig {
     /// xcconfig `SUPABASE_PUBLISHABLE_KEY`.
     static let supabasePublishableKey: String = string(forInfoKey: "LinkerSupabasePublishableKey")
 
-    /// data.go.kr 특일정보 API 서비스 키. **URL 인코딩된 원본** (`%2F` 등) 이라 쿼리에 다시 인코딩하지 않고 넣는다.
-    /// xcconfig `HOLIDAY_API_KEY`.
-    static let holidayApiKey: String = string(forInfoKey: "LinkerHolidayApiKey")
+    /// data.go.kr 특일정보 API 서비스 키 (URL 인코딩된 원본 그대로). xcconfig `HOLIDAY_API_KEY` (#450).
+    static let holidayAPIKey: String = string(forInfoKey: "LinkerHolidayApiKey")
 
     /// 앱 마케팅 버전 (`CFBundleShortVersionString`, xcconfig `MARKETING_VERSION`).
     static var appVersion: String {

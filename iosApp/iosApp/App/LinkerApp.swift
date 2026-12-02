@@ -1,12 +1,10 @@
 import SwiftUI
-import Shared
 import GoogleSignIn
 import MSAL
 
-/// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터를 environment 로 주입한다 (#447).
+/// 앱 진입점. SwiftUI 루트 (`RootView`) 에 세션 · 라우터 · Outlook 연동 상태를 environment 로 주입한다 (#447).
 ///
-/// 아래 Kotlin 브리지 (`import Shared`) 연결은 기능 이슈가 Swift 로 옮길 때까지 유지한다
-/// (로그인 #449 · Outlook #455, 최종 제거 #457). 위젯 · 푸시 (#456) 는 Swift (`WidgetSync` · `PushService`) 로 옮겼다.
+/// 로그인 (#449) · Outlook (#455) · 위젯 · 푸시 (#456) 는 모두 Swift 로 옮겼다 — 앱 코드는 Kotlin (`Shared`) 을 부르지 않는다.
 @main
 struct LinkerApp: App {
     // 포그라운드 복귀 시 위젯 갱신 · 기기 등록에 필요.
@@ -16,68 +14,43 @@ struct LinkerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// 로그인 세션 상태. 생성 즉시 저장 세션 복원 · auth 이벤트 구독을 시작한다.
-    /// 화면 밖 (위젯 · 푸시) 에서도 쓰므로 init 에서 만들어 연결한다.
+    /// 화면 밖 (위젯 · 푸시 · Outlook 백그라운드 sync) 에서도 쓰므로 init 에서 한 번 만들어 연결한다.
     @State private var session: SessionManager
 
     /// 화면 이동 상태.
     @State private var router = AppRouter()
 
+    /// Outlook 재택 연동 상태 (#455). 더보기 섹션이 그리고, 로그인 확정 · 포그라운드 복귀 때 자동 동기화한다.
+    @State private var outlook = OutlookLinkModel()
+
     init() {
         let session = SessionManager()
         _session = State(initialValue: session)
 
-        // Debug 빌드에서만 테스트용 email/password 로그인 UI 를 노출하기 위한 플래그.
-        // Release 빌드에는 이 블록이 컴파일되지 않아 enabled=false 유지.
-        #if DEBUG
-        DebugConfig.shared.enabled = true
-        #endif
-
-        // 푸시 · 위젯 (#456): Firebase · 알림 delegate · silent push 처리기 연결. 권한 요청은 body 의 .task 에서.
+        // 푸시 · 위젯 (#456): Firebase · 알림 delegate · silent push 처리기 (`widget_refresh`) 연결.
+        // 권한 요청은 body 의 .task 에서 (앱 UI 가 뜬 뒤 묻는 게 자연스럽다).
         PushService.shared.configure(session: session)
         WidgetSync.configure(session: session)
-        OutlookSilentPushLegacy.register()  // #455 가 Swift 처리기로 교체
 
-        // Apple Sign-In 브리지. shared 의 AppleLoginClient 가 이 handler 를 호출 → AppleLoginProvider 위임.
-        AppleLoginBridge.shared.handler = { callback in
-            AppleLoginProvider.shared.signIn { result in
-                callback(result)
+        // Outlook 30분 sync silent push (#420 · #455). 사용자 알림 없이 미러만 갱신하고, 바뀌었으면 위젯도 갱신한다.
+        SilentPushHandlers.register("outlook_sync") { _ in
+            switch await OutlookBackgroundSync.run(session: session) {
+            case .synced:
+                // 위젯 결과와 무관하게 sync 는 newData.
+                _ = await WidgetSync.refresh()
+                return .newData
+            case .skipped:
+                return .noData
+            case .failed:
+                return .failed
             }
         }
 
-        // GoogleSignIn 설정. GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
-        // 의 CLIENT_ID 를 그대로 재사용 — Firebase 콘솔에서 Google Auth 켜면 이 값이 자동 채워지므로.
-        if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
-           let plist = NSDictionary(contentsOfFile: path),
-           let clientID = plist["CLIENT_ID"] as? String {
-            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-            print("[GoogleLogin] configured clientID=\(clientID.prefix(24))…")
-        } else {
-            print("[GoogleLogin] GoogleService-Info.plist 에 CLIENT_ID 없음 — 재다운로드 필요")
-        }
+        // GoogleSignIn 설정 (#449). GIDClientID 를 Info.plist 에 중복 저장하지 않고 GoogleService-Info.plist
+        // 의 CLIENT_ID 를 그대로 재사용. Apple · Google 로그인은 Swift (Features/Auth) 가 직접 처리한다.
+        GoogleSignInProvider.configure()
 
-        // Google Sign-In 브리지. shared 의 GoogleLoginClient → GoogleLoginProvider (GIDSignIn).
-        GoogleLoginBridge.shared.handler = { callback in
-            GoogleLoginProvider.shared.signIn { result in
-                callback(result)
-            }
-        }
-
-        // Outlook (MSAL) 로그인 브리지 — 4개 handler 를 shared 의 OutlookAuthClient 가 호출.
-        OutlookAuthBridge.shared.loginHandler = { callback in
-            OutlookAuthProvider.shared.signIn { result in callback(result) }
-        }
-        OutlookAuthBridge.shared.signOutHandler = { callback in
-            OutlookAuthProvider.shared.signOut { callback() }
-        }
-        OutlookAuthBridge.shared.currentAccountHandler = { callback in
-            OutlookAuthProvider.shared.currentAccount { account in callback(account) }
-        }
-        OutlookAuthBridge.shared.accessTokenHandler = { callback in
-            OutlookAuthProvider.shared.accessToken { token in callback(token) }
-        }
-
-        // Swift Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
-        // Kotlin 쪽 클라이언트는 남은 브리지가 처음 쓸 때 lazy 초기화된다.
+        // Supabase 클라이언트 초기화 트리거 — 설정값 (AppConfig) 누락을 앱 시작 직후 드러낸다.
         _ = SupabaseProvider.client
         print("[Supabase] host = \(AppConfig.supabaseURL.host() ?? "?")")
     }
@@ -85,8 +58,10 @@ struct LinkerApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(OutlookAutoSync(session: session, outlook: outlook))
                 .environment(session)
                 .environment(router)
+                .environment(outlook)
                 // 디자인 시스템 팔레트 (LinkerColor) 는 라이트 전용 — 다크 모드에서도 라이트로 고정 (#448).
                 .preferredColorScheme(.light)
                 .onOpenURL { url in

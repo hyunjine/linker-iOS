@@ -28,22 +28,11 @@
 				<string>msauth.com.hyunjine.linker</string>
 			</array>
 		</dict>
-		<!-- 위젯 탭 · 앱 내부 딥링크 (#456). `linker://widget/today` 등 — DeepLink.swift 참고. -->
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>linker</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>linker</string>
-			</array>
-		</dict>
 	</array>
 	<!-- msauthv2/msauthv3 (Microsoft Authenticator broker 감지용 쿼리 스킴).
 	     최신 MSAL SDK 는 MSALPublicClientApplication 초기화 단계에서 이 두 스킴 등록을
 	     필수 검증한다 (없으면 init 실패 → "The required query schemes ... are not registered").
-	     broker 위임으로 인한 stuck 은 OutlookAuthProvider.acquireInteractive 에서
+	     broker 위임으로 인한 stuck 은 OutlookAuthClient.acquireInteractive 에서
 	     webviewType = .authenticationSession 강제로 별도 차단하므로, 여기 스킴 등록은
 	     init 통과 용도이며 runtime 에서 broker 가 호출되지 않는다. -->
 	<key>LSApplicationQueriesSchemes</key>
@@ -79,7 +68,6 @@
 	<string>https://$(SUPABASE_HOST)</string>
 	<key>LinkerSupabasePublishableKey</key>
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
-	<!-- data.go.kr 특일정보 API 키 (URL 인코딩 원본). 위젯 공휴일 표시 (#456) · 캘린더 (#450). -->
 	<key>LinkerHolidayApiKey</key>
 	<string>$(HOLIDAY_API_KEY)</string>
 </dict>

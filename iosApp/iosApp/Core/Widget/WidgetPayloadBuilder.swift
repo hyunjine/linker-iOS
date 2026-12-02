@@ -75,19 +75,18 @@ struct WidgetPayloadBuilder: Sendable {
     /// - Parameter today: 오늘 `yyyy-MM-dd`.
     /// - Returns: payload.
     private func buildPayload(today: String) async -> WidgetPayload? {
-        guard let todayDate = WidgetDate.parse(today) else { return nil }
+        guard let todayDate = WidgetDate.parse(today), let todayDay = CalendarDate(iso: today) else { return nil }
         let viewerID = client.auth.currentUser?.id
         let (year, month) = WidgetDate.yearMonth(of: todayDate)
-        let firstOfMonth = String(format: "%04d-%02d-01", year, month)
-        let lastOfMonth = WidgetDate.string(
-            from: WidgetDate.adding(days: -1, to: WidgetDate.adding(months: 1, to: WidgetDate.parse(firstOfMonth)!))
-        )
 
         let todayRows: [Schedule], openRows: [Schedule], monthRows: [Schedule]
         do {
-            async let t = schedules.listInRange(from: today, to: today)
+            async let t = schedules.list(from: todayDay, to: todayDay)
             async let o = schedules.listOpenTasks(upTo: today)
-            async let m = schedules.listInRange(from: firstOfMonth, to: lastOfMonth)
+            async let m = schedules.list(
+                from: CalendarDate(year: year, month: month, day: 1),
+                to: CalendarDate(year: year, month: month, day: CalendarDate.daysInMonth(year: year, month: month))
+            )
             (todayRows, openRows, monthRows) = try await (t, o, m)
         } catch {
             print("[Widget] 일정 조회 실패 — 기존 위젯 유지: \(error)")
@@ -97,7 +96,7 @@ struct WidgetPayloadBuilder: Sendable {
         // 색 · 디데이 · 공휴일은 실패해도 기본값으로 렌더한다.
         async let mineResult = try? users.myProfile()
         async let partnerResult = try? users.partnerProfile()
-        async let coupleResult = try? couples.myCoupleOrNil()
+        async let coupleResult = try? couples.myCouple()
         async let holidayResult = specialDays.year(year, kind: .holiday)
         let mine = await mineResult ?? nil
         let partner = await partnerResult ?? nil
@@ -106,7 +105,7 @@ struct WidgetPayloadBuilder: Sendable {
 
         let anchor = couple?.ddayAnchorDate.flatMap(WidgetDate.parse)
         let next = anchor.flatMap { Self.nextMilestone(anchor: $0, today: todayDate) }
-        let usColor = resolveUsCalendarColorID(coupleColor: couple?.usCalendarColor, myColor: mine?.usCalendarColor)
+        let usColor = CouplesRepository.resolveUsCalendarColorID(coupleColor: couple?.usCalendarColor, myColor: mine?.usCalendarColor)
             .map { LinkerColor.calendarColor(for: $0) } ?? LinkerColor.calendarPurple
 
         return WidgetPayload(

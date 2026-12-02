@@ -191,6 +191,18 @@ enum LinkerColor {
     /// 최신 버전 상태 점.
     static let statusOkGreen = Color(rgb: 0x34C759)
 
+    // MARK: 에브리타임 시간표 (#454)
+
+    /// 강의 블록 색 (배경 파스텔 · 글자 진한 톤). blue · orange · green · pink · purple · yellow — Kotlin `paletteFor` 와 같은 순서.
+    static let everytimeLecture: [(background: Color, foreground: Color)] = [
+        (Color(rgb: 0xD6E8FF), Color(rgb: 0x005AB4)),
+        (Color(rgb: 0xFFE1C8), Color(rgb: 0xB45A00)),
+        (Color(rgb: 0xD3F0DC), Color(rgb: 0x147837)),
+        (Color(rgb: 0xFFD7E1), Color(rgb: 0xB41937)),
+        (Color(rgb: 0xE8D6F7), Color(rgb: 0x692DAF)),
+        (Color(rgb: 0xFFF0BE), Color(rgb: 0x8C6E00)),
+    ]
+
     // MARK: 미리보기 전용
 
     /// 리퀴드 글래스 톤 확인용 컬러풀 배경 (카탈로그 · `#Preview` 전용).
