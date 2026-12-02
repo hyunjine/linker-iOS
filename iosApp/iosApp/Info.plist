@@ -68,5 +68,7 @@
 	<string>https://$(SUPABASE_HOST)</string>
 	<key>LinkerSupabasePublishableKey</key>
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>LinkerHolidayApiKey</key>
+	<string>$(HOLIDAY_API_KEY)</string>
 </dict>
 </plist>

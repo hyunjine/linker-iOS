@@ -23,7 +23,7 @@
 | `Features/<Name>/` | 기능 화면 (`<Name>View`) + 화면 모델 (`<Name>Model`) |
 | `DesignSystem/` | 색 · 폰트 · Liquid Glass 컴포넌트 (#448 소유) |
 
-루트에 남은 `AppDelegate` · `*LoginProvider` · `LinkerPushBridge` · `WidgetSync` 는 Kotlin 브리지 (`import Shared`) 다. 담당 기능 이슈가 Swift 로 옮기며 `Features/` · `Core/` 로 이동하고, #457 에서 Kotlin 이 빠진다.
+루트에 남은 `AppDelegate` · `LinkerPushBridge` · `WidgetSync` 는 Kotlin 브리지 (`import Shared`) 다. 담당 기능 이슈가 Swift 로 옮기며 `Features/` · `Core/` 로 이동하고, #457 에서 Kotlin 이 빠진다.
 
 ## 설정값 흐름
 
