@@ -30,96 +30,31 @@
 //   401 secret 헤더 없음/불일치
 //   500 secret env 미설정 · DB 예외 등
 //
-// 로그에는 카운트만 남긴다. FCM 토큰은 앞부분조차 남기지 않는다.
+// 로그에는 카운트만 남긴다. FCM 토큰 · FID 는 앞부분조차 남기지 않는다 (`redact`).
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { create as jwtCreate, getNumericDate } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { type DeviceRow, fcmContextFromEnv, selectDevices, sendToDevice } from "../_shared/fcm.ts";
 
 const LOG = "[outlook-sync-push]";
 
 /** 다음 cron (30분 뒤) 전에 만료 — 오래 밀린 push 가 한꺼번에 몰려 오지 않도록. */
 const MESSAGE_TTL_SECONDS = 25 * 60;
 
-interface ServiceAccount {
-  client_email: string;
-  private_key: string;
-  project_id: string;
-}
-
-interface DeviceRow {
-  fcm_token: string;
-  platform: string;
-}
-
-let cachedAccessToken: { token: string; expiresAt: number } | null = null;
-
-// ────────── FCM OAuth (send-widget-refresh 와 동일) ──────────
-
-async function getFcmAccessToken(serviceAccount: ServiceAccount): Promise<string> {
-  const now = Date.now();
-  if (cachedAccessToken && cachedAccessToken.expiresAt > now + 60_000) {
-    return cachedAccessToken.token;
-  }
-
-  const pkcs8 = await importPkcs8(serviceAccount.private_key);
-  const claims = {
-    iss: serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: getNumericDate(0),
-    exp: getNumericDate(60 * 60),
-  };
-  const jwt = await jwtCreate({ alg: "RS256", typ: "JWT" }, claims, pkcs8);
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`OAuth2 token 교환 실패 ${res.status}: ${await res.text()}`);
-  }
-  const data = (await res.json()) as { access_token: string; expires_in: number };
-  cachedAccessToken = {
-    token: data.access_token,
-    expiresAt: now + data.expires_in * 1000,
-  };
-  return data.access_token;
-}
-
-async function importPkcs8(pem: string): Promise<CryptoKey> {
-  const b64 = pem
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
-    .replace(/\s+/g, "");
-  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  return await crypto.subtle.importKey(
-    "pkcs8",
-    bin,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-}
-
 // ────────── 발송 ──────────
 
 /**
  * 플랫폼별 깨우기 메시지. notification 필드를 채우지 않아 iOS · Android 모두 사용자에게 보이지 않는다.
  *
- * @param token 대상 FCM 토큰.
+ * 대상 필드 (`fid` | `token`) 는 `sendToDevice` 가 채운다.
+ *
  * @param platform `user_devices.platform` (`ios` | `android`).
  */
-function buildMessage(token: string, platform: string): Record<string, unknown> {
+function buildMessage(platform: string): Record<string, unknown> {
   const data = { type: "outlook_sync" };
   if (platform === "ios") {
     const expiration = Math.floor(Date.now() / 1000) + MESSAGE_TTL_SECONDS;
     return {
-      token,
       data,
       apns: {
         headers: {
@@ -133,7 +68,6 @@ function buildMessage(token: string, platform: string): Record<string, unknown> 
     };
   }
   return {
-    token,
     data,
     android: {
       priority: "normal",
@@ -141,49 +75,6 @@ function buildMessage(token: string, platform: string): Record<string, unknown> 
       collapse_key: "outlook_sync",
     },
   };
-}
-
-/**
- * 하나의 기기에 깨우기 push 발송. 응답이 UNREGISTERED / INVALID_ARGUMENT 면 stale 토큰으로 보고
- * user_devices 에서 정리 (다음 앱 실행 시 새 토큰 upsert).
- *
- * @return 발송 성공 여부.
- */
-async function sendWakeUp(
-  accessToken: string,
-  projectId: string,
-  device: DeviceRow,
-  // deno-lint-ignore no-explicit-any
-  supabase: SupabaseClient<any, any, any>,
-): Promise<boolean> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ message: buildMessage(device.fcm_token, device.platform) }),
-    },
-  );
-  if (res.ok) return true;
-  const text = await res.text();
-  console.error(`${LOG} 발송 실패 platform=${device.platform} ${res.status}: ${text}`);
-  if (isStaleTokenError(res.status, text)) {
-    const { error } = await supabase.from("user_devices").delete().eq("fcm_token", device.fcm_token);
-    if (error) {
-      console.error(`${LOG} 스테일 토큰 삭제 실패: ${error.message}`);
-    } else {
-      console.log(`${LOG} 스테일 토큰 삭제 완료 platform=${device.platform}`);
-    }
-  }
-  return false;
-}
-
-function isStaleTokenError(status: number, body: string): boolean {
-  if (status !== 404 && status !== 400) return false;
-  return body.includes("UNREGISTERED") || body.includes("INVALID_ARGUMENT");
 }
 
 /** 길이가 달라도 바로 false 를 내지 않는 문자열 비교 (timing 차이 최소화). */
@@ -234,24 +125,27 @@ serve(async (req) => {
       return jsonResponse(200, { users: 0, sent: 0, failed: 0, total: 0 });
     }
 
-    const { data: devices, error: dErr } = await supabase
-      .from("user_devices")
-      .select("fcm_token, platform")
-      .in("user_id", userIds);
-    if (dErr) throw dErr;
-    const targets = (devices ?? []) as DeviceRow[];
+    const targets: DeviceRow[] = await selectDevices(
+      supabase,
+      ["fcm_token", "platform"],
+      (q) => q.in("user_id", userIds),
+    );
     if (targets.length === 0) {
       console.log(`${LOG} users=${userIds.length} 기기 없음`);
       return jsonResponse(200, { users: userIds.length, sent: 0, failed: 0, total: 0 });
     }
 
     // 3. 발송.
-    const projectId = Deno.env.get("FCM_PROJECT_ID")!;
-    const sa = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!) as ServiceAccount;
-    const accessToken = await getFcmAccessToken(sa);
+    const fcm = await fcmContextFromEnv(supabase);
 
+    // 무효 대상 (UNREGISTERED · INVALID_ARGUMENT) 은 sendToDevice 가 user_devices 에서 정리한다.
     const results = await Promise.all(
-      targets.map((d) => sendWakeUp(accessToken, projectId, d, supabase)),
+      targets.map((d) =>
+        sendToDevice(fcm, d, buildMessage(d.platform ?? ""), {
+          prefix: `${LOG} platform=${d.platform}`,
+          redact: true,
+        }).then((r) => r.ok)
+      ),
     );
     const sent = results.filter(Boolean).length;
     const failed = results.length - sent;
