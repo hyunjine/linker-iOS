@@ -14,6 +14,9 @@ final class AnniversariesModel {
     private(set) var busy = false
     /// 첫 조회가 끝났는지. 끝나기 전에는 스켈레톤을 보여준다 (빈 상태가 잠깐 보이지 않게).
     private(set) var loaded = false
+    /// 목록을 한 번도 불러오지 못했는지. true 면 빈 상태 대신 오류 화면을 보여준다 (#469).
+    /// 이미 받은 목록이 있으면 재조회 실패는 목록을 유지하므로 세우지 않는다.
+    private(set) var loadFailed = false
 
     @ObservationIgnored private let repository: AnniversariesRepository
 
@@ -36,7 +39,8 @@ final class AnniversariesModel {
     @ObservationIgnored private var isPreview = false
     #endif
 
-    /// 목록을 다시 불러온다. 첫 조회는 스켈레톤 최소 노출 시간 (0.8초) 을 보장한다. 실패는 로그만 남기고 기존 목록 유지.
+    /// 목록을 다시 불러온다. 첫 조회는 스켈레톤 최소 노출 시간 (0.8초) 을 보장한다.
+    /// 실패하면 기존 목록을 유지하고, 성공한 적이 없으면 ``loadFailed`` 를 세운다.
     func reload() async {
         #if DEBUG
         if isPreview { return }
@@ -45,12 +49,21 @@ final class AnniversariesModel {
             let rows = loaded ? try await repository.list() : try await withSkeletonMinDuration { try await repository.list() }
             items = rows
             loaded = true
+            loadFailed = false
         } catch is CancellationError {
             return
         } catch {
             print("[Anniv] list 실패: \(error)")
+            if !loaded { loadFailed = true }
             loaded = true
         }
+    }
+
+    /// "다시 시도" — 스켈레톤부터 다시 조회한다.
+    func retry() async {
+        loaded = false
+        loadFailed = false
+        await reload()
     }
 
     /// 기념일 추가.
