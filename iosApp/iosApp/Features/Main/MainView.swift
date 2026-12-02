@@ -24,24 +24,29 @@ struct MainView: View {
         let today = CalendarDate.today
         VStack(spacing: 0) {
             WeekdaysRow()
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(pageRange, id: \.self) { offset in
-                        MonthGrid(
-                            month: anchor.plusMonths(offset),
-                            today: today,
-                            entries: entries,
-                            onDayTap: { router.present(.dayDetail(date: $0.date)) },
-                            onDayLongPress: { router.push(.createSchedule(initialDate: $0.date, initialType: .schedule)) }
-                        )
-                        .containerRelativeFrame([.horizontal, .vertical])
+            // 페이지 높이는 safe area 안 높이로 고정한다. ScrollView 는 홈 인디케이터 영역까지 늘어나는데
+            // `containerRelativeFrame(.vertical)` 로 그 전체 높이를 주면 가로 스크롤뷰가 더 큰 페이지를
+            // safe area 안에서 세로 가운데 정렬해 위로 밀려 첫 주 (오늘 원) 윗부분이 잘린다 (#475).
+            GeometryReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(pageRange, id: \.self) { offset in
+                            MonthGrid(
+                                month: anchor.plusMonths(offset),
+                                today: today,
+                                entries: entries,
+                                onDayTap: { router.present(.dayDetail(date: $0.date)) },
+                                onDayLongPress: { router.push(.createSchedule(initialDate: $0.date, initialType: .schedule)) }
+                            )
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                        }
                     }
+                    .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $pageID)
+                .scrollIndicators(.hidden)
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $pageID)
-            .scrollIndicators(.hidden)
         }
         .background(LinkerColor.surfaceGray)
         .navigationBarTitleDisplayMode(.inline)
@@ -164,7 +169,7 @@ private struct MonthGrid: View {
     }
 }
 
-/// 하루 셀. 숫자 (오늘은 검정 원) + milestone 뱃지 + 음력 + chip 2개 + "+N".
+/// 하루 셀. 숫자 (오늘은 검정 원) + milestone 뱃지 + 음력 + 칸 높이에 들어가는 만큼의 chip + "+N".
 private struct DayCell: View {
     let date: CalendarDate
     let isCurrentMonth: Bool
@@ -173,6 +178,11 @@ private struct DayCell: View {
     let onTap: () -> Void
     let onLongPress: () -> Void
 
+    /// 숫자 · 뱃지 · 음력 아래 chip 영역의 높이. 측정 전에는 nil.
+    @State private var chipAreaHeight: CGFloat?
+    /// chip 한 줄 높이 (Dynamic Type 반영). 측정 전에는 nil.
+    @State private var chipHeight: CGFloat?
+
     var body: some View {
         let sorted = (entry?.events ?? []).enumerated()
             .sorted { ($0.element.type.priority, $0.offset) < ($1.element.type.priority, $1.offset) }
@@ -180,10 +190,11 @@ private struct DayCell: View {
         // 디데이 milestone (#329) 은 chip 대신 숫자 아래 "🎂 N" 뱃지로.
         let milestoneIndex = sorted.firstIndex { $0.type == .anniversary && $0.tint != nil }
         let chips = sorted.enumerated().filter { $0.offset != milestoneIndex }.map(\.element)
-        let visible = Array(chips.prefix(2))
+        let visibleCount = Self.visibleChipCount(total: chips.count, capacity: chipCapacity)
+        let visible = Array(chips.prefix(visibleCount))
         let overflow = chips.count - visible.count
 
-        VStack(spacing: 3) {
+        VStack(spacing: Self.spacing) {
             Text(verbatim: "\(date.day)")
                 .font(.pretendard(17, weight: .bold))
                 .foregroundStyle(isToday ? LinkerColor.calendarTodayText : numberColor)
@@ -207,11 +218,22 @@ private struct DayCell: View {
                     .foregroundStyle(LinkerColor.calendarLunarText)
             }
 
-            ForEach(Array(visible.enumerated()), id: \.offset) { _, event in
-                EventChip(event: event)
+            // 남은 높이를 전부 차지하는 chip 영역 — 크기가 내용이 아니라 셀 높이로 정해져 측정이 되먹임되지 않는다.
+            VStack(spacing: Self.spacing) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, event in
+                    EventChip(event: event)
+                }
+                if overflow > 0, chipCapacity > 0 {
+                    OverflowChip(count: overflow)
+                }
             }
-            if overflow > 0 {
-                ChipText(text: "+\(overflow)", background: LinkerColor.chipSeasonBg, foreground: LinkerColor.chipSeasonText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { chipAreaHeight = $0 }
+            .background(alignment: .top) {
+                // chip 한 줄 높이를 재는 보이지 않는 견본.
+                OverflowChip(count: 0)
+                    .hidden()
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { chipHeight = $0 }
             }
         }
         .padding(.top, 10)
@@ -223,6 +245,25 @@ private struct DayCell: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("두 번 탭하면 일정을 보고, 길게 누르면 일정을 추가해요")
+    }
+
+    /// chip 사이 · 셀 요소 사이 간격.
+    private static let spacing: CGFloat = 3
+    /// 측정 전 기본 줄 수 (1.x 와 같은 chip 2개 + "+N").
+    private static let defaultCapacity = 3
+
+    /// chip 영역에 들어가는 줄 수 ("+N" 줄 포함).
+    private var chipCapacity: Int {
+        guard let chipAreaHeight, let chipHeight, chipHeight > 0 else { return Self.defaultCapacity }
+        return max(0, Int(((chipAreaHeight + Self.spacing) / (chipHeight + Self.spacing)).rounded(.down)))
+    }
+
+    /// 보여 줄 chip 수. 전부 들어가면 전부, 아니면 마지막 줄을 "+N" 에 양보한다.
+    /// - Parameters:
+    ///   - total: 셀의 chip 총수.
+    ///   - capacity: chip 영역에 들어가는 줄 수 ("+N" 포함).
+    static func visibleChipCount(total: Int, capacity: Int) -> Int {
+        total <= capacity ? total : max(0, capacity - 1)
     }
 
     private var numberColor: Color {
@@ -260,6 +301,15 @@ private struct EventChip: View {
         case (.season, nil): (LinkerColor.chipSeasonBg, LinkerColor.chipSeasonText)
         case (.personal, nil): (LinkerColor.chipPersonalBg, LinkerColor.chipPersonalText)
         }
+    }
+}
+
+/// 접힌 chip 수 "+N".
+private struct OverflowChip: View {
+    let count: Int
+
+    var body: some View {
+        ChipText(text: "+\(count)", background: LinkerColor.chipSeasonBg, foreground: LinkerColor.chipSeasonText)
     }
 }
 
