@@ -163,3 +163,21 @@ enum Weekday: Int, CaseIterable, Hashable, Sendable {
     /// 월요일 = 0 ... 일요일 = 6 (Kotlin `DayOfWeek.ordinal`). `schedule_repeat_rules.weekly_days` bitmask 위치.
     var mondayBasedIndex: Int { (rawValue + 5) % 7 }
 }
+
+// MARK: - 디데이 · 기념일 (#451)
+
+extension CalendarDate {
+    /// 화면 표기 `yyyy. MM. dd` (Kotlin 디데이 카운터 · 다음 기념일 카드).
+    var dottedSpaced: String { String(format: "%d. %02d. %02d", year, month, day) }
+
+    /// 화면 표기 `yyyy.MM.dd` (Kotlin 디데이 milestone 행).
+    var dottedCompact: String { String(format: "%d.%02d.%02d", year, month, day) }
+
+    /// 연 수를 더한다. 2월 29일 + 1년은 2월 28일 (kotlinx `plus(YEAR)` 와 같음).
+    ///
+    /// - Parameter years: 더할 연 수 (음수 가능).
+    /// - Returns: 이동한 날짜.
+    func adding(years: Int) -> CalendarDate {
+        adding(months: years * 12)
+    }
+}
