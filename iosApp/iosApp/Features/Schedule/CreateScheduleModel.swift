@@ -30,6 +30,9 @@ final class CreateScheduleModel {
     private(set) var deleting = false
     /// 저장 · 삭제 실패 안내. nil 이면 없음.
     var errorMessage: String?
+    /// 반복 종료일을 직접 골랐거나 기존 반복의 종료일을 이어받았는지 (#471 · #504).
+    /// false 면 반복 종류 · 시작일이 바뀔 때 종료일을 종류별 기본값으로 다시 채운다.
+    private(set) var repeatEndChosen = false
 
     /// 수정 모드 여부.
     var editing: Bool { scheduleID != nil }
@@ -72,12 +75,36 @@ final class CreateScheduleModel {
             }
             original = loaded
             draft = loaded
+            repeatEndChosen = loaded.repeat != .none && loaded.repeatEndDate != nil
             phase = .ready
         } catch {
             if Task.isCancelled { return }
             print("[Schedule] draft(\(scheduleID)) 실패: \(error)")
             if original == nil { phase = .failed }
         }
+    }
+
+    /// 반복 종류를 고른다 (반복 메뉴 피커, #504).
+    ///
+    /// - Parameter kind: 고른 종류.
+    func selectRepeat(_ kind: RepeatKind) {
+        draft.selectRepeat(kind, keepsEndDate: repeatEndChosen)
+    }
+
+    /// 반복 종료일을 직접 고른다. 이후 종류 · 시작일이 바뀌어도 이 날짜를 유지한다.
+    ///
+    /// - Parameter date: 고른 종료일 (반복 범위 안으로 맞춘다).
+    func selectRepeatEnd(_ date: CalendarDate) {
+        guard draft.repeat != .none else { return }
+        draft.repeatEndDate = draft.clampedRepeatEnd(date)
+        repeatEndChosen = true
+    }
+
+    /// 시작일을 바꾼다. 종료일 · 반복 규칙 · 반복 종료일을 함께 맞춘다 (``ScheduleDraft/moveStartDate(to:keepsRepeatEndDate:)``).
+    ///
+    /// - Parameter start: 새 시작일.
+    func moveStartDate(to start: CalendarDate) {
+        draft.moveStartDate(to: start, keepsRepeatEndDate: repeatEndChosen)
     }
 
     /// 신규 · 편집 겸용 저장.

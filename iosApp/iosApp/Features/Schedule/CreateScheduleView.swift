@@ -10,8 +10,6 @@ struct CreateScheduleView: View {
     @Environment(MainModel.self) private var mainModel: MainModel?
     @State private var model: CreateScheduleModel
 
-    @State private var repeatSheet = false
-    @State private var reminderSheet = false
     @State private var saveScopeAlert = false
     @State private var deleteScopeAlert = false
     /// 단일 일정 · 할 일 삭제 확인 (#471). 반복 시리즈는 ``deleteScopeAlert`` 가 확인을 겸한다.
@@ -32,8 +30,7 @@ struct CreateScheduleView: View {
             .background(LinkerColor.surfaceGray)
             .linkerNavigationBar(title: navigationTitle, trailing: saveAction)
             .task { await model.load() }
-            .modifier(sheets)
-            .appAlert(
+                        .appAlert(
                 "이 반복 스케줄을 어떻게 저장할까요?",
                 isPresented: $saveScopeAlert,
                 message: "변경사항을 어디까지 적용할지 선택하세요.",
@@ -165,10 +162,24 @@ struct CreateScheduleView: View {
                 .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
                 .disabled(!canEdit)
 
+                // 반복 (#504): iOS 캘린더처럼 메뉴 피커 → 반복이 있으면 (매주는 요일 ·) 종료 날짜 행이 붙는다.
                 FormSection(label: "반복") {
                     FormCard {
-                        FormRow(label: "반복", value: model.draft.repeat.label) { open($repeatSheet) }
+                        FormPickerRow(label: "반복") {
+                            FormMenuPicker("반복", options: RepeatKind.allCases, selection: repeatKindBinding) { $0.label }
+                        }
+                        if case let .weekly(days) = model.draft.repeat {
+                            FormDivider()
+                            WeekdayChipsRow(selection: days) { model.draft.repeat = .weekly($0) }
+                        }
+                        if model.draft.repeat != .none {
+                            FormDivider()
+                            FormPickerRow(label: "반복 종료") {
+                                AppDatePicker("반복 종료", selection: repeatEndBinding, in: repeatEndDateRange)
+                            }
+                        }
                     }
+                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
                     .disabled(!canEdit)
                 }
 
@@ -176,8 +187,8 @@ struct CreateScheduleView: View {
                 FormSection(label: "알림") {
                     FormCard {
                         if model.draft.showsTimeRows {
-                            FormRow(label: "알림", value: ReminderOffset.from(minutes: model.draft.reminderMinutesBefore).label) {
-                                open($reminderSheet)
+                            FormPickerRow(label: "알림") {
+                                FormMenuPicker("알림", options: ReminderOffset.allCases, selection: reminderOffsetBinding) { $0.label }
                             }
                         } else {
                             FormPickerRow(label: "알림") {
@@ -246,13 +257,6 @@ struct CreateScheduleView: View {
         )
     }
 
-    /// 행 탭 → 키보드를 내리고 시트를 연다 (#270).
-    private func open(_ flag: Binding<Bool>) {
-        guard model.canEdit else { return }
-        titleFocused = false
-        flag.wrappedValue = true
-    }
-
     private func save(_ scope: SeriesEditScope?) {
         Task {
             if await model.save(scope: scope) { finish() }
@@ -281,15 +285,11 @@ struct CreateScheduleView: View {
     /// 시각 피커가 쓰는 기준일 (날짜 부분은 의미 없음, 시 · 분만 읽는다).
     private var timeReferenceDay: Date { Calendar.current.startOfDay(for: .now) }
 
-    /// 시작일. 종료일보다 뒤로 옮기면 종료일도 따라간다.
+    /// 시작일. 종료일보다 뒤로 옮기면 종료일도 따라가고, 반복 규칙 · 반복 종료일도 새 시작일에 맞춘다 (#504).
     private var startDateBinding: Binding<Date> {
         Binding(
             get: { model.draft.startDate.date },
-            set: { picked in
-                let start = CalendarDate(picked)
-                model.draft.startDate = start
-                if model.draft.endDate < start { model.draft.endDate = start }
-            }
+            set: { model.moveStartDate(to: CalendarDate($0)) }
         )
     }
 
@@ -341,37 +341,33 @@ struct CreateScheduleView: View {
         return start...max(start, last)
     }
 
-    // MARK: - 시트
+    // MARK: - 반복 · 알림 바인딩 (#504)
 
-    private var sheets: some ViewModifier {
-        ScheduleSheets(model: model, repeatSheet: $repeatSheet, reminderSheet: $reminderSheet)
+    /// 반복 종류 메뉴 바인딩.
+    private var repeatKindBinding: Binding<RepeatKind> {
+        Binding(get: { model.draft.repeat.kind }, set: { model.selectRepeat($0) })
     }
-}
 
-/// 반복 · 알림 선택 시트 묶음. 날짜 · 시각은 폼 안의 iOS 기본 피커가 맡는다 (#472).
-private struct ScheduleSheets: ViewModifier {
-    @Bindable var model: CreateScheduleModel
-    @Binding var repeatSheet: Bool
-    @Binding var reminderSheet: Bool
+    /// 반복 종료 날짜. 고르면 이후 종류 · 시작일이 바뀌어도 유지한다.
+    private var repeatEndBinding: Binding<Date> {
+        Binding(
+            get: { model.draft.clampedRepeatEnd(model.draft.repeatEndDate ?? model.draft.startDate).date },
+            set: { model.selectRepeatEnd(CalendarDate($0)) }
+        )
+    }
 
-    func body(content: Content) -> some View {
-        let draft = model.draft
-        content
-            .appBottomSheet(isPresented: $repeatSheet, sizing: .detents([.large])) {
-                RepeatPickerSheet(current: draft.repeat, currentEndDate: draft.repeatEndDate, anchorDate: draft.startDate) { rule, end in
-                    model.draft.repeat = rule
-                    model.draft.repeatEndDate = end
-                    repeatSheet = false
-                }
-            }
-            .listBottomSheet(
-                isPresented: $reminderSheet,
-                options: ReminderOffset.allCases,
-                selection: ReminderOffset.from(minutes: draft.reminderMinutesBefore),
-                label: \.label
-            ) { picked in
-                model.draft.reminderMinutesBefore = picked.minutesBefore
-            }
+    /// 반복 종료 날짜 선택 범위.
+    private var repeatEndDateRange: ClosedRange<Date> {
+        let range = model.draft.repeatEndRange
+        return range.lowerBound.date...range.upperBound.date
+    }
+
+    /// 시간 있는 일정의 알림 (시작 몇 분 전) 메뉴 바인딩.
+    private var reminderOffsetBinding: Binding<ReminderOffset> {
+        Binding(
+            get: { ReminderOffset.from(minutes: model.draft.reminderMinutesBefore) },
+            set: { model.draft.reminderMinutesBefore = $0.minutesBefore }
+        )
     }
 }
 
@@ -401,30 +397,77 @@ private struct FormCard<Content: View>: View {
     }
 }
 
-/// 라벨 · 값 · `›` 행. 탭하면 선택 시트.
-private struct FormRow: View {
-    let label: String
-    let value: String
-    let action: () -> Void
+/// iOS 기본 메뉴 피커 (`Picker` `.menu`, #504). 값 + `⌃⌄` 를 탭하면 시스템 팝업 메뉴가 뜨고, 고른 항목에 체크가 붙는다.
+///
+/// iOS 캘린더 · 설정의 「반복」 · 「알림」 행과 같은 모양. 라벨은 행이 그리므로 숨기고 접근성 라벨로만 쓴다.
+private struct FormMenuPicker<Option: Hashable>: View {
+    let title: String
+    let options: [Option]
+    @Binding var selection: Option
+    let label: (Option) -> String
+
+    /// - Parameters:
+    ///   - title: 접근성 라벨.
+    ///   - options: 메뉴 항목 (표시 순서).
+    ///   - selection: 선택 바인딩.
+    ///   - label: 항목 표시 문자열.
+    init(_ title: String, options: [Option], selection: Binding<Option>, label: @escaping (Option) -> String) {
+        self.title = title
+        self.options = options
+        _selection = selection
+        self.label = label
+    }
 
     var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(label).foregroundStyle(LinkerColor.textPrimary)
-                Spacer()
-                HStack(spacing: 6) {
-                    Text(value).foregroundStyle(LinkerColor.textSecondary)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LinkerColor.chevron)
-                }
-            }
-            .font(.linker(17))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .contentShape(.rect)
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { Text(label($0)).tag($0) }
         }
-        .buttonStyle(.plain)
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .tint(LinkerColor.textSecondary)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// 매주 반복 요일 (다중 선택) 행. 마지막 남은 요일은 끌 수 없다 — 요일 없는 매주는 저장되지 않는다.
+private struct WeekdayChipsRow: View {
+    let selection: Set<Weekday>
+    let onChange: (Set<Weekday>) -> Void
+
+    /// - Parameters:
+    ///   - selection: 선택된 요일.
+    ///   - onChange: 바뀐 요일 집합.
+    init(selection: Set<Weekday>, onChange: @escaping (Set<Weekday>) -> Void) {
+        self.selection = selection
+        self.onChange = onChange
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Weekday.allCases, id: \.self) { day in
+                let selected = selection.contains(day)
+                Button {
+                    var next = selection
+                    if selected { next.remove(day) } else { next.insert(day) }
+                    guard !next.isEmpty else { return }
+                    onChange(next)
+                } label: {
+                    Text(day.koreanShort)
+                        .font(.linker(15, weight: .medium))
+                        .foregroundStyle(selected ? LinkerColor.surfaceCard : LinkerColor.textPrimary)
+                        .frame(width: 36, height: 36)
+                        .background(selected ? LinkerColor.textPrimary : LinkerColor.surfaceGray, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(day.koreanShort)요일")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                if day != Weekday.allCases.last { Spacer(minLength: 0) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 

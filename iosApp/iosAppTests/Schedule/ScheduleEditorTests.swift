@@ -95,4 +95,67 @@ struct ScheduleEditorTests {
         // 2026-12-02 (수) ~ 2027-03-02 (화): 수요일 13번.
         #expect(try SchedulesRepository.expandOccurrences(d).count == 13)
     }
+
+    // MARK: - 반복 · 알림 메뉴 피커 (#504)
+
+    @Test func newScheduleRemindsAtStartTimeByDefault() {
+        let day = CalendarDate(year: 2026, month: 12, day: 2)
+        let d = ScheduleDraft(startDate: day, endDate: day)
+        #expect(d.reminderMinutesBefore == 0)
+        #expect(ReminderOffset.default == .atTime)
+        #expect(ReminderOffset.from(minutes: d.reminderMinutesBefore).label == "정각")
+    }
+
+    @Test func savedReminderOffsetIsKept() {
+        #expect(ReminderOffset.from(minutes: 5) == .fiveMinutes)
+        #expect(ReminderOffset.from(minutes: 60).label == "1시간 전")
+        // 모르는 값은 기본값 (정각) 으로 보인다.
+        #expect(ReminderOffset.from(minutes: 7) == .atTime)
+    }
+
+    @Test func selectingRepeatFillsDefaultEndAndNoneClearsIt() {
+        let anchor = CalendarDate(year: 2026, month: 12, day: 2)
+        var d = ScheduleDraft(startDate: anchor, endDate: anchor)
+        d.selectRepeat(.weekly, keepsEndDate: false)
+        #expect(d.repeat == .weekly([anchor.weekday]))
+        #expect(d.repeatEndDate == anchor.adding(months: 3))
+        d.selectRepeat(.daily, keepsEndDate: false)
+        #expect(d.repeatEndDate == anchor.adding(months: 1))
+        d.selectRepeat(.none, keepsEndDate: false)
+        #expect(d.repeat == .none)
+        #expect(d.repeatEndDate == nil)
+    }
+
+    @Test func chosenRepeatEndSurvivesKindChange() {
+        let anchor = CalendarDate(year: 2026, month: 12, day: 2)
+        var d = ScheduleDraft(startDate: anchor, endDate: anchor)
+        d.selectRepeat(.weekly, keepsEndDate: false)
+        let chosen = CalendarDate(year: 2027, month: 6, day: 30)
+        d.repeatEndDate = chosen
+        d.selectRepeat(.monthly, keepsEndDate: true)
+        #expect(d.repeat == .monthly(day: 2))
+        #expect(d.repeatEndDate == chosen)
+    }
+
+    @Test func movingStartDateReanchorsDefaultRule() {
+        let anchor = CalendarDate(year: 2026, month: 12, day: 2)
+        let moved = CalendarDate(year: 2026, month: 12, day: 20)
+        var d = ScheduleDraft(startDate: anchor, endDate: anchor)
+        d.selectRepeat(.monthly, keepsEndDate: false)
+        d.moveStartDate(to: moved, keepsRepeatEndDate: false)
+        #expect(d.endDate == moved)
+        #expect(d.repeat == .monthly(day: 20))
+        #expect(d.repeatEndDate == moved.adding(years: 1))
+    }
+
+    @Test func movingStartDateKeepsCustomRuleAndClampsChosenEnd() {
+        let anchor = CalendarDate(year: 2026, month: 12, day: 2)
+        var d = ScheduleDraft(startDate: anchor, endDate: anchor)
+        d.repeat = .weekly([.monday, .wednesday])
+        d.repeatEndDate = CalendarDate(year: 2026, month: 12, day: 10)
+        let moved = CalendarDate(year: 2026, month: 12, day: 15)
+        d.moveStartDate(to: moved, keepsRepeatEndDate: true)
+        #expect(d.repeat == .weekly([.monday, .wednesday]))
+        #expect(d.repeatEndDate == moved)
+    }
 }
