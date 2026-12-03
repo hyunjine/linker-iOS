@@ -55,8 +55,10 @@ enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// 시트 · 저장 기본값.
-    static let `default`: ReminderOffset = .fiveMinutes
+    /// 신규 일정 기본값 — 정각 (#504). 기존 일정은 저장값을 그대로 쓴다.
+    ///
+    /// DB 컬럼 기본값 (`reminder_minutes_before default 5`) 과 다르지만, 앱은 insert 마다 값을 명시해 DB 기본값을 쓰지 않는다.
+    static let `default`: ReminderOffset = .atTime
 
     /// DB 값 → 항목. 알 수 없는 값은 기본값.
     ///
@@ -122,7 +124,7 @@ enum RepeatRule: Hashable, Sendable {
     }
 }
 
-/// ``RepeatRule`` 의 종류 (서브값 없이). 반복 시트 옵션 행.
+/// ``RepeatRule`` 의 종류 (서브값 없이). 반복 메뉴 피커의 옵션.
 enum RepeatKind: CaseIterable, Hashable, Sendable {
     case none, daily, weekly, monthly, yearly
 
@@ -175,7 +177,7 @@ enum RepeatKind: CaseIterable, Hashable, Sendable {
 /// 편집 중인 일정. 화면이 소유하고 저장 시점에 커밋한다.
 ///
 /// - `startTime` · `endTime` 은 `"HH:mm"` (24h, 5분 스텝).
-/// - `repeat` 가 `.none` 이 아니면 `repeatEndDate` 가 함께 있어야 한다 (반복 시트가 강제). 저장 시 종료일까지 인스턴스를 미리 만든다.
+/// - `repeat` 가 `.none` 이 아니면 `repeatEndDate` 가 함께 있어야 한다 (``selectRepeat(_:keepsEndDate:)`` 가 강제). 저장 시 종료일까지 인스턴스를 미리 만든다.
 struct ScheduleDraft: Hashable, Sendable {
     var title: String = ""
     var startDate: CalendarDate
@@ -228,6 +230,68 @@ struct ScheduleDraft: Hashable, Sendable {
             // 원래 시작이 없으면 길이를 알 수 없다 — 1시간짜리로 맞춘다.
             endTime = HourMinuteText.format(totalMinutes: min(newStart + 60, lastSlot))
         }
+    }
+
+    /// 반복 종류를 고른다 (반복 메뉴 피커, #504).
+    ///
+    /// 같은 종류면 서브값을 유지하고, 아니면 시작일 기준 기본값을 만든다 (``RepeatKind/rule(from:anchor:)``).
+    /// 반복 없음이면 종료일을 지운다. 종료일은 `keepsEndDate` 가 false 거나 비어 있으면 종류별 기본값 (#471) 으로 채운다.
+    ///
+    /// - Parameters:
+    ///   - kind: 고른 종류.
+    ///   - keepsEndDate: 사용자가 종료일을 직접 골랐거나 기존 반복의 종료일을 이어받았는지.
+    mutating func selectRepeat(_ kind: RepeatKind, keepsEndDate: Bool) {
+        `repeat` = kind.rule(from: `repeat`, anchor: startDate)
+        guard kind != .none else {
+            repeatEndDate = nil
+            return
+        }
+        if keepsEndDate, let end = repeatEndDate {
+            repeatEndDate = clampedRepeatEnd(end)
+        } else {
+            repeatEndDate = clampedRepeatEnd(kind.defaultEndDate(from: startDate))
+        }
+    }
+
+    /// 시작일을 바꾼다 (#504). 종료일 · 반복 규칙 · 반복 종료일을 새 시작일에 맞춘다.
+    ///
+    /// - 종료일이 시작일보다 앞서면 시작일로 맞춘다.
+    /// - 반복 서브값이 옛 시작일에서 나온 기본값 (매주 = 그 요일 하나, 매월 = 그 일, 매년 = 그 월 · 일) 이면 새 시작일로 옮긴다.
+    ///   반복 메뉴는 서브값을 따로 고르지 않으므로, 반복을 먼저 고르고 날짜를 바꿔도 규칙이 시작일을 따라가게 한다.
+    /// - 반복 종료일은 `keepsRepeatEndDate` 면 시작일 이상으로만 맞추고, 아니면 종류별 기본값으로 다시 채운다.
+    ///
+    /// - Parameters:
+    ///   - start: 새 시작일.
+    ///   - keepsRepeatEndDate: 사용자가 반복 종료일을 직접 골랐거나 기존 반복의 종료일을 이어받았는지.
+    mutating func moveStartDate(to start: CalendarDate, keepsRepeatEndDate: Bool) {
+        let old = startDate
+        startDate = start
+        if endDate < start { endDate = start }
+        switch `repeat` {
+        case let .weekly(days) where days == [old.weekday]:
+            `repeat` = .weekly([start.weekday])
+        case let .monthly(day) where day == old.day:
+            `repeat` = .monthly(day: start.day)
+        case let .yearly(month, day) where month == old.month && day == old.day:
+            `repeat` = .yearly(month: start.month, day: start.day)
+        default:
+            break
+        }
+        guard `repeat` != .none else { return }
+        selectRepeat(`repeat`.kind, keepsEndDate: keepsRepeatEndDate)
+    }
+
+    /// 반복 종료일 선택 범위 — 시작일 ~ 시작 연도 + 10년 말일. 전개 상한 (1000) 안에서 충분한 범위.
+    var repeatEndRange: ClosedRange<CalendarDate> {
+        startDate...CalendarDate(year: startDate.year + 10, month: 12, day: 31)
+    }
+
+    /// 반복 종료일을 ``repeatEndRange`` 안으로 맞춘다.
+    ///
+    /// - Parameter date: 후보 종료일.
+    /// - Returns: 범위 안의 종료일.
+    func clampedRepeatEnd(_ date: CalendarDate) -> CalendarDate {
+        min(max(date, repeatEndRange.lowerBound), repeatEndRange.upperBound)
     }
 
     /// 시각 행이 보이는데 시각이 비어 있으면 (종일 일정을 시간 일정으로 바꾼 경우 등) 기본값을 채운다 (#472).
