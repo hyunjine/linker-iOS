@@ -32,20 +32,34 @@ enum ScheduleType: String, CaseIterable, Hashable, Sendable {
 }
 
 /// 시간 있는 일정의 시작 시각 기준 몇 분 전에 알림을 보낼지 (#251). DB `reminder_minutes_before`.
-enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
-    case atTime = 0
-    case fiveMinutes = 5
-    case tenMinutes = 10
-    case fifteenMinutes = 15
-    case thirtyMinutes = 30
-    case oneHour = 60
+///
+/// ``none`` (알림 없음) 은 DB NULL 에 대응한다 (#504). 메뉴 순서는 `allCases` 순서를 따르므로 ``none`` 이 맨 위.
+enum ReminderOffset: CaseIterable, Hashable, Sendable {
+    case none
+    case atTime
+    case fiveMinutes
+    case tenMinutes
+    case fifteenMinutes
+    case thirtyMinutes
+    case oneHour
 
-    /// 분 값.
-    var minutesBefore: Int { rawValue }
+    /// 분 값. ``none`` 이면 nil (= DB NULL, 알림 안 보냄).
+    var minutesBefore: Int? {
+        switch self {
+        case .none: nil
+        case .atTime: 0
+        case .fiveMinutes: 5
+        case .tenMinutes: 10
+        case .fifteenMinutes: 15
+        case .thirtyMinutes: 30
+        case .oneHour: 60
+        }
+    }
 
     /// 표시 라벨.
     var label: String {
         switch self {
+        case .none: "알림 없음"
         case .atTime: "정각"
         case .fiveMinutes: "5분 전"
         case .tenMinutes: "10분 전"
@@ -60,12 +74,13 @@ enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
     /// DB 컬럼 기본값 (`reminder_minutes_before default 5`) 과 다르지만, 앱은 insert 마다 값을 명시해 DB 기본값을 쓰지 않는다.
     static let `default`: ReminderOffset = .atTime
 
-    /// DB 값 → 항목. 알 수 없는 값은 기본값.
+    /// DB 값 → 항목. NULL 은 ``none``, 알 수 없는 분 값은 기본값.
     ///
-    /// - Parameter minutes: DB 분 값.
+    /// - Parameter minutes: DB 분 값. nil 이면 알림 없음.
     /// - Returns: 대응 항목.
-    static func from(minutes: Int) -> ReminderOffset {
-        ReminderOffset(rawValue: minutes) ?? .default
+    static func from(minutes: Int?) -> ReminderOffset {
+        guard let minutes else { return .none }
+        return allCases.first { $0.minutesBefore == minutes } ?? .default
     }
 }
 
@@ -188,8 +203,8 @@ struct ScheduleDraft: Hashable, Sendable {
     var endTime: String? = ScheduleDraft.defaultEndTimeNow()
     var `repeat`: RepeatRule = .none
     var repeatEndDate: CalendarDate?
-    /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251).
-    var reminderMinutesBefore: Int = ReminderOffset.default.minutesBefore
+    /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251). nil 이면 알림 없음 (#504).
+    var reminderMinutesBefore: Int? = ReminderOffset.default.minutesBefore
     /// 종일 · 할 일의 알림 시각 `"HH:mm"` (#251).
     var reminderTime: String = ScheduleDraft.defaultTaskReminderTime
     var owner: ScheduleOwner = .me

@@ -113,6 +113,68 @@ struct ScheduleEditorTests {
         #expect(ReminderOffset.from(minutes: 7) == .atTime)
     }
 
+    // MARK: - 알림 없음 (#504)
+
+    @Test func noReminderIsFirstMenuOptionAndMapsToNil() {
+        #expect(ReminderOffset.allCases.first == ReminderOffset.none)
+        #expect(ReminderOffset.none.label == "알림 없음")
+        #expect(ReminderOffset.none.minutesBefore == nil)
+        #expect(ReminderOffset.from(minutes: nil) == ReminderOffset.none)
+        #expect(ReminderOffset.from(minutes: 0) == .atTime)
+        // 모든 항목이 분 값 ↔ 항목으로 왕복한다.
+        for offset in ReminderOffset.allCases {
+            #expect(ReminderOffset.from(minutes: offset.minutesBefore) == offset)
+        }
+    }
+
+    @Test func nullReminderDecodesAsNoReminder() throws {
+        let json = #"""
+        {"id":"00000000-0000-0000-0000-000000000001","couple_id":"00000000-0000-0000-0000-000000000002",
+         "created_by":"00000000-0000-0000-0000-000000000003","type":"schedule","owner_kind":"me","title":"t",
+         "start_date":"2026-12-02","end_date":"2026-12-02","all_day":false,"start_time":"10:00:00",
+         "end_time":"11:00:00","is_done":false,"reminder_minutes_before":null}
+        """#
+        let row = try JSONDecoder().decode(Schedule.self, from: Data(json.utf8))
+        #expect(row.reminderMinutesBefore == nil)
+        #expect(ReminderOffset.from(minutes: row.reminderMinutesBefore) == ReminderOffset.none)
+    }
+
+    /// 인코딩 결과 JSON 을 딕셔너리로.
+    ///
+    /// - Parameter value: 인코딩할 값.
+    /// - Returns: 최상위 JSON 객체.
+    private func jsonObject(_ value: some Encodable) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func updateSendsExplicitNullForNoReminder() throws {
+        var d = draft(start: "10:00", end: "11:00")
+        d.reminderMinutesBefore = ReminderOffset.none.minutesBefore
+        for scope in [SchedulePatch.Scope.full, .detach, .metadata] {
+            let body = try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: scope))
+            // 키가 빠지면 기존 값 (예: 10분 전) 이 남는다 — 반드시 null 로 있어야 한다.
+            #expect(body.keys.contains("reminder_minutes_before"))
+            #expect(body["reminder_minutes_before"] is NSNull)
+        }
+        d.reminderMinutesBefore = ReminderOffset.tenMinutes.minutesBefore
+        let body = try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))
+        #expect(body["reminder_minutes_before"] as? Int == 10)
+    }
+
+    @Test func insertSendsExplicitNullForNoReminder() throws {
+        var d = draft(start: "10:00", end: "11:00")
+        d.reminderMinutesBefore = nil
+        let body = try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))
+        // 키가 빠지면 DB 기본값 5 가 들어간다.
+        #expect(body["reminder_minutes_before"] is NSNull)
+        // 다른 nil 은 기존처럼 키 생략.
+        #expect(!body.keys.contains("series_id"))
+        #expect(!body.keys.contains("external_id"))
+        d.reminderMinutesBefore = 0
+        #expect(try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))["reminder_minutes_before"] as? Int == 0)
+    }
+
     @Test func selectingRepeatFillsDefaultEndAndNoneClearsIt() {
         let anchor = CalendarDate(year: 2026, month: 12, day: 2)
         var d = ScheduleDraft(startDate: anchor, endDate: anchor)
