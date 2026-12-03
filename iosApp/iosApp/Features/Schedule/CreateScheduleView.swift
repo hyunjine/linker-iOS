@@ -3,7 +3,7 @@ import SwiftUI
 /// 일정 등록 · 수정 화면. Kotlin `CreateScheduleScreen.kt` 이식 (Figma 2759:77318).
 ///
 /// 제목 → 공개 범위 (주체가 나일 때만) → 일정 유형 (할 일 / 일정) → 날짜 · 시각 → 반복 → 알림 → 일정 주체 (나 / 공동)
-/// → (수정 · 편집 가능 시) 일정 삭제. 상대방 일정은 읽기 전용 ("일정 보기" · 저장 비활성 · 입력 잠금 · 삭제 숨김).
+/// → (수정 · 편집 가능 시) 일정 삭제. 상대방 일정은 읽기 전용 (저장 비활성 · 입력 잠금 · 삭제 숨김).
 /// 반복 시리즈 인스턴스는 저장 · 삭제 시 "이 스케줄만 / 이후 모든 반복" 을 묻고, 단일 삭제는 한 번 더 확인한다.
 struct CreateScheduleView: View {
     @Environment(AppRouter.self) private var router
@@ -238,10 +238,10 @@ struct CreateScheduleView: View {
         }
     }
 
-    /// 내비게이션 제목. 상대방 일정은 읽기 전용이라 "일정 보기" (#471).
+    /// 내비게이션 제목. 새 일정은 "일정 추가", 기존 일정은 편집 가능 여부와 무관하게 "일정 상세" (#510).
     private var navigationTitle: String {
         if !model.editing { return "일정 추가" }
-        return model.canEdit ? "일정 수정" : "일정 보기"
+        return "일정 상세"
     }
 
     /// 주체 세그먼트 바인딩. `draft.owner` 는 이미 보는 사람 관점 (`Schedule.ownerKind(forViewer:)`) 이다.
