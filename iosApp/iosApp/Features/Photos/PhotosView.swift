@@ -96,10 +96,11 @@ struct PhotosView: View {
                 actionLabel: "상대방 연결"
             ) { router.push(.coupleLink) }
         case let .loaded(sections) where sections.isEmpty:
+            // Figma 341:1823 (Empty State / Content Unavailable 455:2603).
             LinkerEmptyState(
                 "아직 사진이 없어요",
                 systemImage: "photo.on.rectangle",
-                description: "날짜를 정해 첫 사진을 올려보세요.",
+                description: "날짜를 정해 첫 사진을 올려보세요",
                 actionLabel: "첫 사진 추가",
                 action: openPicker
             )
