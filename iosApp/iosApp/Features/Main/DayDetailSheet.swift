@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// 캘린더 셀 탭 시 뜨는 날짜 상세 시트. Kotlin `DayDetailSheet.kt` 이식.
@@ -5,8 +6,9 @@ import SwiftUI
 /// - 큰 날짜 "M.d (요일)" + 추가 pill (할 일 · 일정)
 /// - 할 일 (체크박스 — 만든 사람만 토글) · 하루 일정 (시각) · 종일 일정. 세 섹션 헤더는 항목이 없어도 항상 노출.
 /// - 일정 · 할 일 행 탭 → 편집. 디데이 milestone · 생일 자동 등록 종일 일정은 편집 진입 차단.
-///
-/// 사진 섹션 (그날 사진 · 사진 추가) 은 사진첩 데이터 (#453) 가 붙인다.
+/// - 사진 (#509): 할 일과 하루 일정 사이 (Figma "날짜 상세 · 사진"). 그날 커플 사진 가로 목록 + "사진 추가" 타일.
+///   사진 추가 → 사진 선택 → 날짜 확인 시트 (이 날짜로 seed) → 업로드. 썸네일 탭 → 전체 보기.
+///   커플 미연결이면 추가 타일을 숨기고, 사진도 없으면 섹션 자체를 숨긴다 (1.x 와 같음).
 struct DayDetailSheet: View {
     /// 상세를 볼 날짜.
     var date: Date
@@ -16,6 +18,18 @@ struct DayDetailSheet: View {
 
     @State private var detail: DayDetail?
     @State private var loadFailed = false
+    /// 그날 사진 섹션 상태.
+    @State private var photoModel: DayPhotosModel
+    /// 사진 선택기 표시 여부.
+    @State private var showsPhotoPicker = false
+    /// 사진 선택기에서 고른 항목. 고르면 바로 비우고 인코딩으로 넘긴다.
+    @State private var pickerItem: PhotosPickerItem?
+
+    /// - Parameter date: 상세를 볼 날짜.
+    init(date: Date) {
+        self.date = date
+        _photoModel = State(initialValue: DayPhotosModel(date: PhotoDate.iso(CalendarDate(date).date)))
+    }
 
     private var day: CalendarDate { CalendarDate(date) }
 
@@ -46,6 +60,31 @@ struct DayDetailSheet: View {
         .presentationBackground(LinkerColor.surfaceCard)
         // 일정이 바뀌면 (편집 · 실시간) 같은 날짜를 다시 읽는다.
         .task(id: model.scheduleRevision) { await load() }
+        // 사진이 바뀌면 (내 업로드 · 파트너 변경 · 삭제, 실시간) 그날 사진만 다시 읽는다.
+        .task(id: model.photoRevision) { await photoModel.reload() }
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $pickerItem, matching: .images, preferredItemEncoding: .current)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            pickerItem = nil
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                await photoModel.picked(data)
+            }
+        }
+        .appBottomSheet(
+            isPresented: Binding(get: { photoModel.pending != nil }, set: { if !$0 { photoModel.cancelPending() } })
+        ) {
+            PhotoDateConfirmSheet(
+                preview: photoModel.pending?.previewImage,
+                // 날짜 상세에서 올리면 그 날짜가 기본값 (사진첩에서 올리면 오늘).
+                initialDate: day.date,
+                busy: photoModel.uploading,
+                failed: photoModel.failed
+            ) { takenOn in
+                Task { await photoModel.confirmUpload(takenOn: takenOn) }
+            }
+            .interactiveDismissDisabled(photoModel.uploading)
+        }
     }
 
     @ViewBuilder
@@ -60,6 +99,15 @@ struct DayDetailSheet: View {
                     }
                 }
             }
+            if showsPhotoSection {
+                DayPhotoSection(
+                    photos: photoModel.photos,
+                    showsAddTile: model.hasPartner,
+                    busy: photoModel.preparing || photoModel.uploading,
+                    onAdd: { showsPhotoPicker = true },
+                    onSelect: openPhoto
+                )
+            }
             DaySection(title: "하루 일정 \(detail.timedSchedules.count)") {
                 ForEach(detail.timedSchedules) { schedule in
                     TimedRow(schedule: schedule, ownerColors: model.ownerColors) { openEditor(schedule.id) }
@@ -71,6 +119,11 @@ struct DayDetailSheet: View {
                 }
             }
         }
+    }
+
+    /// 사진 섹션 노출 여부. 커플이 연결돼 있거나 (추가 타일) 그날 사진이 있을 때만 (1.x `coupleLinked || photos.isNotEmpty`).
+    private var showsPhotoSection: Bool {
+        model.hasPartner || !photoModel.photos.isEmpty
     }
 
     /// 상세를 아직 못 받았을 때 시트 정중앙에 띄우는 표시. 로드 실패면 재시도, 아니면 스피너.
@@ -124,6 +177,14 @@ struct DayDetailSheet: View {
                 detail?.tasks[i].isDone = !newValue
             }
         }
+    }
+
+    /// 썸네일 탭 → 시트를 닫고 사진 전체 보기로 (1.x 와 같이 시트는 다시 열지 않는다).
+    ///
+    /// - Parameter photo: 탭한 사진.
+    private func openPhoto(_ photo: PhotoItem) {
+        router.dismissSheet()
+        router.push(.photoViewer(photoID: photo.id))
     }
 
     private func openEditor(_ id: UUID) {
