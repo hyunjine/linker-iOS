@@ -32,17 +32,14 @@ struct DayDetailSheet: View {
 
                 if let detail {
                     sections(detail)
-                } else if loadFailed {
-                    failedState
-                } else {
-                    LoadingContent()
-                        .padding(.top, 40)
                 }
             }
             .padding(.top, 28)
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // 로딩 · 실패 표시는 스크롤 콘텐츠 흐름이 아니라 시트 영역 정중앙에 띄운다 (#503).
+        .overlay { placeholder }
         .background(LinkerColor.surfaceCard)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -76,6 +73,19 @@ struct DayDetailSheet: View {
         }
     }
 
+    /// 상세를 아직 못 받았을 때 시트 정중앙에 띄우는 표시. 로드 실패면 재시도, 아니면 스피너.
+    @ViewBuilder
+    private var placeholder: some View {
+        if detail == nil {
+            if loadFailed {
+                failedState
+            } else {
+                LoadingContent()
+            }
+        }
+    }
+
+    /// 로드 실패 문구 + 다시 시도 버튼.
     private var failedState: some View {
         VStack(spacing: 12) {
             Text("일정을 불러오지 못했어요")
@@ -85,8 +95,7 @@ struct DayDetailSheet: View {
                 .font(.linker(15, weight: .semibold))
                 .buttonStyle(.glass)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// 상세를 읽는다. 첫 로드만 로딩 스피너 최소 노출 시간을 지킨다.
