@@ -6,7 +6,8 @@ import SwiftUI
 // │ (‹)            ( 타이틀 pill )            (저장) · (+) · 없음 │
 // └──────────────────────────────────────────────────────────────┘
 //
-// - 네이티브 iOS 26 내비게이션 바 (`.toolbar`) 위에 얹는다. 시스템 글래스 · 스크롤 엣지 효과 · 전환 애니메이션을 그대로 쓴다.
+// - 네이티브 iOS 26 내비게이션 바 (`.toolbar`) 위에 얹는다. 시스템 글래스 · 전환 애니메이션을 그대로 쓴다.
+//   바 배경 · 상단 스크롤 엣지 효과 (블러) 는 끈다 — 각 버튼 · pill 의 글래스만 남긴다 (#508).
 // - Leading: 기본은 시스템 back (44pt 글래스 원 + chevron.left, 스와이프 뒤로가기 유지).
 //   비활성 (`Leading State=Disabled`) · 커스텀 동작이 필요할 때만 같은 모양의 툴바 버튼으로 바꾼다.
 // - Centre: `.principal` 자리에 직접 그린 글래스 pill. 툴바는 principal 버튼에 글래스를 입히지 않아 `.glassEffect` 로 그린다.
@@ -172,6 +173,10 @@ private struct LinkerNavigationBarModifier: ViewModifier {
             // 시스템 back 의 길게 누르기 메뉴 · 접근성에 쓰이는 제목. 화면에는 principal pill 이 대신 보인다.
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            // 바 자체 배경은 모든 스크롤 위치에서 투명 (#508). back · 타이틀 pill · trailing 이 각자 글래스를 가져
+            // 스크롤 엣지 블러 · 툴바 배경이 겹치면 이중 배경이 된다. 하위 스크롤 뷰 전체에 environment 로 전파된다.
+            .scrollEdgeEffectHidden(true, for: .top)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(usesCustomBack)
             .toolbar {
                 if usesCustomBack {
