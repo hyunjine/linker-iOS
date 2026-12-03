@@ -501,7 +501,9 @@ private struct CoupleMemberRow: Decodable {
 }
 
 /// INSERT body. id · is_done · created_at 은 서버 DEFAULT 로 채우도록 뺀다. nil 은 키 생략 (= DB 기본값 NULL).
-private struct ScheduleInsert: Encodable, Sendable {
+///
+/// 예외: `reminder_minutes_before` 는 DB 기본값이 5 라 nil (알림 없음) 을 명시적 NULL 로 보낸다 (#504).
+struct ScheduleInsert: Encodable, Sendable {
     let coupleID: UUID
     let createdBy: UUID
     let type: String
@@ -514,7 +516,7 @@ private struct ScheduleInsert: Encodable, Sendable {
     let endTime: String?
     let isPrivate: Bool
     let seriesID: UUID?
-    let reminderMinutesBefore: Int
+    let reminderMinutesBefore: Int?
     let reminderTime: String
     let source: String
     let externalID: String?
@@ -542,7 +544,7 @@ private struct ScheduleInsert: Encodable, Sendable {
     init(
         coupleID: UUID, createdBy: UUID, type: String, ownerKind: String, title: String,
         startDate: String, endDate: String, allDay: Bool, startTime: String?, endTime: String?,
-        isPrivate: Bool, seriesID: UUID?, reminderMinutesBefore: Int, reminderTime: String,
+        isPrivate: Bool, seriesID: UUID?, reminderMinutesBefore: Int?, reminderTime: String,
         source: String, externalID: String?
     ) {
         self.coupleID = coupleID
@@ -579,10 +581,33 @@ private struct ScheduleInsert: Encodable, Sendable {
             reminderTime: "\(draft.reminderTime):00", source: "internal", externalID: nil
         )
     }
+
+    /// nil 은 키를 생략하되, `reminder_minutes_before` 만은 nil 이어도 `null` 로 보낸다 (DB 기본값 5 회피).
+    ///
+    /// - Parameter encoder: 인코더.
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(coupleID, forKey: .coupleID)
+        try c.encode(createdBy, forKey: .createdBy)
+        try c.encode(type, forKey: .type)
+        try c.encode(ownerKind, forKey: .ownerKind)
+        try c.encode(title, forKey: .title)
+        try c.encode(startDate, forKey: .startDate)
+        try c.encode(endDate, forKey: .endDate)
+        try c.encode(allDay, forKey: .allDay)
+        try c.encodeIfPresent(startTime, forKey: .startTime)
+        try c.encodeIfPresent(endTime, forKey: .endTime)
+        try c.encode(isPrivate, forKey: .isPrivate)
+        try c.encodeIfPresent(seriesID, forKey: .seriesID)
+        try c.encode(reminderMinutesBefore, forKey: .reminderMinutesBefore)  // nil → null
+        try c.encode(reminderTime, forKey: .reminderTime)
+        try c.encode(source, forKey: .source)
+        try c.encodeIfPresent(externalID, forKey: .externalID)
+    }
 }
 
-/// UPDATE body. 시각 컬럼은 종일 · 할 일이면 명시적으로 NULL 을 보내야 해서 직접 인코딩한다.
-private struct SchedulePatch: Encodable, Sendable {
+/// UPDATE body. 시각 컬럼은 종일 · 할 일이면, 알림은 "알림 없음" 이면 명시적으로 NULL 을 보내야 해서 직접 인코딩한다.
+struct SchedulePatch: Encodable, Sendable {
     /// 갱신할 컬럼 범위.
     enum Scope: Sendable {
         /// 날짜 포함 전체 (단일 row).
@@ -625,7 +650,7 @@ private struct SchedulePatch: Encodable, Sendable {
         try c.encode(draft.startTimeForDB, forKey: .startTime)  // nil → NULL
         try c.encode(draft.endTimeForDB, forKey: .endTime)
         try c.encode(draft.isPrivate, forKey: .isPrivate)
-        try c.encode(draft.reminderMinutesBefore, forKey: .reminderMinutesBefore)
+        try c.encode(draft.reminderMinutesBefore, forKey: .reminderMinutesBefore)  // nil (알림 없음) → NULL
         try c.encode("\(draft.reminderTime):00", forKey: .reminderTime)
         if scope == .detach {
             try c.encodeNil(forKey: .seriesID)
