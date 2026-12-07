@@ -18,6 +18,11 @@ struct WidgetPayloadItem: Codable, Hashable, Sendable {
     let isTask: Bool
     /// 할 일 완료 여부.
     let isDone: Bool
+    /// 오늘 시작하는 시간 있는 일정의 시작 `HH:mm` (#519). 「오늘의 우리」 위젯이 다음 일정 · 남은 시간을 계산한다.
+    /// 종일 · 할 일 · 어제부터 이어지는 일정은 nil. 구버전 위젯은 이 키를 무시한다.
+    var startTime: String? = nil
+    /// 같은 날 끝나는 일정의 끝 `HH:mm` (#519). 진행 중 판정용. 없으면 nil.
+    var endTime: String? = nil
 }
 
 /// 분할 위젯 (#244) 우측의 미완료 할 일. 위젯 `WidgetOpenTask` 와 같은 키.
