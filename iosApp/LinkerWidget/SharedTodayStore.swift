@@ -14,6 +14,10 @@ struct WidgetSchedule: Codable, Identifiable, Hashable {
     /// true 면 체크박스, false 면 원 마커. task 여부.
     let isTask: Bool
     let isDone: Bool
+    /// 시작 `HH:mm` (#519). 오늘 시작하는 시간 있는 일정만. 구버전 payload 호환 위해 optional.
+    var startTime: String? = nil
+    /// 끝 `HH:mm` (#519). 같은 날 끝나는 일정만. 구버전 payload 호환 위해 optional.
+    var endTime: String? = nil
 }
 
 /// 4×2 split 위젯 (#244) 우측 컬럼에 나열되는 미완료 할 일.
