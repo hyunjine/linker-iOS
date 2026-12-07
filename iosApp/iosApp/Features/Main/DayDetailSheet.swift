@@ -3,12 +3,13 @@ import SwiftUI
 
 /// 캘린더 셀 탭 시 뜨는 날짜 상세 시트. Kotlin `DayDetailSheet.kt` 이식.
 ///
-/// - 큰 날짜 "M.d (요일)" + 추가 pill (할 일 · 일정)
-/// - 할 일 (체크박스 — 만든 사람만 토글) · 하루 일정 (시각) · 종일 일정. 세 섹션 헤더는 항목이 없어도 항상 노출.
+/// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정 · 사진, #518)
+/// - 할 일 (체크박스 — 만든 사람만 토글) · 사진 · 하루 일정 (시각) · 종일 일정. 섹션마다 헤더 아래 둥근 박스
+///   (``GroupedBox``, inset grouped 스타일) 로 행을 묶는다. 항목이 없어도 헤더와 빈 박스 (안내 문구) 를 항상 노출.
 /// - 일정 · 할 일 행 탭 → 편집. 디데이 milestone · 생일 자동 등록 종일 일정은 편집 진입 차단.
-/// - 사진 (#509): 할 일과 하루 일정 사이 (Figma "날짜 상세 · 사진"). 그날 커플 사진 가로 목록 + "사진 추가" 타일.
-///   사진 추가 → 사진 선택 → 날짜 확인 시트 (이 날짜로 seed) → 업로드. 썸네일 탭 → 전체 보기.
-///   커플 미연결이면 추가 타일을 숨기고, 사진도 없으면 섹션 자체를 숨긴다 (1.x 와 같음).
+/// - 사진 (#509 · #518): 할 일과 하루 일정 사이 (Figma "날짜 상세 · 사진"). 그날 커플 사진 가로 목록.
+///   `사진` chip → 사진 선택 → 날짜 확인 시트 (이 날짜로 seed) → 업로드. 썸네일 탭 → 전체 보기.
+///   커플 미연결이면 `사진` chip 을 숨기고, 사진도 없으면 섹션 자체를 숨긴다 (``DayDetailLayout``).
 struct DayDetailSheet: View {
     /// 상세를 볼 날짜.
     var date: Date
@@ -37,10 +38,11 @@ struct DayDetailSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader(date: day, lunarLabel: detail?.lunarLabel)
-                AddChips { type in
-                    router.dismissSheet()
-                    router.push(.createSchedule(initialDate: day.date, initialType: type == .task ? .task : .schedule))
-                }
+                AddChips(
+                    actions: DayAddAction.available(hasPartner: model.hasPartner),
+                    photoBusy: photoBusy,
+                    onAdd: add
+                )
                 .padding(.top, 12)
                 .padding(.bottom, 20)
 
@@ -89,8 +91,8 @@ struct DayDetailSheet: View {
 
     @ViewBuilder
     private func sections(_ detail: DayDetail) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            DaySection(title: "할 일 \(detail.tasks.count)") {
+        VStack(alignment: .leading, spacing: 24) {
+            DaySection(title: "할 일 \(detail.tasks.count)", emptyText: "할 일이 없어요") {
                 ForEach(detail.tasks) { task in
                     TaskRow(task: task, ownerColors: model.ownerColors) {
                         toggle(task)
@@ -100,20 +102,18 @@ struct DayDetailSheet: View {
                 }
             }
             if showsPhotoSection {
-                DayPhotoSection(
-                    photos: photoModel.photos,
-                    showsAddTile: model.hasPartner,
-                    busy: photoModel.preparing || photoModel.uploading,
-                    onAdd: { showsPhotoPicker = true },
-                    onSelect: openPhoto
-                )
+                VStack(alignment: .leading, spacing: 4) {
+                    DaySectionHeader(title: "사진 \(photoModel.photos.count)")
+                    DayPhotoSection(photos: photoModel.photos, busy: photoBusy, onSelect: openPhoto)
+                        .padding(.horizontal, 20)
+                }
             }
-            DaySection(title: "하루 일정 \(detail.timedSchedules.count)") {
+            DaySection(title: "하루 일정 \(detail.timedSchedules.count)", emptyText: "일정이 없어요") {
                 ForEach(detail.timedSchedules) { schedule in
                     TimedRow(schedule: schedule, ownerColors: model.ownerColors) { openEditor(schedule.id) }
                 }
             }
-            DaySection(title: "종일 일정 \(detail.allDaySchedules.count)") {
+            DaySection(title: "종일 일정 \(detail.allDaySchedules.count)", emptyText: "종일 일정이 없어요") {
                 ForEach(detail.allDaySchedules) { schedule in
                     AllDayRow(schedule: schedule, ownerColors: model.ownerColors) { openEditor(schedule.id) }
                 }
@@ -121,9 +121,27 @@ struct DayDetailSheet: View {
         }
     }
 
-    /// 사진 섹션 노출 여부. 커플이 연결돼 있거나 (추가 타일) 그날 사진이 있을 때만 (1.x `coupleLinked || photos.isNotEmpty`).
+    /// 사진 섹션 노출 여부 (``DayDetailLayout/showsPhotoSection(hasPartner:photoCount:busy:)``).
     private var showsPhotoSection: Bool {
-        model.hasPartner || !photoModel.photos.isEmpty
+        DayDetailLayout.showsPhotoSection(hasPartner: model.hasPartner, photoCount: photoModel.photos.count, busy: photoBusy)
+    }
+
+    /// 고른 사진을 인코딩 · 업로드하는 중. `사진` chip 이 진행 표시로 바뀌고 탭을 받지 않는다.
+    private var photoBusy: Bool {
+        photoModel.preparing || photoModel.uploading
+    }
+
+    /// 추가 chip 탭. 할 일 · 일정은 시트를 닫고 일정 추가 화면으로, 사진은 시트 위에서 사진 선택기를 띄운다.
+    ///
+    /// - Parameter action: 탭한 chip.
+    private func add(_ action: DayAddAction) {
+        switch action {
+        case .task, .schedule:
+            router.dismissSheet()
+            router.push(.createSchedule(initialDate: day.date, initialType: action == .task ? .task : .schedule))
+        case .photo:
+            showsPhotoPicker = true
+        }
     }
 
     /// 상세를 아직 못 받았을 때 시트 정중앙에 띄우는 표시. 로드 실패면 재시도, 아니면 스피너.
@@ -223,24 +241,35 @@ private struct DayHeader: View {
     }
 }
 
-/// 헤더 아래 추가 pill 두 개 (할 일 · 일정). 탭하면 그 종류로 일정 추가 화면.
+/// 헤더 아래 추가 chip (할 일 · 일정 · 사진). 할 일 · 일정은 그 종류로 일정 추가 화면, 사진은 사진 선택기.
 private struct AddChips: View {
-    let onAdd: (ScheduleType) -> Void
+    /// 표시할 chip (순서대로).
+    let actions: [DayAddAction]
+    /// 사진 인코딩 · 업로드 중. `사진` chip 아이콘이 진행 표시로 바뀌고 탭을 받지 않는다.
+    let photoBusy: Bool
+    /// chip 탭 콜백.
+    let onAdd: (DayAddAction) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            chip(.task, systemImage: "checklist")
-            chip(.schedule, systemImage: "calendar")
+            ForEach(actions, id: \.self) { chip($0) }
         }
         .padding(.horizontal, 20)
     }
 
-    private func chip(_ type: ScheduleType, systemImage: String) -> some View {
-        Button { onAdd(type) } label: {
+    private func chip(_ action: DayAddAction) -> some View {
+        let busy = action == .photo && photoBusy
+        return Button { onAdd(action) } label: {
             HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(type.label)
+                if busy {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(LinkerColor.textSecondary)
+                } else {
+                    Image(systemName: action.systemImage)
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                Text(action.label)
                     .font(.linker(13, weight: .semibold))
             }
             .foregroundStyle(LinkerColor.textPrimary)
@@ -250,25 +279,41 @@ private struct AddChips: View {
             .background(LinkerColor.segmentTrack, in: .capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(type.label) 추가")
+        .disabled(busy)
+        .accessibilityLabel(busy ? "사진 올리는 중" : "\(action.label) 추가")
     }
 }
 
 // MARK: - 섹션 · 행
 
+/// 섹션 헤더 + 행을 감싼 박스 (#518).
 private struct DaySection<Content: View>: View {
+    /// 헤더 문구 ("할 일 N").
     let title: String
+    /// 항목이 없을 때 박스 안 안내 문구.
+    let emptyText: String
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.linker(13, weight: .semibold))
-                .foregroundStyle(LinkerColor.textSecondary)
+            DaySectionHeader(title: title)
+            GroupedBox(emptyText: emptyText, content: content)
                 .padding(.horizontal, 20)
-                .padding(.vertical, 4)
-            content()
         }
+    }
+}
+
+/// 섹션 헤더 ("할 일 N"). 박스 안 행 글자선보다 살짝 안쪽 (좌 24pt).
+private struct DaySectionHeader: View {
+    /// 헤더 문구.
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.linker(13, weight: .semibold))
+            .foregroundStyle(LinkerColor.textSecondary)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 4)
     }
 }
 
@@ -284,7 +329,7 @@ private struct TaskRow: View {
             Button(action: onToggle) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(task.isDone ? LinkerColor.primaryBlue : .clear)
+                        .fill(task.isDone ? LinkerColor.primaryBlue : LinkerColor.surfaceCard)
                     RoundedRectangle(cornerRadius: 6)
                         .strokeBorder(task.isDone ? LinkerColor.primaryBlue : LinkerColor.separator, lineWidth: 1.5)
                     if task.isDone {
@@ -308,7 +353,7 @@ private struct TaskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             OwnerPill(owner: task.owner, ownerColors: ownerColors)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .contentShape(.rect)
         .onTapGesture(perform: onSelect)
@@ -338,7 +383,7 @@ private struct TimedRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OwnerPill(owner: schedule.owner, ownerColors: ownerColors)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(.rect)
         }
@@ -360,7 +405,7 @@ private struct AllDayRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OwnerPill(owner: schedule.owner, ownerColors: ownerColors)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(.rect)
         }
