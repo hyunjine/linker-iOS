@@ -20,7 +20,7 @@ struct DdayEntry: TimelineEntry {
     let usColorHex: String?
 }
 
-/// 디데이 위젯 (홈 · 잠금화면 공용) provider. 배경은 다른 위젯과 같은 흰색 70% 글래스 (#556) —
+/// 디데이 위젯 (홈 · 잠금화면 공용) provider. 배경은 다른 위젯과 같은 글래스 (#556, 라이트 흰 면 · 다크 `#1C1C1E`, #579) —
 /// 사진첩 사진 배경 (#339) 은 쓰지 않는다.
 struct DdayProvider: TimelineProvider {
     func placeholder(in context: Context) -> DdayEntry {
@@ -101,7 +101,7 @@ struct DdayHomeWidget: Widget {
             DdayHomeView(entry: entry)
                 // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/dday"))
-                // 흰색 70% 글래스 배경 (#529, #556) — 다른 홈 위젯과 동일. 사진 배경 (#339) 은 쓰지 않는다.
+                // 글래스 배경 (#529, #556, 다크 #579) — 다른 홈 위젯과 동일. 사진 배경 (#339) 은 쓰지 않는다.
                 .widgetGlassStyle()
         }
         .configurationDisplayName("디데이")
@@ -230,7 +230,7 @@ private struct DdayMediumView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(
-                                // 커플 us 색을 꽉 채운 배지 + 흰 글자 (#529) — 흰 글래스 위에서도 또렷하다.
+                                // 커플 us 색을 꽉 채운 배지 + 흰 글자 (#529) — 라이트 · 다크 글래스 모두에서 또렷하다.
                                 // Tinted 모드에선 배지 면만 틴트 색으로 강조.
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .fill(brand)
