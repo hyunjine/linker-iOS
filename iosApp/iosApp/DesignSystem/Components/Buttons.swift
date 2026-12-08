@@ -133,6 +133,55 @@ struct CircleCloseButton: View {
     }
 }
 
+/// ✓ 원형 확정 버튼. 편집 시트 우측 — 좌측 ``CircleCloseButton`` 과 짝을 이룬다 (#550).
+///
+/// Figma iOS 키트 `_Buttons - Top - Sheets` (State=Preferred, 􀆅 checkmark) 대응.
+/// 활성일 때는 iOS 26 `.glassProminent` 파란 (``LinkerColor/primaryBlue``) 원 + 흰 체크,
+/// 비활성일 때는 ``NavigationBarTrailing`` 의 Disabled 와 같이 일반 글래스 + 시스템 회색 글리프로 둔다.
+/// 저장 중에는 파랑을 유지한 채 체크 자리에 인디케이터를 겹쳐 그리고 탭을 무시한다.
+struct ConfirmCircleButton: View {
+    /// VoiceOver 라벨 (기본 "저장").
+    var accessibilityLabel: String = "저장"
+    /// 활성 여부. `false` 면 일반 글래스 + 회색 체크, 탭 무시.
+    var enabled: Bool = true
+    /// `true` 면 체크 대신 인디케이터를 표시하고 탭을 무시한다.
+    var loading: Bool = false
+    /// 원 지름 (기본 44pt).
+    var diameter: CGFloat = 44
+    /// 탭 콜백.
+    let action: () -> Void
+
+    var body: some View {
+        if enabled {
+            // `.disabled` 는 파랑을 회색으로 바꿔서, 저장 중에는 히트 테스트로만 막는다.
+            button
+                .buttonStyle(.glassProminent)
+                .tint(LinkerColor.primaryBlue)
+                .allowsHitTesting(!loading)
+        } else {
+            button
+                .buttonStyle(.glass)
+                .disabled(true)
+        }
+    }
+
+    /// 버튼 본체. 스타일은 ``body`` 에서 상태별로 입힌다.
+    private var button: some View {
+        Button(action: action) {
+            Image(systemName: "checkmark")
+                .font(.system(size: diameter * 0.4, weight: .semibold))
+                .opacity(loading ? 0 : 1)
+                .overlay {
+                    if loading { ProgressView().controlSize(.small).tint(LinkerColor.onPrimary) }
+                }
+                // 글래스 버튼 기본 패딩을 빼고 지름을 ``GlassCircleButton`` 과 똑같이 맞춘다.
+                .frame(width: diameter - 14, height: diameter - 14)
+        }
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
 /// 파란 캡슐 primary pill (Compose `SaveActionPill`). 시트 · 편집 화면 우상단 "저장".
 ///
 /// 로딩 중에는 라벨 자리를 유지한 채 인디케이터를 겹쳐 그려 폭이 튀지 않는다 (#269).
@@ -190,6 +239,10 @@ private struct SaveActionPillStyle: ButtonStyle {
         HStack(spacing: 16) {
             BackCircleButton {}
             CircleCloseButton {}
+            ConfirmCircleButton {}
+            ConfirmCircleButton(enabled: false) {}
+        }
+        HStack(spacing: 16) {
             SaveActionPill(label: "저장") {}
             SaveActionPill(label: "저장", enabled: false) {}
             SaveActionPill(label: "저장", loading: true) {}

@@ -28,7 +28,8 @@ import SwiftUI
 // │ (삭제 버튼)          │ DestructiveButton(_:loading:action:) → .glass destructive    │
 // │ SectionLabel         │ SectionLabel(_:)                                             │
 // │ SegmentedControl     │ AppSegmentedControl(_:selection:label:) → Picker(.segmented) │
-// │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill            │
+// │ SheetToolbar         │ SheetToolbar · CircleCloseButton · SaveActionPill ·          │
+// │                      │ ConfirmCircleButton (confirmStyle: .checkmark, #550)         │
 // │ TimePickerSheet ·    │ AppDatePicker(_:selection:in:displayedComponents:)           │
 // │ YearMonthDayPicker   │ → 네이티브 DatePicker(.compact), 5분 단위는 appearance (#472)│
 // │ (디데이 날짜 선택)   │ .calendarPickerSheet(isPresented:date:in:onConfirm:)         │
@@ -272,6 +273,8 @@ struct TopBarsCatalogPage: View {
             CatalogHeader("SheetToolbar")
             SheetToolbar(title: "닉네임", onCancel: {}, onConfirm: {})
             SheetToolbar(title: "저장 중", confirmLoading: true, onCancel: {}, onConfirm: {})
+            SheetToolbar(title: "커스텀 색상", confirmStyle: .checkmark, onCancel: {}, onConfirm: {})
+            SheetToolbar(title: "커스텀 색상", confirmStyle: .checkmark, confirmEnabled: false, onCancel: {}, onConfirm: {})
             CatalogHeader("Native navigation bar — this page (.linkerNavigationBar)")
         }
     }
