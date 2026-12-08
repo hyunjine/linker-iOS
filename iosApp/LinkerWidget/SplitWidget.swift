@@ -54,7 +54,7 @@ struct SplitWidget: Widget {
             SplitView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/today"))
-                // 틴트 글래스 톤 배경 (#529).
+                // 흰색 70% 글래스 배경 (#529, #556).
                 .widgetGlassStyle()
         }
         .configurationDisplayName("일정 · 할 일")
