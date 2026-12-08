@@ -120,8 +120,10 @@ private struct CodeCardRow: View {
     }
 }
 
+#if DEBUG
 #Preview("Solo") {
     let model = CoupleInviteCodeModel()
     model.setPreviewState(.solo(code: "AB12CD"))
     return NavigationStack { CoupleInviteCodeView(model: model) }
 }
+#endif
