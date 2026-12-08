@@ -54,9 +54,8 @@ struct SplitWidget: Widget {
             SplitView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/today"))
-                .containerBackground(for: .widget) {
-                    Rectangle().fill(.ultraThinMaterial)
-                }
+                // 틴트 글래스 톤 배경 (#529).
+                .widgetGlassStyle()
         }
         .configurationDisplayName("일정 · 할 일")
         .description("왼쪽엔 오늘 일정, 오른쪽엔 미완료 할 일을 한눈에.")
@@ -75,7 +74,7 @@ private struct SplitView: View {
         HStack(alignment: .top, spacing: 12) {
             SplitColumn(title: scheduleHeader, empty: "일정 없음") {
                 if schedules.isEmpty {
-                    Text("일정 없음").font(.caption).foregroundStyle(.secondary)
+                    Text("일정 없음").font(.caption).foregroundStyle(.glassSecondary)
                 } else {
                     AdaptiveList(count: schedules.count) { shown, hidden in
                         VStack(alignment: .leading, spacing: 6) {
@@ -89,7 +88,7 @@ private struct SplitView: View {
             }
             SplitColumn(title: nil, empty: "할 일 없음") {
                 if tasks.isEmpty {
-                    Text("할 일 없음").font(.caption).foregroundStyle(.secondary)
+                    Text("할 일 없음").font(.caption).foregroundStyle(.glassSecondary)
                 } else {
                     AdaptiveList(count: tasks.count) { shown, hidden in
                         VStack(alignment: .leading, spacing: 6) {
@@ -123,9 +122,10 @@ private struct SplitColumn<Content: View>: View {
             Text(title ?? " ")
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.glassSecondary)
                 .lineLimit(1)
                 .opacity(title == nil ? 0 : 1)
+                .widgetAccentable()
             content()
             Spacer(minLength: 0)
         }
@@ -153,7 +153,7 @@ private struct OverflowLabel: View {
     var body: some View {
         Text("+\(count)개")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.glassSecondary)
     }
 }
 
@@ -169,7 +169,7 @@ private struct ScheduleCell: View {
                 Text(t)
                     .font(.caption2)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
             }
             Text(item.title)
                 .font(.caption)

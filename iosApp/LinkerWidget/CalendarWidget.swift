@@ -53,11 +53,9 @@ struct CalendarWidget: Widget {
             CalendarView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/calendar"))
-                // #305 — `.ultraThinMaterial` 는 반투명이라 홈스크린 배경 이미지가 비쳐
-                // 그림자 얹힌 것처럼 보였음. SplitWidget 톤과 통일해 흰색 단색으로 고정.
-                .containerBackground(for: .widget) {
-                    Color.white
-                }
+                // 틴트 글래스 톤 배경 (#529). #305 의 material 비침 문제는 불투명도 높은
+                // 그라디언트로 해소 — 배경화면은 은은하게만 비친다.
+                .widgetGlassStyle()
         }
         .configurationDisplayName("달력 · 할 일 · 일정")
         .description("이번 달 한눈에, 오늘 할 일과 일정도 함께.")
@@ -106,6 +104,10 @@ private struct MiniCalendarView: View {
     /// 이번 달 공휴일 "yyyy-MM-dd" 집합 (#309). 셀 번호 컬러 결정에 사용.
     let holidays: Set<String>
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    /// 기본(Full color) 렌더링인지. Tinted · Clear 에선 오늘 하이라이트 표현을 바꾼다 (#529).
+    private var isFullColor: Bool { renderingMode == .fullColor }
+
     private var cal: Calendar { Calendar(identifier: .gregorian) }
     private var isoFormatter: DateFormatter {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone.current
@@ -143,6 +145,7 @@ private struct MiniCalendarView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.primary.opacity(0.88))
                         .fixedSize()
+                        .widgetAccentable()
                 )
             ForEach(1..<7, id: \.self) { _ in
                 Color.clear.frame(maxWidth: .infinity)
@@ -150,7 +153,7 @@ private struct MiniCalendarView: View {
         }
     }
 
-    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조.
+    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조 (글래스 배경 대비용 밝은 톤, #529).
     private var weekdayHeader: some View {
         let names = ["일", "월", "화", "수", "목", "금", "토"]
         return HStack(spacing: 0) {
@@ -165,9 +168,9 @@ private struct MiniCalendarView: View {
 
     private func weekdayColor(_ i: Int) -> Color {
         switch i {
-        case 0: return .red.opacity(0.7)
-        case 6: return .blue.opacity(0.7)
-        default: return .secondary.opacity(0.7)
+        case 0: return LinkerColor.widgetGlassSunday
+        case 6: return LinkerColor.widgetGlassSaturday
+        default: return LinkerColor.widgetGlassTextSecondary
         }
     }
 
@@ -213,7 +216,12 @@ private struct MiniCalendarView: View {
         return VStack(spacing: 1) {
             ZStack {
                 if isToday {
-                    Circle().fill(Color.blue).frame(width: 14, height: 14)
+                    // Tinted · Clear 모드에선 시스템이 색을 단색으로 눌러 흰 원 위 인디고 숫자가
+                    // 같은 색이 되어 사라진다. 원을 반투명 accent 면으로 낮추고 숫자는 기본 톤으로 (#529).
+                    Circle()
+                        .fill(LinkerColor.widgetGlassTodayCircle.opacity(isFullColor ? 1 : 0.4))
+                        .frame(width: 14, height: 14)
+                        .widgetAccentable()
                 }
                 Text("\(dayNum)")
                     .font(.system(size: 10, weight: isToday ? .semibold : .regular))
@@ -235,15 +243,16 @@ private struct MiniCalendarView: View {
         .padding(.vertical, 1)
     }
 
-    /// 셀 번호 컬러. 오늘(파란 원 위) → 흰색. 그 외에는 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤.
+    /// 셀 번호 컬러. 오늘(흰 원 위) → 인디고 (Tinted · Clear 에선 기본톤). 그 외에는
+    /// 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤. 빨강 · 파랑은 글래스 배경 대비를 위한 밝은 톤 (#529).
     /// 다른 달로 넘어간 셀은 원본 톤을 유지하면서 opacity 로 페이드 (요일 컬러도 눈에 띄지 않게).
     private func dayColor(inMonth: Bool, isToday: Bool, weekday: Int, isHoliday: Bool) -> Color {
-        if isToday { return .white }
+        if isToday { return isFullColor ? LinkerColor.widgetGlassTodayText : .primary }
         let base: Color
         if isHoliday || weekday == 1 {        // 공휴일 또는 일요일
-            base = .red
+            base = LinkerColor.widgetGlassSunday
         } else if weekday == 7 {              // 토요일
-            base = .blue
+            base = LinkerColor.widgetGlassSaturday
         } else {
             base = .primary
         }
@@ -266,7 +275,7 @@ private struct MergedListView: View {
             if rows.isEmpty {
                 Text("오늘 비어있어요")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
             } else {
                 AdaptiveList(count: rows.count) { shown, hidden in
                     VStack(alignment: .leading, spacing: 6) {
@@ -276,7 +285,7 @@ private struct MergedListView: View {
                         if hidden > 0 {
                             Text("+\(hidden)개")
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.glassSecondary)
                         }
                     }
                 }
@@ -314,7 +323,7 @@ private struct MergedRowCell: View {
                 Text(t)
                     .font(.caption2)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
             }
             Text(row.title)
                 .font(.caption)
