@@ -6,15 +6,16 @@ import UserNotifications
 /// 푸시 알림 (#456). Kotlin 브리지 (`LinkerPushBridge` · `FcmTokenBridge` · `ensureCurrentDeviceRegistered`) 대체.
 ///
 /// - [configure]: 앱 시작 시 Firebase 설정 · delegate 연결 · 기본 silent push 처리기 (`widget_refresh`) 등록.
-/// - [requestAuthorization]: 알림 권한 요청 → APNs 등록 → (AppDelegate 가 APNs 토큰 전달) → FCM 토큰 발급.
-/// - [registerCurrentDevice]: 기기를 `user_devices` 에 등록. 로그인 직후 · 포그라운드 복귀 · 토큰 (FID) 갱신 시.
+/// - [requestAuthorization]: 알림 권한 요청 → APNs 등록 → (AppDelegate 가 APNs 토큰 전달 후 [registerCurrentDevice]) → FID 등록.
+/// - [registerCurrentDevice]: 기기를 `user_devices` 에 등록. 로그인 직후 · 포그라운드 복귀 · APNs 토큰 수신 시.
 ///
-/// 등록 방식 (#178) — Info.plist `FirebaseMessagingInstallationIdEnabled` 로 갈린다 (SDK 가 기기 단위로 둘 중 하나만 허용).
-/// - NO (기본, 현재 배포): 레거시 FCM 등록 토큰. deprecated API (`didReceiveRegistrationToken` · `token()`) 지만 이 모드에선
-///   이것밖에 없다. 등록한 토큰을 UserDefaults 에 기억해 둔다 — FID 로 옮겨 갈 때 이 기기의 예전 토큰 row 를 지우기 위해.
-/// - YES: `Messaging.register()` → `messaging(_:didReceiveRegistration:)` 로 받은 FID 를 `user_devices.fid` 에 등록하고,
-///   기억해 둔 예전 토큰 row 를 지운다 (같은 기기가 토큰 · FID 로 두 번 받지 않게). 이 모드에선 SDK 가 토큰을 만들지 않는다.
-///   켜기 전 조건: 서버 마이그레이션 `user_devices_fid` · `_shared/fcm.ts` 배포 완료 + 실기기 FID 수신 확인.
+/// 등록 방식 (#178) — Info.plist `FirebaseMessagingInstallationIdEnabled = YES`. 레거시 FCM 등록 토큰 API
+/// (`didReceiveRegistrationToken` · `token()`) 는 SDK 12.18 부터 deprecated 라 쓰지 않는다.
+/// `Messaging.register()` → `messaging(_:didReceiveRegistration:)` 로 받은 Firebase Installation ID (FID) 를
+/// `user_devices.fid` 에 등록하고, 이 기기가 레거시 모드에서 등록했던 토큰 row 를 지운다 (같은 기기가 토큰 · FID 로 두 번 받지 않게).
+/// - 레거시 토큰 식별: FCM 등록 토큰은 `<FID>:<APA91…>` 형식이라 `fcm_token` 이 `<내 FID>:` 로 시작하는 row 가 이 기기 것이다.
+///   UserDefaults 에 기억해 둔 토큰 (#480 이후 2.0.0 개발 빌드) 도 함께 지운다 — 1.x 에서 올라온 기기는 기억한 토큰이 없어 접두어로만 찾는다.
+/// - 서버 `_shared/fcm.ts` 는 fid 우선 · token 폴백이라 토큰을 쓰는 1.x 앱과 FID 를 쓰는 2.0 앱이 함께 동작한다.
 /// - 알림 탭 → [DeepLinkCenter] → 메인에서 해당 화면으로.
 /// - silent push → [SilentPushHandlers].
 @MainActor
@@ -26,20 +27,14 @@ final class PushService: NSObject {
     private weak var session: SessionManager?
     private let devices = UserDevicesRepository()
 
-    /// delegate 로 받은 FCM 토큰. 토큰 fetch 가 "APNs 토큰 아직" 으로 실패하는 경우를 피하려고 우선 사용한다.
-    private var cachedToken: String?
-
-    /// `messaging(_:didReceiveRegistration:)` 으로 받은 FID (FID 모드).
+    /// `messaging(_:didReceiveRegistration:)` 으로 받은 FID.
     private var cachedFID: String?
 
-    /// 같은 (유저, 토큰 · FID) 을 한 프로세스에서 반복 upsert 하지 않도록 마지막 성공 키.
+    /// 같은 (유저, FID) 를 한 프로세스에서 반복 upsert 하지 않도록 마지막 성공 키.
     private var lastRegistered: String?
 
-    /// 레거시 모드에서 마지막으로 등록한 FCM 토큰을 기억하는 UserDefaults 키. FID 모드 전환 시 이 토큰 row 를 지운다.
+    /// 레거시 모드 (2.0.0 개발 빌드 · #480) 에서 마지막으로 등록한 FCM 토큰을 기억해 둔 UserDefaults 키. FID 등록 후 이 토큰 row 도 지운다.
     private static let legacyTokenKey = "push.lastRegisteredFcmToken"
-
-    /// FID 기반 등록 모드인지 (`FirebaseMessagingInstallationIdEnabled`).
-    private var usesInstallationID: Bool { Messaging.messaging().isInstallationIdEnabled }
 
     private override init() {}
 
@@ -74,44 +69,28 @@ final class PushService: NSObject {
 
     /// 현재 기기를 `user_devices` 에 등록한다. 반복 호출해도 안전 (idempotent).
     ///
-    /// 토큰 · FID delegate 는 **새로 발급 · 교체** 될 때만 불려, 첫 실행 (로그인 전) 이나 한 세션 안 계정 교체 뒤엔
-    /// 다시 오지 않는다 — 로그인 직후 · 포그라운드 복귀에 이 메서드로 메운다 (#317).
+    /// FID delegate 는 SDK 가 등록을 마칠 때 · FID 가 바뀔 때만 불려, 첫 실행 (로그인 전) 이나 한 세션 안 계정 교체 뒤엔
+    /// 다시 오지 않는다 — 로그인 직후 · 포그라운드 복귀 · APNs 토큰 수신에 이 메서드로 메운다 (#317).
+    /// APNs 토큰이 아직 없으면 `register()` 가 실패하므로 AppDelegate 가 APNs 토큰을 넘긴 뒤 다시 부른다.
     /// 로그인 상태가 아니면 아무것도 하지 않는다.
     func registerCurrentDevice() async {
-        if usesInstallationID {
-            if let cachedFID {
-                await upsert(fid: cachedFID)
-                return
-            }
-            do {
-                // 이미 등록돼 있어도 delegate (`didReceiveRegistration`) 가 기존 FID 로 다시 불린다 → 거기서 upsert.
-                try await Messaging.messaging().register()
-            } catch {
-                print("[FCM] FID register 스킵 (아직 준비 안 됨): \(error.localizedDescription)")
-            }
+        guard Messaging.messaging().isInstallationIdEnabled else {
+            print("[FCM] FirebaseMessagingInstallationIdEnabled 꺼짐 — 등록 스킵")
             return
         }
-        guard let token = await currentToken() else { return }
-        await upsert(token: token)
+        if let cachedFID {
+            await upsert(fid: cachedFID)
+            return
+        }
+        do {
+            // 이미 등록돼 있어도 delegate (`didReceiveRegistration`) 가 기존 FID 로 다시 불린다 → 거기서 upsert.
+            try await Messaging.messaging().register()
+        } catch {
+            print("[FCM] FID register 스킵 (아직 준비 안 됨): \(error.localizedDescription)")
+        }
     }
 
     // MARK: - 내부
-
-    /// 캐시 토큰, 없으면 FCM 에서 가져온다. APNs 등록 전이면 nil (delegate 가 나중에 등록한다).
-    ///
-    /// - Returns: FCM 토큰.
-    private func currentToken() async -> String? {
-        if let cachedToken { return cachedToken }
-        do {
-            // deprecated 지만 `FirebaseMessagingInstallationIdEnabled = NO` 모드에선 토큰 API 밖에 없다 (#178).
-            let token = try await Messaging.messaging().token()
-            cachedToken = token
-            return token
-        } catch {
-            print("[FCM] token fetch 스킵 (아직 준비 안 됨): \(error.localizedDescription)")
-            return nil
-        }
-    }
 
     /// 등록 가능한 세션이면 현재 유저 id.
     ///
@@ -121,24 +100,6 @@ final class PushService: NSObject {
               await session.awaitUsableSession(expiryMargin: SessionPolicy.checkExpiryMargin, logTag: "FCM") == .ready
         else { return nil }
         return session.currentUserID
-    }
-
-    /// 세션을 확인한 뒤 토큰을 등록하고, FID 전환 때 지울 수 있도록 기억해 둔다.
-    ///
-    /// - Parameter token: FCM 토큰.
-    private func upsert(token: String) async {
-        guard let uid = await usableUserID() else { return }
-        let key = "token|\(uid)|\(token)"
-        guard key != lastRegistered else { return }
-        do {
-            if try await devices.upsertMyDevice(token: token, platform: "ios") {
-                lastRegistered = key
-                UserDefaults.standard.set(token, forKey: Self.legacyTokenKey)
-                print("[FCM] user_devices upsert 성공 token=\(token.prefix(12))…")
-            }
-        } catch {
-            print("[FCM] user_devices upsert 실패: \(error)")
-        }
     }
 
     /// 세션을 확인한 뒤 FID 를 등록하고, 이 기기가 레거시 모드에서 등록했던 토큰 row 를 지운다.
@@ -159,10 +120,12 @@ final class PushService: NSObject {
             print("[FCM] user_devices FID upsert 실패: \(error)")
             return
         }
-        guard let legacyToken = UserDefaults.standard.string(forKey: Self.legacyTokenKey) else { return }
         do {
-            try await devices.deleteMyDevice(token: legacyToken)
-            print("[FCM] 레거시 토큰 row 정리 token=\(legacyToken.prefix(12))…")
+            let removed = try await devices.deleteMyLegacyTokens(
+                fid: fid,
+                rememberedToken: UserDefaults.standard.string(forKey: Self.legacyTokenKey)
+            )
+            if removed > 0 { print("[FCM] 레거시 토큰 row 정리 \(removed)건") }
         } catch {
             print("[FCM] 레거시 토큰 row 정리 실패: \(error)")
         }
@@ -185,17 +148,7 @@ final class PushService: NSObject {
 // MARK: - MessagingDelegate
 
 extension PushService: MessagingDelegate {
-    /// 레거시 모드 (`FirebaseMessagingInstallationIdEnabled = NO`) 토큰 발급 · 갱신. FID 모드에선 불리지 않는다.
-    nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        guard let fcmToken else { return }
-        Task { @MainActor in
-            print("[FCM] token: \(fcmToken.prefix(12))…")
-            self.cachedToken = fcmToken
-            await self.upsert(token: fcmToken)
-        }
-    }
-
-    /// FID 모드 (`FirebaseMessagingInstallationIdEnabled = YES`) 등록 · 갱신 (FID rotation 포함). 레거시 모드에선 불리지 않는다.
+    /// FID 등록 · 갱신 (FID rotation 포함).
     nonisolated func messaging(_ messaging: Messaging, didReceiveRegistration installationId: String?) {
         guard let installationId else { return }
         Task { @MainActor in

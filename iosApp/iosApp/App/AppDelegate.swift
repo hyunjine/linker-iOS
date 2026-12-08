@@ -5,7 +5,7 @@ import UIKit
 /// `LinkerApp` 에서 `@UIApplicationDelegateAdaptor` 로 연결한다.
 ///
 /// Firebase 자동 swizzling (`FirebaseAppDelegateProxyEnabled`) 은 Info.plist 에서 꺼 뒀다 — SwiftUI 의 delegate 연결 시점과
-/// 안 맞아 APNs 토큰을 놓친다. 그래서 APNs 토큰을 여기서 직접 `Messaging.messaging().apnsToken` 에 넘겨야 FCM 토큰이 발급된다.
+/// 안 맞아 APNs 토큰을 놓친다. 그래서 APNs 토큰을 여기서 직접 `Messaging.messaging().apnsToken` 에 넘겨야 FCM 에 등록된다.
 final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(
@@ -16,10 +16,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         true
     }
 
-    /// APNs 등록 성공 — swizzling 을 꺼 뒀으니 직접 Messaging 에 넘긴다.
+    /// APNs 등록 성공 — swizzling 을 꺼 뒀으니 직접 Messaging 에 넘기고, 기기 등록 (FID) 을 다시 시도한다.
+    ///
+    /// FID 모드 (#178) 에선 APNs 토큰이 오기 전의 `register()` 는 실패하고, SDK 는 APNs 토큰이 그대로면 (레거시 토큰 캐시가 있는
+    /// 업데이트 기기) 스스로 다시 등록하지 않는다 — 여기서 다시 부르지 않으면 다음 포그라운드 복귀까지 FID 가 등록되지 않는다.
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Messaging.messaging().apnsToken = deviceToken
         print("[FCM] APNs token 등록 완료 (\(deviceToken.count) bytes)")
+        Task { await PushService.shared.registerCurrentDevice() }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
