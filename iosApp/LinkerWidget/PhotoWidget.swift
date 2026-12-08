@@ -65,7 +65,7 @@ struct PhotoWidget: Widget {
             PhotoWidgetView(entry: entry)
                 // 탭 → 앱의 사진첩 화면 (앱 DeepLink `.photos`).
                 .widgetURL(URL(string: "linker://widget/photos"))
-                // 빈 상태 · Tinted 모드 바탕은 다른 위젯과 같은 흰색 70% 글래스 (#556).
+                // 빈 상태 · Tinted 모드 바탕은 다른 위젯과 같은 글래스 (#556) — 라이트 흰 면 · 다크 `#1C1C1E` (#579).
                 .widgetGlassStyle()
         }
         .configurationDisplayName("우리 사진")

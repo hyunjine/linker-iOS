@@ -4,7 +4,8 @@ import UIKit
 /// 앱 전역 팔레트 (`shared/.../designsystem/theme/Color.kt` 이식).
 ///
 /// 새 색이 필요하면 **이 파일에서만** 정의하고, 화면 · 컴포넌트에서는 `LinkerColor.xxx` 로 참조만 한다.
-/// 기존 앱이 라이트 톤 단일 팔레트이므로 다크 모드 변형은 두지 않는다.
+/// 기존 앱이 라이트 톤 단일 팔레트이므로 다크 모드 변형은 두지 않는다 — 단, 홈 화면 위젯 글래스 팔레트만
+/// 홈 화면 외관을 따라 라이트 / 다크 동적 색으로 정의한다 (#579).
 enum LinkerColor {
 
     // MARK: 기본 배경 / 텍스트
@@ -247,26 +248,30 @@ enum LinkerColor {
     static let timelineSampleUs = Color(rgb: 0x8B5CF6)
     #endif
 
-    // MARK: 위젯 글래스 (#529, #556)
+    // MARK: 위젯 글래스 (#529, #556, #579)
     //
-    // 홈 화면 위젯 기본(Full color) 모드 배경 팔레트. 틴트 없이 「흰색 70%」 한 장만 깐다 —
-    // 배경화면이 30% 비치고, 시스템 외관(라이트 · 다크)과 상관없이 같은 흰 면이라 글자는 항상 어두운 톤.
+    // 홈 화면 위젯 기본(Full color) 모드 배경 팔레트. 모두 라이트 / 다크 동적 색이다 (#579).
+    // - 라이트: 틴트 없는 「흰색 70%」 — iOS 가 불투명하게 합성해 흰 면이 되고, 글자는 어두운 톤.
+    // - 다크: iOS 다크 그룹 셀 톤 `#1C1C1E` (systemGray6-dark) 불투명 면 — 글자는 밝은 톤.
+    //   흰색 70% 를 그대로 두면 다크 홈 화면에서 불투명 회색 (#B5B4B5) 으로 떠 보여 바꿨다.
+    // 대비는 모두 해당 외관 배경 기준 WCAG 4.5:1 이상 (캘린더 숫자는 0.88 opacity 적용 후 기준).
     // 이 파일은 LinkerWidgetExtension 타깃에도 포함된다.
 
-    /// 위젯 글래스 배경 (흰색 70%). 보라 · 파랑 틴트 없이 알파만 낮춘 흰색.
-    static let widgetGlassBackground = Color(argb: 0xB3FF_FFFF)
-    /// 글래스 위 보조 글자 (검정 70%). 어두운 배경화면이 비쳐도 4.5:1 이상 대비를 유지하도록 시스템 secondary 보다 진하게.
-    static let widgetGlassTextSecondary = Color(argb: 0xB300_0000)
-    /// 글래스 위 일요일 · 공휴일 숫자 (진한 레드 — 흰 면 대비 약 5:1).
-    static let widgetGlassSunday = Color(rgb: 0xD7263D)
-    /// 글래스 위 토요일 숫자 (진한 블루 — 흰 면 대비 약 5:1).
-    static let widgetGlassSaturday = Color(rgb: 0x1565D8)
-    /// 글래스 위 오늘 원 배경 (브랜드 블루). 흰 면 위에서 흰 원은 보이지 않아 채운 원으로.
+    /// 위젯 글래스 배경. 라이트 흰색 70% · 다크 `#1C1C1E` (불투명).
+    static let widgetGlassBackground = Color(light: 0xB3FF_FFFF, dark: 0xFF1C_1C1E)
+    /// 글래스 위 보조 글자. 라이트 검정 70% · 다크 흰색 60% (`#1C1C1E` 위 약 6.8:1).
+    /// 시스템 secondary 보다 대비를 확실히 확보하려고 직접 정의한다.
+    static let widgetGlassTextSecondary = Color(light: 0xB300_0000, dark: 0x99FF_FFFF)
+    /// 글래스 위 일요일 · 공휴일 숫자. 라이트 진한 레드 `#D7263D` (흰 면 약 5:1) · 다크 밝은 레드 `#FF6961` (약 6:1).
+    static let widgetGlassSunday = Color(light: 0xFFD7_263D, dark: 0xFFFF_6961)
+    /// 글래스 위 토요일 숫자. 라이트 진한 블루 `#1565D8` (흰 면 약 5:1) · 다크 밝은 블루 `#5AA9FF` (약 6.9:1).
+    static let widgetGlassSaturday = Color(light: 0xFF15_65D8, dark: 0xFF5A_A9FF)
+    /// 글래스 위 오늘 원 배경 (브랜드 블루, 라이트 · 다크 공통). 흰 면 위에서 흰 원은 보이지 않아 채운 원으로.
     static let widgetGlassTodayCircle = primaryBlue
-    /// 글래스 위 오늘 원 안 숫자 (흰색).
+    /// 글래스 위 오늘 원 안 숫자 (흰색, 라이트 · 다크 공통).
     static let widgetGlassTodayText = onPrimary
-    /// 글래스 위 디데이 구분선 등 옅은 선 (검정 12%).
-    static let widgetGlassHairline = Color(argb: 0x1F00_0000)
+    /// 글래스 위 디데이 구분선 등 옅은 선. 라이트 검정 12% · 다크 흰색 15%.
+    static let widgetGlassHairline = Color(light: 0x1F00_0000, dark: 0x26FF_FFFF)
 
     // MARK: 위젯 사진 (#339, #561)
     // 「우리 사진」 위젯이 꽉 채워 그리는 사진 (`WidgetPhotoBackground`). 글자가 없어 scrim 은 깔지 않는다.
@@ -336,6 +341,21 @@ extension Color {
             blue: Double(argb & 0xFF) / 255,
             opacity: Double((argb >> 24) & 0xFF) / 255
         )
+    }
+
+    /// 라이트 / 다크 외관에 따라 바뀌는 동적 sRGB 색을 만든다. 팔레트 정의 전용.
+    ///
+    /// SwiftUI 환경의 `colorScheme` (위젯은 홈 화면 외관) 에 맞춰 resolve 된다.
+    ///
+    /// - Parameters:
+    ///   - light: 라이트 외관 색 `0xAARRGGBB`.
+    ///   - dark: 다크 외관 색 `0xAARRGGBB`.
+    fileprivate init(light: UInt32, dark: UInt32) {
+        let lightColor = UIColor(Color(argb: light))
+        let darkColor = UIColor(Color(argb: dark))
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? darkColor : lightColor
+        })
     }
 
     /// `"#RRGGBB"` · `"#RRGGBBAA"` 문자열로 색을 만든다. `#` 은 생략 가능, 대소문자 무관.
