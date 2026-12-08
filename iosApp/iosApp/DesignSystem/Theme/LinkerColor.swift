@@ -47,6 +47,8 @@ enum LinkerColor {
     static let segmentTrack = Color(rgb: 0xE8E8ED)
     /// 폼 필드 placeholder.
     static let placeholderText = Color(rgb: 0x999999)
+    /// 텍스트필드 지우기 (ⓧ) 버튼 — iOS 기본 clear button 톤.
+    static let textFieldClear = Color(rgb: 0xB4B4BB)
     /// 아바타 자리 배경.
     static let avatarPlaceholderBg = Color(rgb: 0xE5E5EA)
     /// 아바타 자리 아이콘.
