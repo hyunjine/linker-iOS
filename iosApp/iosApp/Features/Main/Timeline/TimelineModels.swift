@@ -12,8 +12,8 @@ enum TimelineOwner: Hashable, Sendable {
     case us
 }
 
-/// 타임라인에 올라가는 항목 하나. 시간 있는 일정, 또는 알림 시각이 있는 할 일.
-/// 종일 일정 · 알림 시각 없는 할 일은 타임라인에 올리지 않는다 (목록 보기 전용).
+/// 타임라인에 올라가는 항목 하나. 시간 있는 일정, 또는 알림이 켜진 할 일 (알림 시각에 한 점).
+/// 종일 일정 · 「알림 없음」 할 일은 타임라인에 올리지 않는다 (목록 보기 전용).
 struct TimelineItem: Identifiable, Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case event

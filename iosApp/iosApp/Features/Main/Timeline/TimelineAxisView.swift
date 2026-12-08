@@ -99,7 +99,7 @@ struct TimelineEmptyCard: View {
             Text("일정 없는 하루")
                 .font(.linker(17, weight: .semibold))
                 .foregroundStyle(LinkerColor.timelineTitle)
-            Text("빈 시간을 길게 눌러 바로 일정을 만들어요")
+            Text("이 날은 일정이 없어요")
                 .font(.linker(14))
                 .foregroundStyle(LinkerColor.timelineHourLabel)
                 .multilineTextAlignment(.center)

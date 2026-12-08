@@ -3,7 +3,7 @@ import SwiftUI
 /// 캘린더 셀 탭 시 뜨는 날짜 상세 시트. Kotlin `DayDetailSheet.kt` 이식.
 ///
 /// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정, #518) + 오른쪽 끝 「목록 | 타임라인」 보기 토글 (#547)
-/// - 타임라인 보기: 시간 있는 일정 · 알림 시각 있는 할 일을 ``DayTimelineView`` 로 그린다. 블록 탭 → 목록과 같은 편집.
+/// - 타임라인 보기: 시간 있는 일정 · 알림이 켜진 할 일을 ``DayTimelineView`` 로 그린다. 블록 탭 → 목록과 같은 편집.
 /// - 할 일 (체크박스 — 만든 사람만 토글) · 하루 일정 (시각) · 종일 일정. 섹션마다 헤더 아래 둥근 박스
 ///   (``GroupedBox``, inset grouped 스타일) 로 행을 묶는다. 항목이 없어도 헤더와 빈 박스 (안내 문구) 를 항상 노출.
 /// - 일정 · 할 일 행 탭 → 편집. 디데이 milestone · 생일 자동 등록 종일 일정은 편집 진입 차단.
@@ -84,10 +84,17 @@ struct DayDetailSheet: View {
     /// - Parameter detail: 날짜 상세.
     private func timeline(_ detail: DayDetail) -> some View {
         TimelineView(.everyMinute) { context in
-            DayTimelineView(date: date, items: detail.timelineItems, now: context.date) { item in
-                guard let id = TimelineItemMapper.scheduleID(of: item) else { return }
-                openEditor(id)
-            }
+            DayTimelineView(
+                date: date,
+                items: detail.timelineItems,
+                now: context.date,
+                onSelect: { item in
+                    guard let id = TimelineItemMapper.scheduleID(of: item) else { return }
+                    openEditor(id)
+                },
+                // 목록 pill 과 같은 작성자 색 (프로필에서 고른 색) 을 쓴다.
+                ownerColors: model.ownerColors
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
