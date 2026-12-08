@@ -18,6 +18,8 @@ enum DeepLink: Hashable, Sendable {
     case dday
     /// 할 일.
     case tasks
+    /// 사진첩 (#526 상대방 사진 추가 알림).
+    case photos
 
     /// 위젯 · 내부 URL (`linker://widget/<target>`) 해석.
     ///
@@ -42,6 +44,7 @@ enum DeepLink: Hashable, Sendable {
     /// - `send-schedule-push`: `schedule_id` · `couple_id` · `action` (insert/update/delete) 또는 `reason = start_reminder`
     /// - `send-announcement`: `reason = announcement`
     /// - `broadcast-release-note`: `reason = release_note` · `version`
+    /// - `send-photo-push`: `reason = photo_added` · `couple_id` · `photo_id` · `taken_on` · `count` (#526)
     ///
     /// - Parameter data: FCM data (문자열 값만).
     /// - Returns: 이동 요청. 해당 없으면 nil (앱만 연다).
@@ -52,6 +55,9 @@ enum DeepLink: Hashable, Sendable {
             return
         case "announcement":
             self = .notifications
+            return
+        case "photo_added":
+            self = .photos
             return
         default:
             break
@@ -125,6 +131,7 @@ struct DeepLinkHandler: ViewModifier {
         case .releaseNotes: push(.releaseNotes)
         case .dday: push(.dday)
         case .tasks: push(.tasks)
+        case .photos: push(.photos)
         }
     }
 
