@@ -194,6 +194,42 @@ enum LinkerColor {
         (Color(rgb: 0xFFF0BE), Color(rgb: 0x8C6E00)),
     ]
 
+    // MARK: 위젯 글래스 (#529)
+    //
+    // 홈 화면 위젯 기본(Full color) 모드에서 Figma 「틴트 글래스」 톤을 흉내내는 배경 팔레트.
+    // WidgetKit 은 배경화면 블러가 불가하므로 살짝 비치는 그라디언트 + 안쪽 테두리 하이라이트로 근사한다.
+    // 앱과 달리 시스템 외관(라이트 · 다크)에 따라 위젯이 아래 두 세트 중 하나를 고른다.
+    // 이 파일은 LinkerWidgetExtension 타깃에도 포함된다.
+
+    /// 라이트 외관 글래스 그라디언트 시작 (좌상단, 페리윙클 88%).
+    static let widgetGlassLightTop = Color(argb: 0xE066_76DC)
+    /// 라이트 외관 글래스 그라디언트 끝 (우하단, 인디고 바이올렛 92%).
+    static let widgetGlassLightBottom = Color(argb: 0xEB4C_49B5)
+    /// 다크 외관 글래스 그라디언트 시작 (좌상단, 딥 블루 88%).
+    static let widgetGlassDarkTop = Color(argb: 0xE042_4FAE)
+    /// 다크 외관 글래스 그라디언트 끝 (우하단, 미드나잇 인디고 92%).
+    static let widgetGlassDarkBottom = Color(argb: 0xEB24_2668)
+    /// 상단 광택 (흰색 12%). 위에서 아래로 사라지는 sheen — 더 밝히면 흰 보조 글자 대비가 무너진다.
+    static let widgetGlassSheen = Color(argb: 0x1FFF_FFFF)
+    /// 안쪽 테두리 하이라이트 밝은 쪽 (흰색 75%, 좌상단).
+    static let widgetGlassEdgeHighlight = Color(argb: 0xBFFF_FFFF)
+    /// 안쪽 테두리 하이라이트 옅은 쪽 (흰색 15%, 우하단).
+    static let widgetGlassEdgeFade = Color(argb: 0x26FF_FFFF)
+    /// 글래스 위 기본 글자 (흰색).
+    static let widgetGlassTextPrimary = Color.white
+    /// 글래스 위 보조 글자 (흰색 75%). 시스템 다크 secondary(60%) 는 글래스 위에서 너무 흐려 별도 지정.
+    static let widgetGlassTextSecondary = Color(argb: 0xBFFF_FFFF)
+    /// 글래스 위 일요일 · 공휴일 숫자 (밝은 코랄 — 파란 배경 대비 확보).
+    static let widgetGlassSunday = Color(rgb: 0xFFA3A8)
+    /// 글래스 위 토요일 숫자 (밝은 스카이).
+    static let widgetGlassSaturday = Color(rgb: 0xB8E2FF)
+    /// 글래스 위 오늘 원 배경 (흰색).
+    static let widgetGlassTodayCircle = Color.white
+    /// 글래스 위 오늘 원 안 숫자 (인디고).
+    static let widgetGlassTodayText = Color(rgb: 0x3A3F9E)
+    /// 글래스 위 디데이 배지 · 구분선 등 옅은 흰 면 (흰색 22%).
+    static let widgetGlassHairline = Color(argb: 0x38FF_FFFF)
+
     // MARK: 미리보기 전용
 
     /// 리퀴드 글래스 톤 확인용 컬러풀 배경 (카탈로그 · `#Preview` 전용).
