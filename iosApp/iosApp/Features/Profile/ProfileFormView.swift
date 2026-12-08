@@ -17,6 +17,9 @@ struct ProfileFormValues {
 ///
 /// 편집 상태는 이 화면이 소유한다 (Compose 의 uncontrolled 패턴과 같음) — 상위는 [onSubmit] 으로 최종 값만 받는다.
 /// 상위가 초기값을 바꾸려면 `.id(_:)` 로 화면을 새로 만든다.
+///
+/// 닉네임은 시트 없이 행에서 바로 편집한다 (#549). 키보드 완료 · 바깥 탭 · 스크롤 · CTA 탭으로 편집이 끝나면
+/// `NicknameInput.commit` 규칙대로 확정하고, 서버 저장은 지금처럼 하단 CTA 가 한다.
 struct ProfileFormView: View {
     /// 하단 CTA 라벨 (온보딩 "다음" · 편집 "저장").
     let submitText: String
@@ -33,7 +36,10 @@ struct ProfileFormView: View {
     @State private var pickedImage: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var photoPickerShown = false
-    @State private var nicknameSheetShown = false
+    @State private var nicknameBeforeEdit = ""
+    @State private var nicknameRevertHintShown = false
+    @FocusState private var nicknameFocused: Bool
+    @State private var viewportHeight: CGFloat = 0
     @State private var customColorSheetShown = false
 
     /// - Parameters:
@@ -73,17 +79,27 @@ struct ProfileFormView: View {
                 CalendarColorPaletteCard(selectedID: colorID) { colorID = $0 } onCustom: {
                     customColorSheetShown = true
                 }
+                .simultaneousGesture(TapGesture().onEnded { nicknameFocused = false })
                 .padding(.horizontal, 16)
                 .padding(.top, 11)
             }
-            // 카드 바깥 여백 탭이 닉네임 행으로 넘어가지 않게 (#486).
-            .absorbsStrayTaps()
+            // 콘텐츠 아래 빈 화면까지 탭 영역이 되도록 최소 높이를 화면 높이로 (#549).
+            .frame(maxWidth: .infinity, minHeight: viewportHeight, alignment: .top)
+            // 카드 바깥 여백 탭이 닉네임 행으로 넘어가지 않게 (#486). 여백 탭은 닉네임 편집을 끝낸다 (#549).
+            .absorbsStrayTaps { nicknameFocused = false }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .scrollsToTopOnTitleTap()
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(saving ? "저장 중…" : submitText) {
                 guard !saving else { return }
+                // 편집 중에 누르면 포커스 해제를 기다리지 않고 입력값을 먼저 확정한다.
+                if nicknameFocused {
+                    commitNickname()
+                    nicknameFocused = false
+                }
                 onSubmit(ProfileFormValues(
                     nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
                     birthDate: birthDate,
@@ -97,13 +113,22 @@ struct ProfileFormView: View {
         .background(LinkerColor.surfaceGray)
         .photosPicker(isPresented: $photoPickerShown, selection: $pickerItem, matching: .images)
         .task(id: pickerItem) { await loadPickedImage() }
-        .appBottomSheet(isPresented: $nicknameSheetShown, background: LinkerColor.surfaceGray, showsDragIndicator: false) {
-            NicknameEditSheet(initial: nickname) {
-                nicknameSheetShown = false
-            } onConfirm: { newValue in
-                nickname = newValue
-                nicknameSheetShown = false
+        .onChange(of: nicknameFocused) { _, focused in
+            if focused {
+                nicknameBeforeEdit = nickname
+                nicknameRevertHintShown = false
+            } else {
+                commitNickname()
             }
+        }
+        .onChange(of: nickname) { _, value in
+            let limited = NicknameInput.limited(value)
+            if limited != value { nickname = limited }
+        }
+        .task(id: nicknameRevertHintShown) {
+            guard nicknameRevertHintShown else { return }
+            try? await Task.sleep(for: .seconds(3))
+            nicknameRevertHintShown = false
         }
         .customColorSheet(
             isPresented: $customColorSheetShown,
@@ -133,6 +158,7 @@ struct ProfileFormView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
+        .simultaneousGesture(TapGesture().onEnded { nicknameFocused = false })
     }
 
     /// 표시 우선순위: 방금 고른 사진 > 기본 아바타 URL > 👤 자리표시.
@@ -170,8 +196,22 @@ struct ProfileFormView: View {
     // MARK: - 닉네임 · 생년월일
 
     private var infoCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            infoRows
+            if nicknameRevertHintShown {
+                Text("닉네임은 비워 둘 수 없어 이전 닉네임으로 되돌렸어요")
+                    .linkerFont(.caption)
+                    .foregroundStyle(LinkerColor.destructiveRed)
+                    .padding(.horizontal, 16)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: nicknameRevertHintShown)
+    }
+
+    private var infoRows: some View {
         VStack(spacing: 0) {
-            InfoRow(label: "닉네임", value: nickname) { nicknameSheetShown = true }
+            NicknameRow(text: $nickname, focused: $nicknameFocused)
             LinkerColor.separator
                 .frame(height: 0.5)
                 .padding(.leading, 16)
@@ -185,64 +225,88 @@ struct ProfileFormView: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
+            .simultaneousGesture(TapGesture().onEnded { nicknameFocused = false })
         }
         .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 18))
     }
-}
 
-/// 정보 카드 한 줄 (라벨 · 값 · `›`). 높이 52.
-private struct InfoRow: View {
-    let label: String
-    let value: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(label)
-                    .foregroundStyle(LinkerColor.textPrimary)
-                Spacer(minLength: 12)
-                Text(value)
-                    .foregroundStyle(LinkerColor.textSecondary)
-                    .lineLimit(1)
-                Text("›")
-                    .font(.linker(22))
-                    .foregroundStyle(LinkerColor.chevron)
-            }
-            .font(.linker(17))
-            .padding(.horizontal, 16)
-            .frame(height: 52)
-            .contentShape(.rect)
+    /// 편집이 끝난 닉네임을 확정한다. 비었으면 이전 값으로 되돌리고 안내 문구를 잠깐 보여 준다.
+    private func commitNickname() {
+        switch NicknameInput.commit(draft: nickname, previous: nicknameBeforeEdit) {
+        case let .accepted(value):
+            nickname = value
+        case let .revertedEmpty(previous):
+            nickname = previous
+            nicknameRevertHintShown = true
+            AccessibilityNotification.Announcement("닉네임은 비워 둘 수 없어 이전 닉네임으로 되돌렸어요").post()
         }
-        .buttonStyle(.plain)
     }
 }
 
-/// 닉네임 편집 시트 본문 (Kotlin `NicknameEditSheet`). ✕ / 타이틀 / 저장 툴바 + 입력 카드, 열리면 바로 키보드.
-private struct NicknameEditSheet: View {
-    let initial: String
-    let onCancel: () -> Void
-    let onConfirm: (String) -> Void
-
-    @State private var value = ""
-    @FocusState private var focused: Bool
-
-    private var trimmed: String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+/// 닉네임 행 (#549). 높이 52, 라벨 · 오른쪽 정렬 값.
+///
+/// - 평소: 회색 값 + `›`. 행 어디를 눌러도 편집을 시작한다.
+/// - 편집 중: `›` 대신 지우기 (ⓧ) 버튼, 값은 진한 글자 + 파랑 커서. 비었으면 "닉네임 입력" placeholder.
+/// - 값을 확정하는 건 상위 (`ProfileFormView.commitNickname`) 몫 — 이 행은 입력과 포커스만 다룬다.
+private struct NicknameRow: View {
+    /// 닉네임 입력 바인딩.
+    @Binding var text: String
+    /// 편집 중 여부 (포커스).
+    var focused: FocusState<Bool>.Binding
 
     var body: some View {
-        VStack(spacing: 24) {
-            SheetToolbar(title: "닉네임", confirmEnabled: !trimmed.isEmpty, onCancel: onCancel) {
-                if !trimmed.isEmpty { onConfirm(trimmed) }
-            }
-            AppInputCard(label: "닉네임", text: $value)
-                .focused($focused)
-                .submitLabel(.done)
-                .onSubmit { if !trimmed.isEmpty { onConfirm(trimmed) } }
+        HStack(spacing: 6) {
+            Text("닉네임")
+                .foregroundStyle(LinkerColor.textPrimary)
+                .accessibilityHidden(true)
+            Spacer(minLength: 12)
+            TextField(
+                "닉네임",
+                text: $text,
+                prompt: Text("닉네임 입력").foregroundStyle(LinkerColor.placeholderText)
+            )
+            .multilineTextAlignment(.trailing)
+            .foregroundStyle(focused.wrappedValue ? LinkerColor.textPrimary : LinkerColor.textSecondary)
+            .tint(LinkerColor.primaryBlue)
+            .lineLimit(1)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .focused(focused)
+            .onSubmit { focused.wrappedValue = false }
+            .accessibilityLabel("닉네임")
+            .accessibilityHint("최대 \(NicknameInput.maxLength)자")
+            trailing
         }
-        .padding(16)
-        .onAppear {
-            value = initial
-            focused = true
+        .font(.linker(17))
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .contentShape(.rect)
+        .onTapGesture { focused.wrappedValue = true }
+    }
+
+    /// 편집 중이면 지우기 버튼 (값이 있을 때만), 아니면 `›`.
+    @ViewBuilder
+    private var trailing: some View {
+        if focused.wrappedValue {
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(LinkerColor.textFieldClear)
+                        .frame(width: 28, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("닉네임 지우기")
+            }
+        } else {
+            Text("›")
+                .font(.linker(22))
+                .foregroundStyle(LinkerColor.chevron)
+                .accessibilityHidden(true)
         }
     }
 }
