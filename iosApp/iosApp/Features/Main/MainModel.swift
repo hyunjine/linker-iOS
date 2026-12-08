@@ -50,6 +50,9 @@ final class MainModel {
         return CalendarEntriesMerge.merge(withAnniv, CalendarEntriesMerge.filterOwners(schedules, display: drawerDisplay))
     }
 
+    /// 일정 · 할 일 화면에 다녀오는 동안 날짜 상세 시트의 모습을 맡아 둔다 (#563).
+    @ObservationIgnored let dayDetailSnapshots = DayDetailSnapshotStore()
+
     // MARK: 의존성 · 내부 상태
 
     @ObservationIgnored private let client: SupabaseClient

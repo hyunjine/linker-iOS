@@ -19,6 +19,14 @@ struct DayDetailSheet: View {
     @State private var loadFailed = false
     /// 목록 · 타임라인 보기. 마지막 선택을 기기에 기억한다 (#547). 알 수 없는 값이면 목록.
     @AppStorage(DayDetailViewModeLocal.key) private var viewMode: DayDetailViewMode = .list
+    /// 목록 보기 스크롤 위치. 일정 · 할 일 화면에 다녀오면 되살린다 (#563).
+    @State private var listScroll = ScrollPosition(edge: .top)
+    /// 목록 보기 세로 스크롤 위치 (마지막 값).
+    @State private var listOffset: CGFloat = 0
+    /// 타임라인 보기 세로 스크롤 위치 (마지막 값). 타임라인을 안 봤으면 nil.
+    @State private var timelineOffset: CGFloat?
+    /// 다시 뜬 시트가 타임라인에 넘길 되살릴 위치.
+    @State private var restoredTimelineOffset: CGFloat?
 
     private var day: CalendarDate { CalendarDate(date) }
 
@@ -30,6 +38,8 @@ struct DayDetailSheet: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(LinkerColor.surfaceCard)
+            // 일정 · 할 일 화면에서 돌아와 다시 뜬 시트면 떠나기 전 내용 · 스크롤을 되살린다 (#563).
+            .onAppear(perform: restoreSnapshot)
             // 일정이 바뀌면 (편집 · 실시간) 같은 날짜를 다시 읽는다. 목록 · 타임라인이 같은 상세를 쓴다.
             .task(id: model.scheduleRevision) { await load() }
     }
@@ -50,6 +60,10 @@ struct DayDetailSheet: View {
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollPosition($listScroll)
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in
+                listOffset = offset
+            }
         case .timeline:
             // 타임라인은 자체 스크롤 (처음 오전 9시로 이동) 을 가지므로 헤더는 위에 고정한다.
             VStack(alignment: .leading, spacing: 0) {
@@ -93,7 +107,9 @@ struct DayDetailSheet: View {
                     openEditor(id)
                 },
                 // 목록 pill 과 같은 작성자 색 (프로필에서 고른 색) 을 쓴다.
-                ownerColors: model.ownerColors
+                ownerColors: model.ownerColors,
+                restoredOffset: restoredTimelineOffset,
+                onOffsetChange: { timelineOffset = $0 }
             )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -124,12 +140,39 @@ struct DayDetailSheet: View {
         }
     }
 
-    /// 추가 chip 탭. 시트를 닫고 그 종류 (할 일 · 일정) 로 일정 추가 화면을 연다.
+    /// 추가 chip 탭. 그 종류 (할 일 · 일정) 로 일정 추가 화면을 연다. 돌아오면 시트가 다시 뜬다 (#563).
     ///
     /// - Parameter action: 탭한 chip.
     private func add(_ action: DayAddAction) {
-        router.dismissSheet()
-        router.push(.createSchedule(initialDate: day.date, initialType: action.entryType))
+        leave(to: .createSchedule(initialDate: day.date, initialType: action.entryType))
+    }
+
+    /// 일정 · 할 일 편집 화면을 연다. 돌아오면 시트가 다시 뜬다 (#563).
+    ///
+    /// - Parameter id: 편집할 일정 · 할 일 id.
+    private func openEditor(_ id: UUID) {
+        leave(to: .createSchedule(scheduleID: id))
+    }
+
+    /// 지금 모습 (내용 · 스크롤) 을 맡기고 시트를 잠시 내린 뒤 화면을 쌓는다.
+    /// 그 화면에서 돌아오면 라우터가 같은 시트를 다시 띄우고, ``restoreSnapshot()`` 이 모습을 되살린다.
+    ///
+    /// - Parameter route: 쌓을 화면.
+    private func leave(to route: AppRoute) {
+        model.dayDetailSnapshots.save(
+            DayDetailSnapshot(date: day, detail: detail, listOffset: listOffset, timelineOffset: timelineOffset)
+        )
+        router.pushOverSheet(route)
+    }
+
+    /// 맡겨 둔 모습이 있으면 되살린다. 내용은 곧 `.task` 가 최신으로 다시 읽는다 (편집 · 삭제 반영).
+    private func restoreSnapshot() {
+        guard let snapshot = model.dayDetailSnapshots.take(for: day) else { return }
+        detail = snapshot.detail
+        timelineOffset = snapshot.timelineOffset
+        restoredTimelineOffset = snapshot.timelineOffset
+        listOffset = snapshot.listOffset
+        listScroll.scrollTo(y: snapshot.listOffset)
     }
 
     /// 상세를 아직 못 받았을 때 시트 정중앙에 띄우는 표시. 로드 실패면 재시도, 아니면 스피너.
@@ -183,11 +226,6 @@ struct DayDetailSheet: View {
                 detail?.tasks[i].isDone = !newValue
             }
         }
-    }
-
-    private func openEditor(_ id: UUID) {
-        router.dismissSheet()
-        router.push(.createSchedule(scheduleID: id))
     }
 }
 
