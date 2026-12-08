@@ -1,24 +1,19 @@
-This is a Kotlin Multiplatform project targeting Android, iOS.
+# Linker
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+커플 일정 · 기념일 공유 iOS 앱. 2.0.0 부터 SwiftUI 네이티브 앱이다 (#443).
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## 구성
 
-### Running the apps
+| 경로 | 내용 |
+| --- | --- |
+| [`iosApp/`](./iosApp) | Xcode 프로젝트 — 앱 (`iosApp`) · 위젯 extension (`LinkerWidget`) · 테스트 (`iosAppTests`) |
+| [`supabase/`](./supabase) | Supabase 마이그레이션 · Edge Functions |
+| [`docs/`](./docs) | 설계 · 운영 문서 (앱 구조: [`docs/ios-architecture.md`](./docs/ios-architecture.md), 릴리즈: [`docs/release.md`](./docs/release.md)) |
+| [`scripts/`](./scripts) | 개발 브랜치 생성 등 저장소 스크립트 |
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+관리자 페이지는 별도 레포 [`hyunjine/linker-admin`](https://github.com/hyunjine/linker-admin) 에 있다 (#445).
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+## 실행
 
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+`iosApp/iosApp.xcodeproj` 를 Xcode 로 열고 `iosApp` 스킴을 실행한다. 의존성은 Swift Package Manager 로 받는다.
+설정값 (Supabase host · key 등) 은 `iosApp/Configuration/Config.xcconfig` 에 있고, 로컬에서만 바꿀 값은 gitignore 된 `iosApp/Configuration/Local.xcconfig` 로 덮어쓴다.

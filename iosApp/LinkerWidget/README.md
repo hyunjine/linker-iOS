@@ -96,17 +96,13 @@ Xcode 에서:
 
 ### 7. 빌드
 
-```
-./gradlew :shared:embedAndSignAppleFrameworkForXcode
-```
-가 앱 target 의 `Compile Kotlin Framework` phase 로 자동 호출됨. Xcode 에서 Run → iOS 시뮬레이터.
+Xcode 에서 `iosApp` 스킴 Run → iOS 시뮬레이터. 위젯 extension 은 앱 target 의 의존성이라 함께 빌드 · 임베드된다.
 
 시뮬레이터에서 위젯 추가:
 - 홈화면 길게 누르기 → `+` → `Linker` 검색 → Small / Medium / Lock Rectangular / Lock Inline 중 선택.
 
 ## 트러블슈팅
 
-- **`No such module 'Shared'`**: 한 번 이상 빌드해야 shared framework 가 생김. `./gradlew :shared:embedAndSignAppleFrameworkForXcode` 실행.
 - **위젯이 계속 "일정 없음"**: App Group ID 가 두 target 에서 다르거나 (오타), 앱이 아직 write 안 한 경우. 앱을 한 번 foreground 로 올렸다 다시 위젯 새로고침.
 - **`accessoryRectangular is unavailable in macOS`**: 위젯 target 의 `Supported Destinations` 에서 Mac 을 제외 (iOS 만). 이미 iOS-only 인데 SourceKit 이 경고하면 무시 가능.
 - **App Group 파일이 안 보임**: `FileManager.default.containerURL(...)` 가 nil 이면 provisioning 이 최신이 아닌 것. Signing & Capabilities → App Groups 다시 체크 → Xcode 가 provisioning 재발급.

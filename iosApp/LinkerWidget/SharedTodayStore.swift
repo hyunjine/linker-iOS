@@ -33,7 +33,7 @@ struct WidgetTodayPayload: Codable {
     /// 오늘의 스케줄/할 일. 시각 오름차순 (nil 은 뒤).
     let items: [WidgetSchedule]
     /// 뷰어 관점 소유자별 색상 hex ("#RRGGBB"). `OwnerDot` 이 `ownerKind` 로 셋 중 하나 선택.
-    /// 앱 프로필 `users.calendar_color` 반영. Kotlin 이 최신값을 이 payload 로 실어 보냄 →
+    /// 앱 프로필 `users.calendar_color` 반영. 앱 (`WidgetPayloadBuilder`) 이 최신값을 이 payload 로 실어 보냄 →
     /// 사용자가 앱에서 색을 바꾸면 다음 refresh 부터 위젯 색도 즉시 갱신.
     /// 구버전 payload 호환 위해 optional — nil 이면 위젯이 시스템 fallback 컬러 사용.
     let meColorHex: String?

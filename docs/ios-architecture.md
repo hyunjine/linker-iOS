@@ -29,7 +29,7 @@
 | `Features/<Name>/` | 기능 화면 (`<Name>View`) + 화면 모델 (`<Name>Model`) |
 | `DesignSystem/` | 색 · 폰트 · Liquid Glass 컴포넌트 (#448 소유) |
 
-앱 코드는 더 이상 Kotlin (`import Shared`) 을 부르지 않는다 (#449–#456). 빌드에 남은 Kotlin 프레임워크 · gradle 단계는 #457 에서 뺀다.
+앱 코드는 Kotlin 을 부르지 않는다 (#449–#456). `shared/` · `androidApp/` · Gradle 설정과 Xcode 의 Kotlin 빌드 단계는 #457 에서 제거했다.
 
 ## 설정값 흐름
 

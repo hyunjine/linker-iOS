@@ -186,7 +186,6 @@
 			buildConfigurationList = 0F33C758CDE1FCF94B9FE9DB /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
 				535A00000000000000000001 /* Sync App Logo */,
-				0E0415F10FEA31EB0F88CB58 /* Compile Kotlin Framework */,
 				D22EEE64C684728FB27A986C /* Sources */,
 				B365CBDFCC9E1A44FEA44F0B /* Frameworks */,
 				3D18DDB6219FCDE2DD3EE267 /* Resources */,
@@ -357,25 +356,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# 스플래시 로고 (AppLogo) 를 앱 아이콘 (AppIcon) 원본과 동기화 (#535). 로직은 scripts/sync_app_logo.sh.\nsh \"$SRCROOT/scripts/sync_app_logo.sh\"\n";
-		};
-		0E0415F10FEA31EB0F88CB58 /* Compile Kotlin Framework */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Compile Kotlin Framework";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# 스크립트 로직은 유지보수 편의를 위해 별도 파일 (ci_scripts/compile_kotlin_framework.sh) 로 분리.\n# pbxproj 는 그 파일을 호출만 한다 — JDK 자동 확보 · gradle embedAndSignAppleFrameworkForXcode 실행.\n# 과거엔 OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES 시 조기 종료했으나 Android Studio 가\n# 이 env 를 붙여 호출하면서도 자체적으론 KMP framework 를 빌드하지 않아 `import Shared`\n# 실패 / 최신 소스 미반영. 항상 gradle 실행하도록 통일.\nsh \"$SRCROOT/../ci_scripts/compile_kotlin_framework.sh\"";
 		};
 		BD6748AF30454ABF001737E5 /* Upload Crashlytics dSYM */ = {
 			isa = PBXShellScriptBuildPhase;
