@@ -46,6 +46,7 @@ struct AuthGateView: View {
             let isLogin = mode == .login
 
             ZStack(alignment: .top) {
+                // AppLogo 는 빌드 시 AppIcon 원본 (라이트 · 다크) 에서 복사된다 — scripts/sync_app_logo.sh (#535).
                 Image("AppLogo")
                     .resizable()
                     .scaledToFill()
