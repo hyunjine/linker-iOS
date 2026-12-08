@@ -36,4 +36,12 @@ struct DeepLinkPushDataTests {
         #expect(DeepLink(pushData: ["reason": "something_new"]) == nil)
         #expect(DeepLink(pushData: [:]) == nil)
     }
+
+    /// 위젯 탭 URL (#456 · #561 「우리 사진」 위젯 → 사진첩).
+    @Test func widgetURLs() {
+        #expect(DeepLink(url: URL(string: "linker://widget/photos")!) == .photos)
+        #expect(DeepLink(url: URL(string: "linker://widget/dday")!) == .dday)
+        #expect(DeepLink(url: URL(string: "linker://widget/calendar")!) == .today)
+        #expect(DeepLink(url: URL(string: "linker://widget/unknown")!) == nil)
+    }
 }

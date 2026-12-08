@@ -268,26 +268,16 @@ enum LinkerColor {
     /// 글래스 위 디데이 구분선 등 옅은 선 (검정 12%).
     static let widgetGlassHairline = Color(argb: 0x1F00_0000)
 
-    // MARK: 위젯 사진 배경 (#339)
-    // 사진첩 사진 배경 (`WidgetPhotoBackground`). 디데이 위젯은 #556 부터 흰 글래스를 쓴다.
+    // MARK: 위젯 사진 (#339, #561)
+    // 「우리 사진」 위젯이 꽉 채워 그리는 사진 (`WidgetPhotoBackground`). 글자가 없어 scrim 은 깔지 않는다.
 
     /// 사진 배경 안쪽 테두리 하이라이트 밝은 쪽 (흰색 75%, 좌상단).
     static let widgetPhotoEdgeHighlight = Color(argb: 0xBFFF_FFFF)
     /// 사진 배경 안쪽 테두리 하이라이트 옅은 쪽 (흰색 15%, 우하단).
     static let widgetPhotoEdgeFade = Color(argb: 0x26FF_FFFF)
 
-    /// 사진 위 어둡게 깔리는 scrim — 위쪽 (검정 25%).
-    static let widgetPhotoScrimTop = Color(argb: 0x4000_0000)
-    /// 사진 위 어둡게 깔리는 scrim — 아래쪽 (검정 60%). 큰 숫자 · 날짜가 아래에 있어 더 진하게.
-    static let widgetPhotoScrimBottom = Color(argb: 0x9900_0000)
     /// 사진 파일을 읽지 못했을 때 바탕 (진회색).
     static let widgetPhotoPlaceholder = Color(rgb: 0x2C2C2E)
-    /// 사진 배경 scrim 그라디언트 (위 → 아래).
-    static let widgetPhotoScrim = LinearGradient(
-        colors: [widgetPhotoScrimTop, widgetPhotoScrimBottom],
-        startPoint: .top,
-        endPoint: .bottom
-    )
 
     // MARK: 미리보기 전용
 

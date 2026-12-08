@@ -1,7 +1,7 @@
 import Foundation
 import WidgetKit
 
-/// 디데이 홈 위젯 사진 배경 풀 동기화 (#339).
+/// 「우리 사진」 위젯 (#561) 사진 풀 동기화 (#339).
 ///
 /// 위젯은 인증 · 네트워크를 쓰지 않으므로 앱이 사진첩 (`couple_photos`) 에서 최대 ``WidgetPhotoPool/poolSize`` 장을
 /// 무작위로 골라 작게 줄여 (긴 변 1000px · JPEG 0.7) App Group `widget-photos/` 에 쓰고 manifest 를 갱신한다.
