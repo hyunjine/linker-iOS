@@ -42,13 +42,24 @@ enum PhotoEncoder {
         return PreparedPhoto(original: original, thumbnail: thumbnail)
     }
 
+    /// 홈 위젯 사진 배경 (#339) 용으로 작게 다시 인코딩한다 — 긴 변 ``WidgetPhotoPool/maxPixelSize`` ·
+    /// 품질 ``WidgetPhotoPool/jpegQuality``. 위젯 extension 메모리 한도 (~30MB) 안에서 디코딩되도록 줄인다.
+    ///
+    /// - Parameter data: 사진첩 원본 JPEG 바이트.
+    /// - Returns: 위젯용 JPEG. 실패하면 nil.
+    static func widgetJPEG(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return jpeg(from: source, maxDimension: WidgetPhotoPool.maxPixelSize, quality: WidgetPhotoPool.jpegQuality)
+    }
+
     /// 긴 변을 `maxDimension` 이하로 맞추고 (방향 적용) JPEG 로 인코딩한다.
     ///
     /// - Parameters:
     ///   - source: 디코딩할 이미지 소스.
     ///   - maxDimension: 긴 변 최대 px.
+    ///   - quality: JPEG 품질 (0~1).
     /// - Returns: JPEG 바이트. 실패하면 nil.
-    private static func jpeg(from source: CGImageSource, maxDimension: Int) -> Data? {
+    private static func jpeg(from source: CGImageSource, maxDimension: Int, quality: CGFloat = PhotoSpec.jpegQuality) -> Data? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -60,7 +71,7 @@ enum PhotoEncoder {
         guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil)
         else { return nil }
         // 메타데이터 (EXIF · GPS) 는 옮기지 않는다 — 방향은 이미 픽셀에 반영됐다.
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: PhotoSpec.jpegQuality] as CFDictionary)
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return nil }
         return output as Data
     }

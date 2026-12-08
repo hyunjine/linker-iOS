@@ -91,10 +91,18 @@ extension View {
     ///
     /// `containerBackground(for: .widget)` 에 ``WidgetGlassBackground`` 를 깔고,
     /// Full color 모드에서만 컨텐츠를 흰 글자 톤으로 바꾼다.
-    func widgetGlassStyle() -> some View {
+    /// `photoFileName` 이 있으면 글래스 그라디언트 대신 사진 + 어두운 scrim (``WidgetPhotoBackground``, #339) 을 깐다 —
+    /// 글자는 같은 흰 톤이라 그대로 읽힌다. Tinted · Clear 모드에선 시스템이 배경을 걷어내므로 사진도 함께 빠진다.
+    ///
+    /// - Parameter photoFileName: App Group `widget-photos/` 의 배경 사진 파일 이름. nil 이면 글래스.
+    func widgetGlassStyle(photoFileName: String? = nil) -> some View {
         modifier(WidgetGlassContent())
             .containerBackground(for: .widget) {
-                WidgetGlassBackground()
+                if let photoFileName {
+                    WidgetPhotoBackground(fileName: photoFileName)
+                } else {
+                    WidgetGlassBackground()
+                }
             }
     }
 }

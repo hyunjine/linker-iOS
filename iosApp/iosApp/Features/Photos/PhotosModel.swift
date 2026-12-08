@@ -64,6 +64,7 @@ final class PhotosModel {
         await photos.observeChanges { [weak self] in
             guard let self else { return }
             Task { await self.reload() }
+            WidgetPhotoSync.requestRefresh()  // 파트너가 올리거나 지운 사진을 위젯 풀에 반영 (#339)
         }
     }
 
@@ -138,6 +139,7 @@ final class PhotosModel {
             pendingRetry = nil
             uploading = false
             pending = nil
+            WidgetPhotoSync.requestRefresh()  // 위젯 사진 풀에 새 사진이 들어갈 수 있게 (#339)
             await reload()
         } catch {
             print("[Photo] 업로드 실패: \(error)")
