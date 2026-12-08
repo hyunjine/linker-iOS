@@ -29,6 +29,19 @@ Firebase Admin 서비스 계정 만들기:
 
 Phase A 스켈레톤은 발송 로직 미구현. Phase B 에서 채운다.
 
+## send-photo-push
+
+사진첩에 사진을 추가하면 상대방에게 「OO 님이 사진을 추가했어요」 푸시 (#526).
+`couple_photos` AFTER INSERT 트리거 (`tg_couple_photos_notify_insert`) 가 사진 id 만 넘겨 호출한다.
+`verify_jwt = false` (config.toml) — 함수가 id 로 DB 를 다시 읽고 5분 넘은 사진은 무시한다.
+
+- 여러 장 묶음 (trailing debounce): 202 로 바로 응답한 뒤 백그라운드에서 23초 대기 → 같은 업로더의 더 최근 사진이
+  있으면 건너뛴다. 마지막 호출만 간격 20초 이하로 이어진 사진 수를 세어 「12월 8일 · 사진 3장」 한 번 보낸다.
+- data: `reason = photo_added` · `couple_id` · `photo_id` · `taken_on` · `count`. 2.0 앱은 탭하면 사진첩으로,
+  1.x 앱은 모르는 reason 이라 알림만 표시한다.
+- 알림 내역: kind `partner`, dedupe_key `photo:<사진 id>`.
+- 테스트: `deno test supabase/functions/send-photo-push/`
+
 ## send-announcement
 
 관리자 콘솔(#261) 에서 호출하는 공지 푸시 발송 함수. 요청 JWT 를 검증하고
