@@ -28,6 +28,7 @@ enum DeepLink: Hashable, Sendable {
     /// | `linker://widget/today` · `calendar` | 오늘 날짜 상세 |
     /// | `linker://widget/tasks` | 할 일 |
     /// | `linker://widget/dday` | 디데이 |
+    /// | `linker://widget/photos` | 사진첩 (「우리 사진」 위젯, #561) |
     ///
     /// - Parameter url: 열린 URL. 다른 스킴 (Google · MSAL 콜백) 이면 nil.
     init?(url: URL) {
@@ -36,6 +37,7 @@ enum DeepLink: Hashable, Sendable {
         case "today", "calendar": self = .today
         case "tasks": self = .tasks
         case "dday": self = .dday
+        case "photos": self = .photos
         default: return nil
         }
     }

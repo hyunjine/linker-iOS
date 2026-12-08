@@ -1,8 +1,8 @@
 import Foundation
 
-// 디데이 홈 위젯 사진 배경 (#339) — 앱 · 위젯 extension 이 **같이 컴파일하는** 파일.
-// 앱 (`WidgetPhotoSync`) 이 사진첩에서 고른 사진을 App Group 에 내려 두고 manifest 를 쓰면, 위젯 (`DdayProvider`) 이
-// manifest 를 읽어 1시간마다 다른 사진을 배경으로 보여준다. Foundation 만 쓴다 (위젯은 Supabase 를 링크하지 않는다).
+// 위젯 사진 풀 (#339) — 앱 · 위젯 extension 이 **같이 컴파일하는** 파일.
+// 앱 (`WidgetPhotoSync`) 이 사진첩에서 고른 사진을 App Group 에 내려 두고 manifest 를 쓰면, 「우리 사진」 위젯
+// (`PhotoProvider`, #561) 이 manifest 를 읽어 1시간마다 다른 사진을 보여준다. Foundation 만 쓴다 (위젯은 Supabase 를 링크하지 않는다).
 
 /// App Group 에 저장된 위젯 사진 풀 목록. 파일: `group.com.hyunjine.linker/widget-photos/manifest.json`.
 struct WidgetPhotoManifest: Codable, Hashable, Sendable {
@@ -26,8 +26,8 @@ struct WidgetPhotoManifest: Codable, Hashable, Sendable {
 /// 위젯 사진 풀 규칙 — 어떤 사진을 고르고 · 버리고 · 몇 시에 무엇을 보여줄지. 순수 함수라 단위 테스트한다.
 enum WidgetPhotoPool {
 
-    /// 사진 배경을 쓰는 위젯 kind (`DdayHomeWidget`).
-    static let widgetKind = "DdayHomeWidget"
+    /// 사진 풀을 보여주는 위젯 kind (「우리 사진」 `PhotoWidget`, #561). 풀이 바뀌면 이 kind 만 reload 한다.
+    static let widgetKind = "PhotoWidget"
     /// 위젯과 공유하는 App Group.
     static let appGroupID = "group.com.hyunjine.linker"
     /// App Group 아래 사진 폴더.

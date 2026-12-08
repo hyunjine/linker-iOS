@@ -48,7 +48,7 @@ enum PhotoEncoder {
         return PreparedPhoto(original: original, thumbnail: thumbnail, takenAt: PhotoExif.takenDate(from: properties))
     }
 
-    /// 홈 위젯 사진 배경 (#339) 용으로 작게 다시 인코딩한다 — 긴 변 ``WidgetPhotoPool/maxPixelSize`` ·
+    /// 「우리 사진」 위젯 (#339, #561) 용으로 작게 다시 인코딩한다 — 긴 변 ``WidgetPhotoPool/maxPixelSize`` ·
     /// 품질 ``WidgetPhotoPool/jpegQuality``. 위젯 extension 메모리 한도 (~30MB) 안에서 디코딩되도록 줄인다.
     ///
     /// - Parameter data: 사진첩 원본 JPEG 바이트.

@@ -7,6 +7,7 @@ import SwiftUI
 /// - CalendarWidget: Home systemMedium (좌: 이번 달 미니 달력 · 우: 오늘 할 일 · 일정, #244)
 /// - DdayHomeWidget: Home small/medium D-day 카운터 (#329)
 /// - DdayLockWidget: Lock accessoryCircular D-day 카운터 (#329)
+/// - PhotoWidget: Home small/medium/large 「우리 사진」 — 사진첩 사진을 1시간마다 랜덤으로 (#561)
 @main
 struct LinkerWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -15,5 +16,6 @@ struct LinkerWidgetBundle: WidgetBundle {
         CalendarWidget()
         DdayHomeWidget()
         DdayLockWidget()
+        PhotoWidget()
     }
 }

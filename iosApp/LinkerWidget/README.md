@@ -26,11 +26,15 @@ LinkerWidget (extension)
 - 위젯은 자정에 timeline reload 를 요청 (`Timeline(entries:[entry], policy:.after(midnight))`).
 - 홈 화면 위젯 배경 (#529, #556): 디데이 · 오늘 일정 · split · 캘린더 모두 `widgetGlassStyle()` — 틴트 없는
   흰색 70% (`LinkerColor.widgetGlassBackground`) 위에 어두운 글자. Tinted · Clear 모드에선 시스템이 배경을 걷어낸다.
+- 「우리 사진」 위젯 (#561, `PhotoWidget.swift`, kind `PhotoWidget`): small · medium · large. 사진첩 사진만 글자 없이 꽉 채워
+  1시간마다 바꿔 보여준다 (`contentMarginsDisabled`, 사진은 컨텐츠로 그려 Tinted · Clear 모드에서도 흑백으로 남는다).
+  풀이 비면 (사진 없음 · 로그아웃 · 커플 없음) 흰 글래스 위에 「사진첩에 사진을 올려보세요」. 탭 → `linker://widget/photos` (사진첩).
 - 사진 풀 (#339): 앱 `Core/Widget/WidgetPhotoSync` 가 사진첩 (`couple_photos`) 에서 최대 10장을 무작위로 골라
   긴 변 1000px · JPEG 0.7 로 줄여 App Group `widget-photos/` 에 쓰고 `manifest.json` 을 갱신한다 (하루 한 번 다시 섞고,
-  업로드 · 삭제 · realtime 변경 · 포그라운드마다 지워진 사진을 뺀다). `WidgetPhotoPool.schedule` 로 자정 전까지 매 시 정각 사진을 돌린다
-  (날짜 시드로 섞어 같은 시간대엔 항상 같은 사진). 로그아웃 · 커플 없음이면 풀을 비운다. #556 부터 디데이 위젯은 사진 배경을 쓰지 않으며,
-  사진은 별도 사진 위젯 (후속 이슈) 이 보여준다. `Core/Widget/WidgetPhotoPool.swift` 는 앱 · 위젯 두 target 이 같이 컴파일한다.
+  업로드 · 삭제 · realtime 변경 · 포그라운드마다 지워진 사진을 뺀다). 풀이 바뀌면 `WidgetPhotoPool.widgetKind` (`PhotoWidget`) 만 reload.
+  위젯은 `WidgetPhotoPool.schedule` 로 자정 전까지 매 시 정각 entry 를 만든다 (날짜 시드로 섞어 같은 시간대엔 항상 같은 사진).
+  로그아웃 · 커플 없음이면 풀을 비운다. 디데이 위젯은 #556 부터 사진 배경을 쓰지 않는다.
+  `Core/Widget/WidgetPhotoPool.swift` 는 앱 · 위젯 두 target 이 같이 컴파일한다.
 - 앱은 시작 · foreground 진입 · 로그인 · 로그아웃 · 자정 silent push (`widget_refresh`) 마다 `WidgetSync.refresh()` 로 갱신하고,
   일정 · 할 일 변경 직후엔 화면 모델이 `WidgetSync.requestRefresh()` 를 부른다.
 
