@@ -110,7 +110,7 @@ struct WidgetPayloadBuilder: Sendable {
 
         return WidgetPayload(
             date: today,
-            items: Self.items(from: todayRows, viewerID: viewerID, today: today),
+            items: Self.items(from: todayRows, viewerID: viewerID),
             meColorHex: Self.hex(LinkerColor.calendarColor(for: mine?.calendarColor)),
             partnerColorHex: Self.hex(LinkerColor.calendarColor(for: partner?.calendarColor ?? "pink")),
             usColorHex: Self.hex(usColor),
@@ -132,9 +132,8 @@ struct WidgetPayloadBuilder: Sendable {
     /// - Parameters:
     ///   - rows: 오늘과 겹치는 스케줄.
     ///   - viewerID: 현재 유저 id.
-    ///   - today: 오늘 `yyyy-MM-dd`. 오늘 시작하는 일정에만 `startTime` · `endTime` 을 싣는다 (#519). nil 이면 싣지 않는다.
     /// - Returns: 위젯 항목.
-    static func items(from rows: [Schedule], viewerID: UUID?, today: String? = nil) -> [WidgetPayloadItem] {
+    static func items(from rows: [Schedule], viewerID: UUID?) -> [WidgetPayloadItem] {
         rows.filter { !isPartnerTask($0, viewerID: viewerID) && !($0.type == "task" && $0.isDone) }
             .enumerated()
             .map { index, row -> (index: Int, time: String?, item: WidgetPayloadItem) in
@@ -146,10 +145,7 @@ struct WidgetPayloadBuilder: Sendable {
                     timeLabel: koreanClock(time),
                     ownerKind: row.ownerKind(forViewer: viewerID),
                     isTask: isTask,
-                    isDone: row.isDone,
-                    startTime: row.startDate == today ? time.map { String($0.prefix(5)) } : nil,
-                    endTime: row.startDate == today && row.endDate == today && time != nil
-                        ? row.endTime.map { String($0.prefix(5)) } : nil
+                    isDone: row.isDone
                 )
                 return (index, time, item)
             }
@@ -225,8 +221,10 @@ struct WidgetPayloadBuilder: Sendable {
     ///   - today: 오늘 (UTC 자정).
     /// - Returns: 라벨 · 날짜. 없으면 nil.
     static func nextMilestone(anchor: Date, today: Date) -> (label: String, date: Date)? {
-        // 「함께한 날」 위젯과 같은 규칙을 쓰도록 공용 계산에 맡긴다 (#519).
-        WidgetGlance.nextMilestone(anchor: anchor, today: today).map { (label: $0.label, date: $0.date) }
+        let dayMarks = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 2000, 3000, 5000, 10000]
+        var all = dayMarks.map { ("\($0)일", WidgetDate.adding(days: $0 - 1, to: anchor)) }
+        all += (1...30).map { ("\($0)주년", WidgetDate.adding(years: $0, to: anchor)) }
+        return all.filter { $0.1 >= today }.min { $0.1 < $1.1 }.map { (label: $0.0, date: $0.1) }
     }
 
     /// "HH:MM:SS" → "오전 10:00" / "오후 06:00". nil · 형식 오류는 nil. Kotlin `toKoreanClock` 이식.

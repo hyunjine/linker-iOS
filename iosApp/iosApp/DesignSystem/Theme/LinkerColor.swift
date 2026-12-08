@@ -182,21 +182,6 @@ enum LinkerColor {
     /// 최신 버전 상태 점.
     static let statusOkGreen = Color(rgb: 0x34C759)
 
-    // MARK: 홈 화면 위젯 (#519)
-    // 이 파일은 위젯 extension target 에도 같이 컴파일된다 (`project.pbxproj` 멤버십 예외).
-    // Tinted · Clear 렌더링에서는 시스템이 배경을 글래스로 바꾸고 색을 단색으로 바꾸므로, 아래 색은 Default(fullColor) 에서만 보인다.
-
-    /// 위젯 기본 배경 — 라이트 흰색 · 다크 검정 (시스템 배경을 따른다).
-    static let widgetBackground = Color(uiColor: .systemBackground)
-    /// 「오늘의 우리」 다음 일정 카드 · 「함께한 날」 진행 바 트랙의 기본 바탕 불투명도 (주인 색 · primary 위에 얹는다).
-    static let widgetCardOpacity: Double = 0.12
-    /// 「함께한 날」 숫자 · 하트 · 진행 바 — 로고 코랄 그라디언트 (좌상 → 우하).
-    static let widgetTogetherGradient = LinearGradient(
-        colors: [logoGradientStart, logoGradientEnd],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
     // MARK: 에브리타임 시간표 (#454)
 
     /// 강의 블록 색 (배경 파스텔 · 글자 진한 톤). blue · orange · green · pink · purple · yellow — Kotlin `paletteFor` 와 같은 순서.

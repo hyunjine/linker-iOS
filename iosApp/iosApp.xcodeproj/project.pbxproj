@@ -73,13 +73,6 @@
 			);
 			target = BDC1030530414CAD0018F84A /* LinkerWidgetExtension */;
 		};
-		519A00000000000000000002 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				DesignSystem/Theme/LinkerColor.swift,
-			);
-			target = BDC1030530414CAD0018F84A /* LinkerWidgetExtension */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -92,7 +85,6 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				7D5E0F860461EE696E868D37 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				519A00000000000000000002 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -108,11 +100,6 @@
 		455A00000000000000000002 /* iosAppTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = iosAppTests;
-			sourceTree = "<group>";
-		};
-		519A00000000000000000001 /* WidgetShared */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = WidgetShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -167,7 +154,6 @@
 				233C92811BCC42C0FC21E086 /* Configuration */,
 				9B135DE6C167A223EDE36E4F /* iosApp */,
 				BDC1030B30414CAD0018F84A /* LinkerWidget */,
-				519A00000000000000000001 /* WidgetShared */,
 				455A00000000000000000002 /* iosAppTests */,
 				BD8F01CF303BF1B8000751CF /* Frameworks */,
 				20518BDB74316BC93738C1EB /* Products */,
@@ -204,7 +190,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				9B135DE6C167A223EDE36E4F /* iosApp */,
-				519A00000000000000000001 /* WidgetShared */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -234,7 +219,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BDC1030B30414CAD0018F84A /* LinkerWidget */,
-				519A00000000000000000001 /* WidgetShared */,
 			);
 			name = LinkerWidgetExtension;
 			packageProductDependencies = (
