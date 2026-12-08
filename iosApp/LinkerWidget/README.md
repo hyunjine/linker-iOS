@@ -20,12 +20,6 @@ LinkerWidget (extension)
   ▸ 탭 → `.widgetURL(linker://widget/<today|calendar|dday>)` → 앱 `DeepLink` → AppRouter
 ```
 
-- 틴트 글래스 위젯 (#519): `TodayUsWidget` 「오늘의 우리」 (systemMedium) · `TogetherWidget` 「함께한 날」 (systemSmall).
-  `widgetRenderingMode` 로 Default / Tinted · Clear (accented) 를 나누고 강조 요소만 `.widgetAccentable()`. `.glassEffect` 는 쓰지 않는다 (위젯 미지원).
-  - 「오늘의 우리」 는 항목의 `startTime` · `endTime` (`HH:mm`, 옵셔널) 로 다음 일정 · 남은 시간을 위젯이 계산 (5분 간격 entry).
-  - 「함께한 날」 은 `ddayAnchorDate` 만 믿고 일수 · 기념일 · 진행률을 위젯이 계산 (자정 reload) — 앱을 안 열어도 넘어간다.
-  - 계산 로직은 `iosApp/WidgetShared/WidgetGlance.swift` — 앱 · 위젯 두 target 이 같이 컴파일 (단위 테스트는 `iosAppTests/Widget`).
-  - 색은 `LinkerColor.swift` 한 곳 — 이 파일도 위젯 target 에 멤버십 예외로 포함된다.
 - 앱 `WidgetPayload` 와 위젯 `WidgetTodayPayload` 는 JSON 키가 같아야 한다 (2.0.0 에서 Kotlin → Swift 로 옮김, #456).
 - 위젯이 Supabase 를 직접 조회하지 않는 이유: 위젯 refresh 마다 auth·네트워크 부담이 크고, App Group 파일 read 는
   즉시·오프라인 대응이 된다.
