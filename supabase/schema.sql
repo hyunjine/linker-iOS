@@ -141,6 +141,10 @@ CREATE TABLE IF NOT EXISTS public.schedules (
     -- 시간 있는 일정의 알림 시각 offset (분). pg_cron 이 start_time - N*1min 에 발송 (#251).
     -- 종일 · 할 일은 무시 (reminder_time 사용). Kotlin ReminderOffset enum: 0·5·10·15·30·60.
     reminder_minutes_before INTEGER NOT NULL DEFAULT 5,
+    -- 시간 있는 일정 (#504) · 할 일 (#562) 의 알림 on/off. false = 알림 없음 (pg_cron 이 건너뜀).
+    -- 분 값 · reminder_time 은 그대로 둔다. 종일 일정에는 쓰지 않는다.
+    -- 1.x 앱은 이 컬럼을 모른다 → insert 는 기본값 true, update 는 기존 값 유지.
+    reminder_enabled BOOLEAN NOT NULL DEFAULT true,
     -- 종일 일정 · 할 일의 알림 시각 (KST HH:MM:SS). 기본 09:00 (#251).
     -- 시간 있는 일정은 무시 (reminder_minutes_before 사용).
     reminder_time TIME NOT NULL DEFAULT '09:00:00',

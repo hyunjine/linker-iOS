@@ -8,6 +8,11 @@ project_id = "guxpohhhacljwhyiskdk"
 # 함수 자체가 SUPABASE_SERVICE_ROLE_KEY 로 안전하게 데이터 접근하므로 endpoint 자체는 열려있어도 무방.
 verify_jwt = false
 
+[functions.send-photo-push]
+# couple_photos INSERT 트리거 (#526) 의 pg_net 호출은 Authorization 헤더가 없다. send-schedule-push 와 같은 이유로 끈다.
+# 함수는 payload 의 사진 id 만 받아 DB 에서 다시 읽고, 5분 넘은 사진은 무시한다.
+verify_jwt = false
+
 [functions.asc-webhook]
 # App Store Connect 웹훅 (#395) 은 Authorization 헤더를 보내지 않는다.
 # 대신 함수가 x-apple-signature (HMAC-SHA256) 로 요청을 검증한다.

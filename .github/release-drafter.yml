@@ -45,4 +45,4 @@ template: |
   $CHANGES
 
   ---
-  전체 변경사항: https://github.com/hyunjine/linker/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+  전체 변경사항: https://github.com/hyunjine/linker-iOS/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION

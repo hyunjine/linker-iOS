@@ -1,15 +1,6 @@
-*.iml
-.kotlin
-.gradle
 **/build/
 xcuserdata
-!src/**/build/
-local.properties
-.idea
 .DS_Store
-captures
-.externalNativeBuild
-.cxx
 *.xcodeproj/*
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
@@ -24,3 +15,6 @@ node_modules/
 
 # Supabase CLI 로컬 캐시
 supabase/.temp/
+
+# Swift 앱 로컬 build setting override (#447)
+iosApp/Configuration/Local.xcconfig

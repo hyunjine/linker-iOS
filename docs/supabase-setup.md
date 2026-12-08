@@ -63,14 +63,9 @@
 
 ## 5. 로컬 개발 세팅
 
-`local.properties` (gitignored) 에 아래 2줄 추가:
-
-```properties
-supabase.url=https://guxpohhhacljwhyiskdk.supabase.co
-supabase.publishableKey=sb_publishable_1O5ktPM0NZNlVg8lFWeA4w_Mae55UqH
-```
-
-`shared/build.gradle.kts` 가 이 값을 BuildConfig 로 주입해 클라이언트 초기화 코드에서 참조 (후속 이슈에서 세팅).
+Supabase host · publishable key 는 `iosApp/Configuration/Config.xcconfig` 의 `SUPABASE_HOST` · `SUPABASE_PUBLISHABLE_KEY` 에 있다.
+다른 프로젝트로 붙어 보려면 gitignore 된 `iosApp/Configuration/Local.xcconfig` 에 같은 키를 넣어 덮어쓴다
+(흐름은 [`docs/ios-architecture.md`](./ios-architecture.md) 의 「설정값 흐름」).
 
 ## 6. 후속 이슈 (`#32` 하위)
 
@@ -112,12 +107,12 @@ Free tier 는 **7일간 요청이 없으면 프로젝트가 자동 pause**. 로�
 |---|---|
 | SQL Editor 에서 `permission denied for table auth.users` | 자연스러움. RLS 정책은 정상. Table Editor 로 확인 |
 | 첫 로그인 후 `public.users` 에 row 없음 | `handle_new_auth_user()` 트리거 실패. Supabase 대시보드 Database → Functions → Logs 확인 |
-| 클라이언트에서 `permission denied` | 정책이 너무 타이트하거나 auth 세션 없음. supabase-kt 세션 상태 로그 확인 |
+| 클라이언트에서 `permission denied` | 정책이 너무 타이트하거나 auth 세션 없음. supabase-swift 세션 상태 로그 확인 |
 | 7일 pause 후 첫 요청 지연 | 정상. Supabase 콘솔 방문해서 unpause 하거나 첫 요청 시 자동 wake (~1분) |
 
 ## 9. 참고 링크
 
 - [Supabase Auth Kakao provider](https://supabase.com/docs/guides/auth/social-login/auth-kakao)
-- [supabase-kt (Kotlin Multiplatform)](https://github.com/supabase-community/supabase-kt)
+- [supabase-swift](https://github.com/supabase/supabase-swift)
 - [PostgREST 쿼리 문법](https://postgrest.org/en/stable/references/api/tables_views.html)
 - [Postgres RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)

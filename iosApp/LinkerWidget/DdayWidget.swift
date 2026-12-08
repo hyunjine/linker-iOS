@@ -20,6 +20,8 @@ struct DdayEntry: TimelineEntry {
     let usColorHex: String?
 }
 
+/// 디데이 위젯 (홈 · 잠금화면 공용) provider. 배경은 다른 위젯과 같은 흰색 70% 글래스 (#556) —
+/// 사진첩 사진 배경 (#339) 은 쓰지 않는다.
 struct DdayProvider: TimelineProvider {
     func placeholder(in context: Context) -> DdayEntry {
         DdaySample.filled
@@ -97,7 +99,10 @@ struct DdayHomeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DdayProvider()) { entry in
             DdayHomeView(entry: entry)
-                .containerBackground(for: .widget) { Color.white }
+                // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/dday"))
+                // 흰색 70% 글래스 배경 (#529, #556) — 다른 홈 위젯과 동일. 사진 배경 (#339) 은 쓰지 않는다.
+                .widgetGlassStyle()
         }
         .configurationDisplayName("디데이")
         .description("함께한 지, 다음 기념일까지.")
@@ -112,6 +117,8 @@ struct DdayLockWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DdayProvider()) { entry in
             DdayLockView(entry: entry)
+                // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/dday"))
                 .containerBackground(for: .widget) { Color.clear }
         }
         .configurationDisplayName("디데이")
@@ -122,20 +129,12 @@ struct DdayLockWidget: Widget {
 
 // MARK: - Views
 
-private let brandBlue = Color(red: 0.0, green: 0.5412, blue: 1.0)
-private let textPrimary = Color(red: 0.1020, green: 0.1020, blue: 0.1020)
-private let textSecondary = Color(red: 0.4196, green: 0.4196, blue: 0.4392)
-private let badgeBg = Color(red: 0.9020, green: 0.9490, blue: 1.0)
-private let divider = Color(red: 0.9059, green: 0.9059, blue: 0.9137)
-
-/// payload hex ("#RRGGBB") → SwiftUI Color. 잘못된 값이면 브랜드 블루로 폴백.
+/// payload hex ("#RRGGBB") → SwiftUI Color. 잘못된 값이면 브랜드 블루 (`LinkerColor.calendarBlue`) 로 폴백.
+///
+/// - Parameter hex: 커플 us 색 hex 문자열.
+/// - Returns: 배지 배경에 쓸 색.
 private func colorFromHex(_ hex: String?) -> Color {
-    guard let hex = hex, hex.hasPrefix("#"), hex.count == 7,
-          let val = UInt32(hex.dropFirst(), radix: 16) else { return brandBlue }
-    let r = Double((val >> 16) & 0xff) / 255.0
-    let g = Double((val >> 8) & 0xff) / 255.0
-    let b = Double(val & 0xff) / 255.0
-    return Color(red: r, green: g, blue: b)
+    LinkerColor.calendarColor(for: hex)
 }
 
 private struct DdayHomeView: View {
@@ -155,24 +154,24 @@ private struct DdayHomeView: View {
 private struct DdaySmallView: View {
     let entry: DdayEntry
     var body: some View {
-        let brand = colorFromHex(entry.usColorHex)
         VStack(alignment: .leading, spacing: 0) {
             Text("함께한 지")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(brand)
+                .foregroundStyle(.glassSecondary)
             Spacer(minLength: 0)
             HStack(alignment: .lastTextBaseline, spacing: 3) {
                 Text(entry.daysCount.map { "\($0)" } ?? "-")
                     .font(.system(size: 48, weight: .bold))
-                    .foregroundColor(brand)
+                    .foregroundStyle(.primary)
                 Text("일")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(brand)
+                    .foregroundStyle(.primary)
             }
+            .widgetAccentable()
             Spacer(minLength: 0)
             Text(entry.anchorDisplay ?? "앵커를 설정해주세요")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundColor(textSecondary)
+                .foregroundStyle(.glassSecondary)
         }
     }
 }
@@ -187,38 +186,39 @@ private struct DdayMediumView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("함께한 지")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(brand)
+                    .foregroundStyle(.glassSecondary)
                 Spacer(minLength: 0)
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
                     Text(entry.daysCount.map { "\($0)" } ?? "-")
                         .font(.system(size: 56, weight: .bold))
-                        .foregroundColor(brand)
+                        .foregroundStyle(.primary)
                     Text("일")
                         .font(.system(size: 22, weight: .bold))
-                        .foregroundColor(brand)
+                        .foregroundStyle(.primary)
                 }
+                .widgetAccentable()
                 Spacer(minLength: 0)
                 Text(entry.anchorDisplay ?? "앵커를 설정해주세요")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(textSecondary)
+                    .foregroundStyle(.glassSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Divider().overlay(divider).frame(width: 1)
+            Divider().overlay(LinkerColor.widgetGlassHairline).frame(width: 1)
                 .padding(.vertical, 4)
 
             // 우 절반
             VStack(alignment: .leading, spacing: 0) {
                 Text("🎉 다음 기념일")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(textSecondary)
+                    .foregroundStyle(.glassSecondary)
                 Spacer(minLength: 0).frame(height: 8)
                 Text(entry.nextLabel ?? "—")
                     .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(textPrimary)
+                    .foregroundStyle(.primary)
                 Text(entry.nextDateDisplay ?? " ")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(textSecondary)
+                    .foregroundStyle(.glassSecondary)
                     .padding(.top, 4)
                 Spacer(minLength: 0)
                 HStack {
@@ -226,12 +226,15 @@ private struct DdayMediumView: View {
                     if let badge = entry.nextDBadge {
                         Text(badge)
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(brand)
+                            .foregroundStyle(LinkerColor.onPrimary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(
+                                // 커플 us 색을 꽉 채운 배지 + 흰 글자 (#529) — 흰 글래스 위에서도 또렷하다.
+                                // Tinted 모드에선 배지 면만 틴트 색으로 강조.
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(brand.opacity(0.12))
+                                    .fill(brand)
+                                    .widgetAccentable()
                             )
                     }
                 }

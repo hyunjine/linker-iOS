@@ -2,7 +2,7 @@
 //
 // 관리자 콘솔(#261) 에서 호출하는 공지 푸시 발송 함수.
 // 요청 유저의 JWT 를 검증하고, 함수 안에서도 admin uid 화이트리스트를 다시 확인한 뒤
-// (브라우저 우회 방지) user_devices 에 등록된 FCM 토큰 전체에 병렬로 v1 push 를 쏜다.
+// (브라우저 우회 방지) user_devices 에 등록된 기기 (FID 우선, 없으면 FCM 토큰) 전체에 병렬로 v1 push 를 쏜다.
 //
 // 필요한 Supabase Secrets:
 //   FCM_PROJECT_ID              — Firebase 프로젝트 ID
@@ -21,18 +21,12 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { create as jwtCreate, getNumericDate } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
+import { fcmContextFromEnv, selectDevices, sendToDevice } from "../_shared/fcm.ts";
 
 interface RequestBody {
   title?: string;
   body?: string;
   userIds?: string[] | "all";
-}
-
-interface ServiceAccount {
-  client_email: string;
-  private_key: string;
-  project_id: string;
 }
 
 interface SendError {
@@ -94,147 +88,24 @@ function jsonResponse(req: Request, status: number, body: unknown): Response {
   });
 }
 
-let cachedAccessToken: { token: string; expiresAt: number } | null = null;
-
 /**
- * FCM v1 발급용 access token 을 조회 (1시간 캐시).
- * @param serviceAccount Firebase Admin 서비스 계정 정보
- * @return OAuth2 access token 문자열
+ * 공지 push 메시지 (대상 필드 제외). 대상 (`fid` | `token`) 은 `sendToDevice` 가 채운다.
+ *
+ * @param title 알림 제목.
+ * @param body 알림 본문.
+ * @return FCM v1 `Message` 본문.
  */
-async function getFcmAccessToken(serviceAccount: ServiceAccount): Promise<string> {
-  const now = Date.now();
-  if (cachedAccessToken && cachedAccessToken.expiresAt > now + 60_000) {
-    return cachedAccessToken.token;
-  }
-
-  const pkcs8 = await importPkcs8(serviceAccount.private_key);
-  const claims = {
-    iss: serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: getNumericDate(0),
-    exp: getNumericDate(60 * 60),
-  };
-  const jwt = await jwtCreate({ alg: "RS256", typ: "JWT" }, claims, pkcs8);
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`OAuth2 token 교환 실패 ${res.status}: ${await res.text()}`);
-  }
-  const data = (await res.json()) as { access_token: string; expires_in: number };
-  cachedAccessToken = {
-    token: data.access_token,
-    expiresAt: now + data.expires_in * 1000,
-  };
-  return data.access_token;
-}
-
-/**
- * PEM PKCS#8 문자열을 WebCrypto CryptoKey (RS256) 로 파싱.
- * @param pem 서비스 계정 private_key 필드 원문
- * @return 서명용 CryptoKey
- */
-async function importPkcs8(pem: string): Promise<CryptoKey> {
-  const b64 = pem
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
-    .replace(/\s+/g, "");
-  const der = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  return crypto.subtle.importKey(
-    "pkcs8",
-    der,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-}
-
-/**
- * 하나의 FCM 토큰에 공지 push 를 발송.
- * @param accessToken OAuth2 access token
- * @param projectId Firebase 프로젝트 ID
- * @param token 대상 FCM 등록 토큰
- * @param title 알림 제목
- * @param body 알림 본문
- * @param supabase user_devices stale token 정리용 클라이언트
- * @return 발송 성공 여부와 실패 사유
- */
-async function sendFcmMessage(
-  accessToken: string,
-  projectId: string,
-  token: string,
-  title: string,
-  body: string,
-  supabase: ReturnType<typeof createClient>,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
+function announcementMessage(title: string, body: string): Record<string, unknown> {
+  return {
+    notification: { title, body },
+    data: { reason: "announcement" },
+    apns: {
+      payload: {
+        aps: { sound: "default", "content-available": 1 },
       },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title, body },
-          data: { reason: "announcement" },
-          apns: {
-            payload: {
-              aps: { sound: "default", "content-available": 1 },
-            },
-          },
-          android: { priority: "HIGH", notification: { sound: "default" } },
-        },
-      }),
     },
-  );
-  if (res.ok) {
-    console.log(`[announcement] FCM 성공 token=${token.substring(0, 12)}…`);
-    return { ok: true };
-  }
-  const text = await res.text();
-  console.error(
-    `[announcement] FCM 실패 token=${token.substring(0, 12)}… ${res.status}: ${text}`,
-  );
-  // 스테일 토큰(앱 삭제·데이터 초기화·rotate) 은 다음 발송 때 또 실패하지 않도록 즉시 정리.
-  if (isStaleTokenError(res.status, text)) {
-    const { error } = await supabase.from("user_devices").delete().eq("fcm_token", token);
-    if (error) {
-      console.error(`[announcement] 스테일 토큰 삭제 실패: ${error.message}`);
-    } else {
-      console.log(`[announcement] 스테일 토큰 삭제 완료 token=${token.substring(0, 12)}…`);
-    }
-  }
-  return { ok: false, reason: extractReason(res.status, text) };
-}
-
-function isStaleTokenError(status: number, body: string): boolean {
-  if (status !== 404 && status !== 400) return false;
-  return body.includes("UNREGISTERED") || body.includes("INVALID_ARGUMENT");
-}
-
-/** FCM 응답 본문에서 대표 에러 코드를 뽑아낸다. 파싱 실패면 status 만 반환. */
-function extractReason(status: number, body: string): string {
-  try {
-    const parsed = JSON.parse(body) as {
-      error?: { status?: string; message?: string };
-    };
-    const code = parsed.error?.status ?? "";
-    const msg = parsed.error?.message ?? "";
-    if (code || msg) return `${code || `http_${status}`}${msg ? `: ${msg}` : ""}`;
-  } catch {
-    // JSON 아님 → 아래 폴백.
-  }
-  return `http_${status}`;
+    android: { priority: "HIGH", notification: { sound: "default" } },
+  };
 }
 
 /** ADMIN_UIDS env 를 파싱해 Set 으로 반환. 공백 · 빈 항목 제거. */
@@ -370,29 +241,26 @@ serve(async (req) => {
     }
     await recordNotifications(supabase, recipientIds, { kind: "announcement", title, body });
 
-    const query = supabase.from("user_devices").select("user_id, fcm_token, platform");
-    const { data: devices, error: devErr } = userIds === "all"
-      ? await query
-      : await query.in("user_id", userIds);
-    if (devErr) throw devErr;
+    const devices = await selectDevices(
+      supabase,
+      ["user_id", "fcm_token", "platform"],
+      (q) => (userIds === "all" ? q : q.in("user_id", userIds)),
+    );
 
-    if (!devices || devices.length === 0) {
+    if (devices.length === 0) {
       return jsonResponse(req, 200, { sent: 0, failed: 0, errors: [] });
     }
 
     // 5. FCM access token 발급.
-    const projectId = Deno.env.get("FCM_PROJECT_ID")!;
-    const saJson = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!;
-    const sa = JSON.parse(saJson) as ServiceAccount;
-    const accessToken = await getFcmAccessToken(sa);
+    const fcm = await fcmContextFromEnv(supabase);
 
     // 6. 병렬 발송. per-device 실패는 throw 하지 않고 errors[] 에 축적.
-    type DeviceRow = { user_id: string; fcm_token: string; platform: string };
-    const rows = devices as DeviceRow[];
+    const rows = devices;
+    const message = announcementMessage(title, body);
     const results = await Promise.allSettled(
       rows.map((dev) =>
-        sendFcmMessage(accessToken, projectId, dev.fcm_token, title, body, supabase)
-          .then((r) => ({ userId: dev.user_id, result: r })),
+        sendToDevice(fcm, dev, message, { prefix: "[announcement]" })
+          .then((r) => ({ userId: dev.user_id ?? "", result: r })),
       ),
     );
 
@@ -407,13 +275,13 @@ serve(async (req) => {
           sent++;
         } else {
           failed++;
-          errors.push({ userId: row.user_id, reason: r.value.result.reason });
+          errors.push({ userId: row.user_id ?? "", reason: r.value.result.reason });
         }
       } else {
         failed++;
         const reason = r.reason instanceof Error ? r.reason.message : String(r.reason);
         console.error(`[announcement] 예외 user_id=${row.user_id} ${reason}`);
-        errors.push({ userId: row.user_id, reason });
+        errors.push({ userId: row.user_id ?? "", reason });
       }
     }
 

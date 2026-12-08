@@ -25,10 +25,9 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 
 | 값 | 어디에 | 누가 정하나 |
 |---|---|---|
-| 버전 이름 `X.Y.Z` | `iosApp/Configuration/Config.xcconfig` 의 `MARKETING_VERSION` (iOS · Android versionName · 앱 내 표시 공통) | `develop/vX.Y.Z` 를 만들 때 `scripts/create-dev-branch.sh`. 손으로 바꾸면 승격 PR 의 Release Check 가 브랜치 이름과 비교해 막는다 |
+| 버전 이름 `X.Y.Z` | `iosApp/Configuration/Config.xcconfig` 의 `MARKETING_VERSION` (앱 · 위젯 · 앱 내 표시 공통) | `develop/vX.Y.Z` 를 만들 때 `scripts/create-dev-branch.sh`. 손으로 바꾸면 승격 PR 의 Release Check 가 브랜치 이름과 비교해 막는다 |
 | iOS 빌드 번호 | Xcode Cloud `CI_BUILD_NUMBER` | Xcode Cloud. `iosApp/ci_scripts/ci_post_clone.sh` 가 archive 전에 `CURRENT_PROJECT_VERSION` 을 덮어쓴다 |
 | 로컬 빌드 번호 | `Config.xcconfig` 의 `CURRENT_PROJECT_VERSION=1` | 고정. 올리지 않는다 |
-| Android versionCode | `MARKETING_VERSION` 에서 계산 (`androidApp/build.gradle.kts`) | 자동 |
 
 - 릴리즈마다 올리던 버전 bump PR 은 없다. CI 는 브랜치에 커밋하지 않는다.
 - 같은 버전을 다시 내보낼 때 (archive 실패 재시도 · 수정 후 재승격) 도 번호를 손댈 필요가 없다 —
@@ -46,7 +45,7 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 
 | 워크플로 | 트리거 |
 |---|---|
-| `supabase-deploy.yml` · `supabase-migrate.yml` · `adminweb-deploy.yml` · `release-drafter.yml` | `develop/**` push |
+| `supabase-deploy.yml` · `supabase-migrate.yml` · `release-drafter.yml` | `develop/**` push |
 | `release-check.yml` | `release` 대상 PR |
 | `release.yml` | `release` push |
 | Xcode Cloud archive | `release` 변경 (App Store Connect 에서 설정) |

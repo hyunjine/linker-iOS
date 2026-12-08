@@ -1,11 +1,9 @@
 // 공개 식별자 + 릴리즈 버전 + 클라이언트에 baked-in 될 API 키.
-// 시크릿이라 부를 만한 값 없음 — 어차피 IPA/APK 안에 박혀 배포되므로 저장소에 checkin.
+// 시크릿이라 부를 만한 값 없음 — 어차피 IPA 안에 박혀 배포되므로 저장소에 checkin.
 //   - Supabase Publishable key: 이름 그대로 공개용 (RLS 로 보호)
-//   - Google Web OAuth Client ID: OAuth 공개 식별자
 //   - data.go.kr 특일정보 API 키: 클라이언트에 baked in, rate-limit per-key (rotate 필요 시 별도 처리)
 //
-// 로컬에서 override 하고 싶으면 `local.properties` 에 같은 키를 넣으면 그 값이 우선.
-// Xcode Cloud/CI 는 local.properties 없어도 이 파일의 값을 사용.
+// 로컬에서 override 하고 싶으면 맨 아래 `Local.xcconfig` 에 같은 키를 넣는다.
 //
 // 버전 (#433 · docs/release.md):
 //   - MARKETING_VERSION 은 개발 브랜치 `develop/vX.Y.Z` 의 X.Y.Z 와 같다. 브랜치를 만들 때
@@ -19,24 +17,19 @@ TEAM_ID=YCCX589JXZ
 PRODUCT_NAME=Linker
 PRODUCT_BUNDLE_IDENTIFIER=com.hyunjine.linker
 
-MARKETING_VERSION=1.7.0
+MARKETING_VERSION=2.0.0
 CURRENT_PROJECT_VERSION=1
 
 // Supabase (프로젝트 guxpohhhacljwhyiskdk).
-// 주의: 아래 URL 은 build.gradle.kts 가 자체 파싱해 씀. Xcode 의 xcconfig 프리프로세서
-// 는 `//` 뒤를 주석으로 취급해 URL 을 truncate 할 수 있으므로, iOS 쪽 build setting
-// (Info.plist substitution 등) 으로는 이 값을 참조하지 않는다 — shared Kotlin/Native
-// framework 안의 `Secrets.SupabaseUrl` 상수로만 소비된다.
-SUPABASE_URL=https://guxpohhhacljwhyiskdk.supabase.co
+// Xcode 의 xcconfig 프리프로세서는 `//` 뒤를 주석으로 취급해 URL 을 truncate 하므로 host 만 둔다 —
+// Info.plist 의 `LinkerSupabaseURL = https://$(SUPABASE_HOST)` 로 조합돼 `AppConfig.supabaseURL` 로 읽힌다.
+SUPABASE_HOST=guxpohhhacljwhyiskdk.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_1O5ktPM0NZNlVg8lFWeA4w_Mae55UqH
-
-// Google OAuth Web Client ID (Android Credential Manager · Supabase audience 검증)
-GOOGLE_WEB_CLIENT_ID=319241271170-talfk79qn5qdu8lkjm27rhm7r52ocfep.apps.googleusercontent.com
 
 // data.go.kr 특일정보 API key (URL-encoded 원본)
 HOLIDAY_API_KEY=MDrnWhPMe%2FUxsbwq%2FchXWEaPt81DPw%2BIkTIDFm0O8n%2BKF29ZHGKyyA1FbhY2oW39RnRUkwHMyDzGmclKFrJHnQ%3D%3D
 
-// Microsoft Entra ID (Azure AD) 앱 등록의 Application (client) ID.
-// 회사 테넌트 단일 등록 (#242, 앱 이름 "Dashborad" · 사내 다른 앱과 공용). authority 는 테넌트 ID 고정.
-// MSAL SDK (iOS/Android) 및 Graph API 접근 audience 로 소비.
-OUTLOOK_CLIENT_ID=7e970034-cbcd-4a89-9e40-0a3dc40024db
+// 로컬 override (#447). gitignore 된 `Local.xcconfig` 가 있으면 위 값을 덮어쓴다.
+// 예: 다른 Supabase 프로젝트로 붙어 보기 — `SUPABASE_HOST=...` · `SUPABASE_PUBLISHABLE_KEY=...`.
+// 파일이 없으면 (Xcode Cloud 포함) 조용히 건너뛴다.
+#include? "Local.xcconfig"

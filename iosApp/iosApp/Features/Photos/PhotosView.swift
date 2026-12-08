@@ -1,0 +1,226 @@
+import PhotosUI
+import SwiftUI
+
+/// 커플 사진첩 화면 (Kotlin `PhotosScreen` · `PhotosRoute`). 드로어 "사진첩" 에서 진입.
+///
+/// 최신 달이 위에 오는 월별 그리드 (3열 정사각형 썸네일) + 우상단 추가 버튼. 사진 선택 (최대 20장, #539) → 날짜 확인 시트 → 업로드까지
+/// 이 화면에서 끝내고, 화면 이동 (전체 보기 · 커플 연결) 만 라우터로 넘긴다.
+/// 커플 미연결이면 그리드 대신 커플 연결 안내를 보여준다 — 사진은 커플 단위 데이터라 올릴 대상이 없다.
+struct PhotosView: View {
+    @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var model: PhotosModel
+    @State private var showPicker = false
+    @State private var pickerItems: [PhotosPickerItem] = []
+    /// false 면 (프리뷰) 조회 · 구독을 하지 않는다.
+    private let live: Bool
+
+    init() {
+        _model = State(initialValue: PhotosModel())
+        live = true
+    }
+
+    #if DEBUG
+    /// 프리뷰 · 화면 확인용. 주어진 모델을 그대로 그리고 서버 조회를 하지 않는다.
+    ///
+    /// - Parameter model: 표시할 상태가 채워진 모델.
+    init(previewModel model: PhotosModel) {
+        _model = State(initialValue: model)
+        live = false
+    }
+    #endif
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(spacing: 0) {
+            if model.uploading { uploadingBanner }
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(LinkerColor.surfaceGray)
+        .linkerNavigationBar(
+            title: "사진첩",
+            // 커플 미연결이면 올릴 대상이 없어 숨긴다.
+            trailing: isCoupleLinked
+                ? .icon("plus", accessibilityLabel: "사진 추가", isEnabled: !model.preparing, action: openPicker)
+                : nil
+        )
+        .photosPicker(
+            isPresented: $showPicker,
+            selection: $pickerItems,
+            maxSelectionCount: PhotoBatch.maxSelection,
+            selectionBehavior: .ordered,
+            matching: .images,
+            preferredItemEncoding: .current
+        )
+        .onChange(of: pickerItems) { _, items in
+            guard !items.isEmpty else { return }
+            pickerItems = []
+            Task { await model.picked(items) }
+        }
+        .appBottomSheet(
+            isPresented: Binding(get: { !model.pending.isEmpty }, set: { if !$0 { model.cancelPending() } })
+        ) {
+            PhotoDateConfirmSheet(
+                items: model.pending,
+                // 사진은 사진첩에서만 올린다 — 찍은 날짜가 없으면 오늘.
+                today: PhotoDate.today,
+                progress: model.progress,
+                failed: model.failed,
+                attempted: model.lastAttempted,
+                onConfirm: { takenOn in Task { await model.confirmUpload(takenOn: takenOn) } },
+                onSkip: { model.cancelPending() }
+            )
+            .interactiveDismissDisabled(model.uploading)
+        }
+        .overlay {
+            if model.preparing { ProgressView().controlSize(.large) }
+        }
+        .task {
+            guard live else { return }
+            await model.reload()
+        }
+        .task {
+            guard live else { return }
+            await model.observeRealtime()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 백그라운드 동안 소켓이 끊겨 놓친 변경 (파트너 업로드 · 삭제) 을 메우는 안전망 (#540).
+            guard live, phase == .active else { return }
+            Task { await model.reload() }
+        }
+    }
+
+    // MARK: - 상태별 콘텐츠
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .loading:
+            LoadingContent()
+        case .noCouple:
+            LinkerEmptyState(
+                "상대방과 연결해 주세요",
+                systemImage: "person.2.fill",
+                description: "사진첩은 상대방과 연결한 뒤 쓸 수 있어요.\n연결하면 둘이 함께 사진을 모을 수 있어요.",
+                actionLabel: "상대방 연결"
+            ) { router.push(.coupleLink) }
+        case let .loaded(sections) where sections.isEmpty:
+            // Figma 341:1823 (Empty State / Content Unavailable 455:2603).
+            LinkerEmptyState(
+                "아직 사진이 없어요",
+                systemImage: "photo.on.rectangle",
+                description: "날짜를 정해 첫 사진을 올려보세요",
+                actionLabel: "첫 사진 추가",
+                action: openPicker
+            )
+        case let .loaded(sections):
+            PhotoGrid(sections: sections) { router.push(.photoViewer(photoID: $0.id)) }
+        }
+    }
+
+    private var isCoupleLinked: Bool {
+        if case .noCouple = model.state { false } else { true }
+    }
+
+    private func openPicker() {
+        showPicker = true
+    }
+
+    // MARK: - 배너
+
+    /// 업로드 진행 배너.
+    private var uploadingBanner: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(LinkerColor.primaryBlue)
+            Text(uploadingText)
+                .font(.linker(14))
+                .foregroundStyle(LinkerColor.primaryBlue)
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(LinkerColor.primaryBlue.opacity(0.12), in: .rect(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+
+    /// 업로드 배너 문구. 여러 장이면 진행 (n/N) 을 붙인다.
+    private var uploadingText: String {
+        guard let progress = model.progress, progress.total > 1 else { return "사진을 올리는 중…" }
+        return "사진을 올리는 중… \(progress.label)"
+    }
+}
+
+/// 썸네일 사이 간격. iOS 사진 앱처럼 화면 끝까지 꽉 채운다 (좌우 여백 없음).
+private let gridSpacing: CGFloat = 2
+
+/// 월별 3열 정사각형 그리드.
+private struct PhotoGrid: View {
+    let sections: [PhotoMonthSection]
+    let onTap: (PhotoItem) -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: gridSpacing), count: 3)
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: gridSpacing) {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.photos) { photo in
+                            Button { onTap(photo) } label: {
+                                PhotoImage(path: photo.thumbPath, url: photo.thumbURL)
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(PhotoDate.display(photo.takenOn)) 사진")
+                        }
+                    } header: {
+                        Text(section.label)
+                            .font(.linker(15, weight: .semibold))
+                            .foregroundStyle(LinkerColor.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 16)
+                            .padding(.bottom, 8)
+                    }
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .scrollsToTopOnTitleTap()
+    }
+}
+
+#if DEBUG
+extension PhotosModel {
+    /// 프리뷰 · 화면 확인용 모델.
+    ///
+    /// - Parameters:
+    ///   - state: 목록 상태.
+    ///   - uploading: 업로드 진행 중.
+    ///   - failed: 업로드 실패.
+    /// - Returns: 상태가 채워진 모델.
+    static func preview(_ state: State, uploading: Bool = false, failed: Bool = false) -> PhotosModel {
+        let model = PhotosModel()
+        model.debugSet(state: state, uploading: uploading, failed: failed)
+        return model
+    }
+}
+
+#Preview("사진첩 · 빈 상태") {
+    NavigationStack { PhotosView(previewModel: .preview(.loaded([]))) }
+        .environment(AppRouter())
+}
+
+#Preview("사진첩 · 미연결") {
+    NavigationStack { PhotosView(previewModel: .preview(.noCouple)) }
+        .environment(AppRouter())
+}
+
+#Preview("사진첩 · 로딩") {
+    NavigationStack { PhotosView(previewModel: .preview(.loading)) }
+        .environment(AppRouter())
+}
+#endif

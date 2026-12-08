@@ -80,12 +80,11 @@ struct TodayScheduleWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: TodayScheduleProvider()) { entry in
             TodayScheduleView(entry: entry)
-                // 홈화면 위젯은 반투명 material 로 벽지가 은은히 비치도록 (이슈 #174).
-                // Lock screen accessory 는 iOS 가 자체 시스템 톤을 씌우므로 아래 배경은
-                // 사실상 무시됨 (AccessoryWidgetBackground 별도 사용).
-                .containerBackground(for: .widget) {
-                    Rectangle().fill(.ultraThinMaterial)
-                }
+                // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
+                .widgetURL(URL(string: "linker://widget/today"))
+                // 홈화면 위젯은 흰색 70% 글래스 배경 (#529, #556). Lock screen accessory 는 iOS 가
+                // 자체 시스템 톤을 씌우므로 배경은 사실상 무시됨 (AccessoryWidgetBackground 별도 사용).
+                .widgetGlassStyle()
         }
         .configurationDisplayName("오늘 일정")
         .description("현진이랑민교의 오늘 스케줄과 할 일을 한눈에.")
@@ -144,7 +143,7 @@ private struct CircularView: View {
                     .monospacedDigit()
                 Text("일정")
                     .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
             }
         }
     }
@@ -164,7 +163,7 @@ private struct RectangularView: View {
             }
         } else {
             VStack(alignment: .leading) {
-                Text("오늘 일정 없음").font(.caption).foregroundStyle(.secondary)
+                Text("오늘 일정 없음").font(.caption).foregroundStyle(.glassSecondary)
             }
         }
     }
@@ -181,7 +180,7 @@ private struct RectangularView: View {
             }
             if hiddenCount > 0 {
                 Text("+\(hiddenCount)개")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).foregroundStyle(.glassSecondary)
             }
         }
     }
@@ -193,17 +192,18 @@ private struct SmallView: View {
         let colors = OwnerColors(payload: entry.payload)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(todayHeader).font(.caption).foregroundStyle(.secondary)
+                Text(todayHeader).font(.caption).foregroundStyle(.glassSecondary)
+                    .widgetAccentable()
                 Spacer()
                 if let n = entry.payload?.items.count, n > 0 {
-                    Text("\(n)").font(.caption2).foregroundStyle(.secondary)
+                    Text("\(n)").font(.caption2).foregroundStyle(.glassSecondary)
                 }
             }
             if let items = entry.payload?.items, !items.isEmpty {
                 AdaptiveScheduleList(items: items, rowSize: .small, colors: colors)
             } else {
                 Text("오늘 일정이 없어요")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.glassSecondary)
             }
             Spacer(minLength: 0)
         }
@@ -221,16 +221,17 @@ private struct MediumView: View {
         let colors = OwnerColors(payload: entry.payload)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(todayHeader).font(.caption).foregroundStyle(.secondary)
+                Text(todayHeader).font(.caption).foregroundStyle(.glassSecondary)
+                    .widgetAccentable()
                 Spacer()
                 if let n = entry.payload?.items.count, n > 0 {
-                    Text("총 \(n)개").font(.caption2).foregroundStyle(.secondary)
+                    Text("총 \(n)개").font(.caption2).foregroundStyle(.glassSecondary)
                 }
             }
             if let items = entry.payload?.items, !items.isEmpty {
                 AdaptiveScheduleList(items: items, rowSize: .medium, colors: colors)
             } else {
-                Text("오늘 일정이 없어요").font(.subheadline).foregroundStyle(.secondary)
+                Text("오늘 일정이 없어요").font(.subheadline).foregroundStyle(.glassSecondary)
             }
             Spacer(minLength: 0)
         }
@@ -285,7 +286,7 @@ private struct AdaptiveScheduleList: View {
             if hiddenCount > 0 {
                 Text("+\(hiddenCount)개")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
             }
         }
     }
@@ -310,7 +311,7 @@ private struct ScheduleRowMedium: View {
         HStack(spacing: 8) {
             OwnerDot(kind: item.ownerKind, colors: colors).frame(width: 8, height: 8)
             if let t = item.timeLabel {
-                Text(t).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                Text(t).font(.caption2).monospacedDigit().foregroundStyle(.glassSecondary)
                     .frame(minWidth: 56, alignment: .leading)
             }
             // 완료된 할 일은 payload 빌더에서 이미 제외되므로 strikethrough 는 안전망 (bogus 데이터 방어).
@@ -331,8 +332,8 @@ private struct OwnerDot: View {
     }
 }
 
-/// 뷰어 관점 me/partner/us 컬러 팔레트. Kotlin payload 의 hex 를 파싱해 만들고,
-/// 없으면 시스템 fallback (`Color.kt` 기본값과 일치) 사용. rows 로 흘려서 하드코딩 제거.
+/// 뷰어 관점 me/partner/us 컬러 팔레트. 앱 payload 의 hex 를 파싱해 만들고,
+/// 없으면 시스템 fallback (앱 `LinkerColor` 기본값과 일치) 사용. rows 로 흘려서 하드코딩 제거.
 struct OwnerColors {
     let me: Color
     let partner: Color

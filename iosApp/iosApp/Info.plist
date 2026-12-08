@@ -32,7 +32,7 @@
 	<!-- msauthv2/msauthv3 (Microsoft Authenticator broker 감지용 쿼리 스킴).
 	     최신 MSAL SDK 는 MSALPublicClientApplication 초기화 단계에서 이 두 스킴 등록을
 	     필수 검증한다 (없으면 init 실패 → "The required query schemes ... are not registered").
-	     broker 위임으로 인한 stuck 은 OutlookAuthProvider.acquireInteractive 에서
+	     broker 위임으로 인한 stuck 은 OutlookAuthClient.acquireInteractive 에서
 	     webviewType = .authenticationSession 강제로 별도 차단하므로, 여기 스킴 등록은
 	     init 통과 용도이며 runtime 에서 broker 가 호출되지 않는다. -->
 	<key>LSApplicationQueriesSchemes</key>
@@ -53,5 +53,20 @@
 	     Messaging.messaging().apnsToken 을 세팅. Firebase 공식 권장 SwiftUI 통합 패턴. -->
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
+	<!-- FCM 등록을 레거시 등록 토큰 대신 Firebase Installation ID (FID) 로 (#178). SDK 12.18 부터 토큰 API 는
+	     deprecated. YES 면 `Messaging.register()` → `messaging(_:didReceiveRegistration:)` 로 받은 FID 를
+	     `user_devices.fid` 에 저장하고, 이 기기가 예전에 등록했던 토큰 row 는 지운다 (PushService).
+	     서버 `_shared/fcm.ts` 는 fid 우선 · token 폴백이라 토큰을 쓰는 1.x 앱과 함께 동작한다. -->
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
+	<!-- Supabase 접속 정보 (#447). Config.xcconfig (· Local.xcconfig override) 의 build setting 을
+	     빌드 시점에 치환. xcconfig 는 `//` 를 주석으로 잘라 URL 을 통째로 못 담으므로 host 만 받아
+	     여기서 scheme 을 붙인다. Swift 에서는 AppConfig 로만 읽는다. -->
+	<key>LinkerSupabaseURL</key>
+	<string>https://$(SUPABASE_HOST)</string>
+	<key>LinkerSupabasePublishableKey</key>
+	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>LinkerHolidayApiKey</key>
+	<string>$(HOLIDAY_API_KEY)</string>
 </dict>
 </plist>

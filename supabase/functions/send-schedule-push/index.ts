@@ -19,7 +19,7 @@
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { create as jwtCreate, getNumericDate } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
+import { fcmContextFromEnv, selectDevices, sendToDevice } from "../_shared/fcm.ts";
 
 interface Payload {
   type: "INSERT" | "UPDATE" | "DELETE" | "START_REMINDER";
@@ -42,116 +42,29 @@ interface Payload {
   };
 }
 
-interface ServiceAccount {
-  client_email: string;
-  private_key: string;
-  project_id: string;
-}
-
-let cachedAccessToken: { token: string; expiresAt: number } | null = null;
-
-async function getFcmAccessToken(serviceAccount: ServiceAccount): Promise<string> {
-  const now = Date.now();
-  if (cachedAccessToken && cachedAccessToken.expiresAt > now + 60_000) {
-    return cachedAccessToken.token;
-  }
-
-  const pkcs8 = await importPkcs8(serviceAccount.private_key);
-  const claims = {
-    iss: serviceAccount.client_email,
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: getNumericDate(0),
-    exp: getNumericDate(60 * 60),
-  };
-  const jwt = await jwtCreate({ alg: "RS256", typ: "JWT" }, claims, pkcs8);
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`OAuth2 token 교환 실패 ${res.status}: ${await res.text()}`);
-  }
-  const data = (await res.json()) as { access_token: string; expires_in: number };
-  cachedAccessToken = {
-    token: data.access_token,
-    expiresAt: now + data.expires_in * 1000,
-  };
-  return data.access_token;
-}
-
-async function importPkcs8(pem: string): Promise<CryptoKey> {
-  const b64 = pem
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
-    .replace(/\s+/g, "");
-  const der = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  return crypto.subtle.importKey(
-    "pkcs8",
-    der,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-}
-
-async function sendFcmMessage(
-  accessToken: string,
-  projectId: string,
-  token: string,
+/**
+ * 일정 알림 push 메시지 (대상 필드 제외). 대상 (`fid` | `token`) 은 `sendToDevice` 가 채운다.
+ *
+ * @param title 알림 제목.
+ * @param body 알림 본문.
+ * @param data 앱으로 넘길 data payload.
+ * @return FCM v1 `Message` 본문.
+ */
+function scheduleMessage(
   title: string,
   body: string,
   data: Record<string, string>,
-  supabase: ReturnType<typeof createClient>,
-): Promise<void> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
+): Record<string, unknown> {
+  return {
+    notification: { title, body },
+    data,
+    apns: {
+      payload: {
+        aps: { sound: "default", "content-available": 1 },
       },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title, body },
-          data,
-          apns: {
-            payload: {
-              aps: { sound: "default", "content-available": 1 },
-            },
-          },
-          android: { priority: "HIGH", notification: { sound: "default" } },
-        },
-      }),
     },
-  );
-  if (res.ok) {
-    console.log(`[push] FCM 발송 성공 token=${token.substring(0, 12)}…`);
-    return;
-  }
-  const text = await res.text();
-  console.error(`[push] FCM send 실패 token=${token.substring(0, 12)}… ${res.status}: ${text}`);
-  // 스테일 토큰 정리 (UNREGISTERED · INVALID_ARGUMENT).
-  if (isStaleTokenError(res.status, text)) {
-    const { error } = await supabase.from("user_devices").delete().eq("fcm_token", token);
-    if (error) {
-      console.error(`[push] 스테일 토큰 삭제 실패 token=${token.substring(0, 12)}… ${error.message}`);
-    } else {
-      console.log(`[push] 스테일 토큰 삭제 완료 token=${token.substring(0, 12)}…`);
-    }
-  }
-}
-
-function isStaleTokenError(status: number, body: string): boolean {
-  if (status !== 404 && status !== 400) return false;
-  return body.includes("UNREGISTERED") || body.includes("INVALID_ARGUMENT");
+    android: { priority: "HIGH", notification: { sound: "default" } },
+  };
 }
 
 /** 알림 내역 (#303) 한 줄. `public.notifications` 컬럼과 1:1. */
@@ -280,34 +193,20 @@ async function handleWriteAction(
     scheduleId: rec.id,
   });
 
-  const { data: devices, error: dErr } = await supabase
-    .from("user_devices")
-    .select("fcm_token")
-    .in("user_id", targetIds);
-  if (dErr) throw dErr;
-  if (!devices || devices.length === 0) {
+  const devices = await selectDevices(supabase, ["fcm_token"], (q) => q.in("user_id", targetIds));
+  if (devices.length === 0) {
     return new Response("no devices", { status: 200 });
   }
 
-  const projectId = Deno.env.get("FCM_PROJECT_ID")!;
-  const saJson = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!;
-  const sa = JSON.parse(saJson) as ServiceAccount;
-  const accessToken = await getFcmAccessToken(sa);
+  const fcm = await fcmContextFromEnv(supabase);
+  const message = scheduleMessage(title, body, {
+    schedule_id: rec.id,
+    couple_id: rec.couple_id,
+    action: payload.type.toLowerCase(),
+  });
 
   for (const dev of devices) {
-    await sendFcmMessage(
-      accessToken,
-      projectId,
-      (dev as { fcm_token: string }).fcm_token,
-      title,
-      body,
-      {
-        schedule_id: rec.id,
-        couple_id: rec.couple_id,
-        action: payload.type.toLowerCase(),
-      },
-      supabase,
-    );
+    await sendToDevice(fcm, dev, message, { prefix: "[push]" });
   }
 
   return new Response(
@@ -376,34 +275,20 @@ async function handleStartReminder(
     dedupeKey: `reminder:${rec.id}:${rec.start_date}:${rec.start_time ?? ""}`,
   });
 
-  const { data: devices, error: dErr } = await supabase
-    .from("user_devices")
-    .select("fcm_token")
-    .in("user_id", targetIds);
-  if (dErr) throw dErr;
-  if (!devices || devices.length === 0) {
+  const devices = await selectDevices(supabase, ["fcm_token"], (q) => q.in("user_id", targetIds));
+  if (devices.length === 0) {
     return new Response("no devices for reminder", { status: 200 });
   }
 
-  const projectId = Deno.env.get("FCM_PROJECT_ID")!;
-  const saJson = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!;
-  const sa = JSON.parse(saJson) as ServiceAccount;
-  const accessToken = await getFcmAccessToken(sa);
+  const fcm = await fcmContextFromEnv(supabase);
+  const message = scheduleMessage(title, body, {
+    schedule_id: rec.id,
+    couple_id: rec.couple_id,
+    reason: "start_reminder",
+  });
 
   for (const dev of devices) {
-    await sendFcmMessage(
-      accessToken,
-      projectId,
-      (dev as { fcm_token: string }).fcm_token,
-      title,
-      body,
-      {
-        schedule_id: rec.id,
-        couple_id: rec.couple_id,
-        reason: "start_reminder",
-      },
-      supabase,
-    );
+    await sendToDevice(fcm, dev, message, { prefix: "[push]" });
   }
   return new Response(
     JSON.stringify({ sent: devices.length, reason: "start_reminder" }),

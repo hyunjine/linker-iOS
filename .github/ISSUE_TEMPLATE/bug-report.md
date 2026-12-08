@@ -33,7 +33,7 @@ assignees: ''
 
 **📱 실행 환경**
 
-- **Platform**: Android / iOS
+- **Platform**: iOS
 - **Device**:
 - **OS Version**:
 
