@@ -3,7 +3,7 @@ import SwiftUI
 /// 스케줄 rows → 캘린더 chip · 날짜 상세. Kotlin `ScheduleMapping.kt` 이식.
 enum ScheduleMapping {
 
-    /// rows → 날짜 상세 (할 일 · 시각 일정 · 종일 일정). 시각 일정은 원본 `HH:MM:SS` 로 오름차순 정렬
+    /// rows → 날짜 상세 (할 일 · 시각 일정 · 종일 일정 + 타임라인 항목). 시각 일정은 원본 `HH:MM:SS` 로 오름차순 정렬
     /// (표시 문자열 "오후 12:00" < "오후 01:00" 은 사전식 정렬이 뒤집히므로).
     ///
     /// - Parameters:
@@ -44,6 +44,7 @@ enum ScheduleMapping {
                 ))
             }
         }
+        detail.timelineItems = TimelineItemMapper.items(rows, date: date, viewerID: viewerID)
         return detail
     }
 

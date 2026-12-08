@@ -152,6 +152,8 @@ struct DayDetail: Hashable, Sendable {
     var tasks: [DayTask] = []
     var timedSchedules: [TimedSchedule] = []
     var allDaySchedules: [AllDaySchedule] = []
+    /// 타임라인 보기 항목 (#547). 목록과 같은 rows 에서 ``TimelineItemMapper`` 로 만든다.
+    var timelineItems: [TimelineItem] = []
 }
 
 // MARK: - 병합 · 필터
