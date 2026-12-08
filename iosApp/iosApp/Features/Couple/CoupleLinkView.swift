@@ -211,9 +211,11 @@ struct CoupleDescriptionText: View {
     }
 }
 
+#if DEBUG
 #Preview("Not paired") {
     let model = CoupleLinkModel()
     model.setPreviewState(.notPaired)
     return NavigationStack { CoupleLinkView(model: model) }
         .environment(AppRouter())
 }
+#endif
