@@ -36,6 +36,8 @@ struct Schedule: Codable, Identifiable, Hashable, Sendable {
     let seriesID: UUID?
     /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251). 기본 5.
     let reminderMinutesBefore: Int
+    /// 시간 있는 일정의 알림 on/off (#504). false 면 「알림 없음」. 컬럼이 없는 응답 (migration 전) 은 true.
+    let reminderEnabled: Bool
     /// 종일 일정 · 할 일의 알림 시각 (`HH:MM:SS`). 기본 `09:00:00`.
     let reminderTime: String
     /// `internal` | `outlook` | `dday_milestone` 등 생성 출처. 기본 `internal`.
@@ -61,6 +63,7 @@ struct Schedule: Codable, Identifiable, Hashable, Sendable {
         case isPrivate = "is_private"
         case seriesID = "series_id"
         case reminderMinutesBefore = "reminder_minutes_before"
+        case reminderEnabled = "reminder_enabled"
         case reminderTime = "reminder_time"
         case source
         case externalID = "external_id"
@@ -84,6 +87,7 @@ struct Schedule: Codable, Identifiable, Hashable, Sendable {
         isPrivate = try c.decodeIfPresent(Bool.self, forKey: .isPrivate) ?? false
         seriesID = try c.decodeIfPresent(UUID.self, forKey: .seriesID)
         reminderMinutesBefore = try c.decodeIfPresent(Int.self, forKey: .reminderMinutesBefore) ?? 5
+        reminderEnabled = try c.decodeIfPresent(Bool.self, forKey: .reminderEnabled) ?? true
         reminderTime = try c.decodeIfPresent(String.self, forKey: .reminderTime) ?? "09:00:00"
         source = try c.decodeIfPresent(String.self, forKey: .source) ?? "internal"
         externalID = try c.decodeIfPresent(String.self, forKey: .externalID)

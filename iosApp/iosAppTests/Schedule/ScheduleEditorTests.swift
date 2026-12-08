@@ -103,14 +103,100 @@ struct ScheduleEditorTests {
         let d = ScheduleDraft(startDate: day, endDate: day)
         #expect(d.reminderMinutesBefore == 0)
         #expect(ReminderOffset.default == .atTime)
-        #expect(ReminderOffset.from(minutes: d.reminderMinutesBefore).label == "정각")
+        #expect(d.reminderEnabled)
+        #expect(d.reminderOffset.label == "정각")
     }
 
     @Test func savedReminderOffsetIsKept() {
-        #expect(ReminderOffset.from(minutes: 5) == .fiveMinutes)
-        #expect(ReminderOffset.from(minutes: 60).label == "1시간 전")
+        #expect(ReminderOffset.from(enabled: true, minutes: 5) == .fiveMinutes)
+        #expect(ReminderOffset.from(enabled: true, minutes: 60).label == "1시간 전")
         // 모르는 값은 기본값 (정각) 으로 보인다.
-        #expect(ReminderOffset.from(minutes: 7) == .atTime)
+        #expect(ReminderOffset.from(enabled: true, minutes: 7) == .atTime)
+    }
+
+    // MARK: - 알림 없음 (#504)
+
+    @Test func noReminderIsFirstMenuOption() {
+        #expect(ReminderOffset.allCases.first == ReminderOffset.none)
+        #expect(ReminderOffset.none.label == "알림 없음")
+        #expect(ReminderOffset.none.minutesBefore == nil)
+    }
+
+    @Test func disabledMapsToNoneRegardlessOfMinutes() {
+        for minutes in [0, 5, 10, 60, 7] {
+            #expect(ReminderOffset.from(enabled: false, minutes: minutes) == ReminderOffset.none)
+        }
+        // 켜진 항목은 (enabled, minutes) 로 왕복한다.
+        for offset in ReminderOffset.allCases where offset != .none {
+            #expect(ReminderOffset.from(enabled: true, minutes: offset.minutesBefore!) == offset)
+        }
+    }
+
+    @Test func selectingNoneDisablesAndKeepsMinutes() {
+        var d = draft(start: "10:00", end: "11:00")
+        d.selectReminder(.tenMinutes)
+        #expect(d.reminderEnabled && d.reminderMinutesBefore == 10)
+        d.selectReminder(.none)
+        #expect(!d.reminderEnabled)
+        #expect(d.reminderMinutesBefore == 10)  // 분 값은 남긴다 (1.x 앱 · NOT NULL)
+        #expect(d.reminderOffset == ReminderOffset.none)
+        d.selectReminder(.oneHour)
+        #expect(d.reminderEnabled && d.reminderMinutesBefore == 60)
+        #expect(d.reminderOffset == .oneHour)
+    }
+
+    @Test func reminderEnabledDecodesAndDefaultsToTrue() throws {
+        let base = #"""
+        {"id":"00000000-0000-0000-0000-000000000001","couple_id":"00000000-0000-0000-0000-000000000002",
+         "created_by":"00000000-0000-0000-0000-000000000003","type":"schedule","owner_kind":"me","title":"t",
+         "start_date":"2026-12-02","end_date":"2026-12-02","all_day":false,"start_time":"10:00:00",
+         "end_time":"11:00:00","is_done":false,"reminder_minutes_before":10
+        """#
+        let missing = try JSONDecoder().decode(Schedule.self, from: Data((base + "}").utf8))
+        #expect(missing.reminderEnabled)  // migration 전 응답
+        let off = try JSONDecoder().decode(Schedule.self, from: Data((base + #","reminder_enabled":false}"#).utf8))
+        #expect(!off.reminderEnabled)
+        #expect(ReminderOffset.from(enabled: off.reminderEnabled, minutes: off.reminderMinutesBefore) == ReminderOffset.none)
+    }
+
+    /// 인코딩 결과 JSON 을 딕셔너리로.
+    ///
+    /// - Parameter value: 인코딩할 값.
+    /// - Returns: 최상위 JSON 객체.
+    private func jsonObject(_ value: some Encodable) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func insertSendsReminderEnabledOnlyWhenOff() throws {
+        var d = draft(start: "10:00", end: "11:00")
+        d.selectReminder(.fiveMinutes)
+        var body = try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))
+        #expect(!body.keys.contains("reminder_enabled"))  // DB 기본값 true
+        #expect(body["reminder_minutes_before"] as? Int == 5)
+        d.selectReminder(.none)
+        body = try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))
+        #expect(body["reminder_enabled"] as? Bool == false)
+        #expect(body["reminder_minutes_before"] as? Int == 5)
+    }
+
+    @Test func updateSendsReminderEnabledWhenOffOrTurningBackOn() throws {
+        var d = draft(start: "10:00", end: "11:00")
+        for scope in [SchedulePatch.Scope.full, .detach, .metadata] {
+            // 켜짐 → 켜짐: 키 생략.
+            d.loadedReminderEnabled = true
+            d.selectReminder(.tenMinutes)
+            #expect(!(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: scope))).keys.contains("reminder_enabled"))
+            // 켜짐 → 알림 없음: false.
+            d.selectReminder(.none)
+            #expect(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: scope))["reminder_enabled"] as? Bool == false)
+            // 알림 없음 → 켜짐: true 를 명시해야 다시 켜진다.
+            d.loadedReminderEnabled = false
+            d.selectReminder(.atTime)
+            let body = try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: scope))
+            #expect(body["reminder_enabled"] as? Bool == true)
+            #expect(body["reminder_minutes_before"] as? Int == 0)
+        }
     }
 
     @Test func selectingRepeatFillsDefaultEndAndNoneClearsIt() {

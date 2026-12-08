@@ -365,8 +365,8 @@ struct CreateScheduleView: View {
     /// 시간 있는 일정의 알림 (시작 몇 분 전) 메뉴 바인딩.
     private var reminderOffsetBinding: Binding<ReminderOffset> {
         Binding(
-            get: { ReminderOffset.from(minutes: model.draft.reminderMinutesBefore) },
-            set: { model.draft.reminderMinutesBefore = $0.minutesBefore }
+            get: { model.draft.reminderOffset },
+            set: { model.draft.selectReminder($0) }
         )
     }
 }
