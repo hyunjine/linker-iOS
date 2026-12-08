@@ -5,7 +5,7 @@ import SwiftUI
 // - NavigationStack 안의 push 화면: Figma `Navigation Bar / Title` 네이티브 바 → `.linkerNavigationBar(title:)`
 //   (`NavigationBar.swift`, #494).
 // - 스택 밖 (풀스크린 커버 등): ``AppTopBar`` / ``FrostedTopBar``.
-// - 시트 안 편집 툴바: ``SheetToolbar`` (✕ · 타이틀 · 저장 pill) 또는 ``ModalTopBar`` (텍스트 버튼).
+// - 시트 안 편집 툴바: ``SheetToolbar`` (✕ · 타이틀 · 저장 pill 또는 ✓) 또는 ``ModalTopBar`` (텍스트 버튼).
 
 /// iOS 26 톤 상단 앱바 (Compose `AppTopBar`). 좌측 글래스 원형 뒤로가기 + 중앙 타이틀 + 우측 슬롯.
 struct AppTopBar<Trailing: View>: View {
@@ -107,10 +107,20 @@ struct ModalTopBar: View {
     }
 }
 
-/// 편집용 바텀시트 상단 툴바 (Compose `SheetToolbar`). 좌 ✕ 글래스 원 + 중앙 타이틀 + 우 글래스 저장 pill.
+/// 편집용 바텀시트 상단 툴바 (Compose `SheetToolbar`). 좌 ✕ 글래스 원 + 중앙 타이틀 + 우 저장 pill 또는 ✓ 원.
 struct SheetToolbar: View {
+    /// 우측 확정 버튼 모양.
+    enum ConfirmStyle {
+        /// 파란 텍스트 pill (``SaveActionPill``). 라벨은 ``SheetToolbar/confirmLabel``.
+        case pill
+        /// ✓ 원형 버튼 (``ConfirmCircleButton``). ``SheetToolbar/confirmLabel`` 은 VoiceOver 라벨로 쓴다 (#550).
+        case checkmark
+    }
+
     /// 중앙 타이틀.
     let title: String
+    /// 우측 확정 버튼 모양 (기본 pill).
+    var confirmStyle: ConfirmStyle = .pill
     /// 저장 버튼 라벨 (기본 "저장").
     var confirmLabel: String = "저장"
     /// 저장 활성 여부.
@@ -130,7 +140,17 @@ struct SheetToolbar: View {
             HStack {
                 CircleCloseButton(action: onCancel)
                 Spacer()
-                SaveActionPill(label: confirmLabel, enabled: confirmEnabled, loading: confirmLoading, action: onConfirm)
+                switch confirmStyle {
+                case .pill:
+                    SaveActionPill(label: confirmLabel, enabled: confirmEnabled, loading: confirmLoading, action: onConfirm)
+                case .checkmark:
+                    ConfirmCircleButton(
+                        accessibilityLabel: confirmLabel,
+                        enabled: confirmEnabled,
+                        loading: confirmLoading,
+                        action: onConfirm
+                    )
+                }
             }
         }
         .frame(height: 44)
@@ -147,6 +167,8 @@ struct SheetToolbar: View {
         ModalTopBar(title: "일정 편집", leadingText: "취소", onLeading: {}, trailingText: "저장", onTrailing: {})
             .background(LinkerColor.surfaceCard)
         SheetToolbar(title: "닉네임", onCancel: {}, onConfirm: {})
+            .padding(.horizontal, 16)
+        SheetToolbar(title: "커스텀 색상", confirmStyle: .checkmark, onCancel: {}, onConfirm: {})
             .padding(.horizontal, 16)
     }
     .frame(maxHeight: .infinity)

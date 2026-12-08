@@ -38,7 +38,7 @@ struct CustomColorSwatch: View {
 extension View {
     /// 캘린더 커스텀 색상 편집 시트 (Compose `CustomColorSheet`, #247).
     ///
-    /// 색상휠 (색조 · 채도) + 밝기 슬라이더 + HEX 입력. 상단은 ✕ / 타이틀 / 저장 ``SheetToolbar``.
+    /// 색상휠 (색조 · 채도) + 밝기 슬라이더 + HEX 입력. 상단은 ✕ / 타이틀 / ✓ ``SheetToolbar`` (#550).
     /// 시스템 `ColorPicker` 는 별도 모달이 한 번 더 떠서 확정 / 취소 흐름이 맞지 않아 직접 구성한다.
     ///
     /// - Parameters:
@@ -77,7 +77,12 @@ struct CustomColorSheetContent: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            SheetToolbar(title: "커스텀 색상", confirmEnabled: hex.count == 6, onCancel: onCancel) {
+            SheetToolbar(
+                title: "커스텀 색상",
+                confirmStyle: .checkmark,
+                confirmEnabled: hex.count == 6,
+                onCancel: onCancel
+            ) {
                 if hex.count == 6 { onConfirm("#\(hex)") }
             }
 
