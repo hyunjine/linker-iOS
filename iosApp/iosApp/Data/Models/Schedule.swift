@@ -36,7 +36,7 @@ struct Schedule: Codable, Identifiable, Hashable, Sendable {
     let seriesID: UUID?
     /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251). 기본 5.
     let reminderMinutesBefore: Int
-    /// 시간 있는 일정의 알림 on/off (#504). false 면 「알림 없음」. 컬럼이 없는 응답 (migration 전) 은 true.
+    /// 알림 on/off — 시간 있는 일정 (#504) · 할 일 (#562). false 면 「알림 없음」. 컬럼이 없는 응답 (migration 전) 은 true.
     let reminderEnabled: Bool
     /// 종일 일정 · 할 일의 알림 시각 (`HH:MM:SS`). 기본 `09:00:00`.
     let reminderTime: String

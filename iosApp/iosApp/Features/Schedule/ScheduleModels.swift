@@ -87,6 +87,31 @@ enum ReminderOffset: CaseIterable, Hashable, Sendable {
     }
 }
 
+/// 할 일의 알림 메뉴 항목 (#562). DB `reminder_enabled`.
+///
+/// ``none`` (알림 없음) 은 `reminder_enabled = false` 에 대응하고, 알림 시각 (`reminder_time`) 은 건드리지 않는다.
+/// ``atTime`` 은 `reminder_enabled = true` + 고른 시각. 메뉴 순서는 `allCases` 순서라 ``none`` 이 맨 위.
+enum TaskReminderMode: CaseIterable, Hashable, Sendable {
+    case none
+    case atTime
+
+    /// 표시 라벨.
+    var label: String {
+        switch self {
+        case .none: "알림 없음"
+        case .atTime: "시각 지정"
+        }
+    }
+
+    /// DB 값 → 항목.
+    ///
+    /// - Parameter enabled: `reminder_enabled`.
+    /// - Returns: 대응 항목.
+    static func from(enabled: Bool) -> TaskReminderMode {
+        enabled ? .atTime : .none
+    }
+}
+
 /// 일정 소유자 (보는 사람 관점). 편집 · 삭제 권한 판단에 사용.
 enum ScheduleOwner: String, CaseIterable, Hashable, Sendable {
     case me
@@ -208,7 +233,7 @@ struct ScheduleDraft: Hashable, Sendable {
     var repeatEndDate: CalendarDate?
     /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251). ``reminderEnabled`` 가 false 여도 값은 남겨 둔다.
     var reminderMinutesBefore: Int = ReminderOffset.default.minutesBefore ?? 0
-    /// 시간 있는 일정의 알림 on/off (#504). false 면 「알림 없음」.
+    /// 알림 on/off. false 면 「알림 없음」. 시간 있는 일정 (#504) · 할 일 (#562) 이 쓴다. 종일 일정은 쓰지 않는다.
     var reminderEnabled: Bool = true
     /// 불러온 row 의 `reminder_enabled`. 신규는 true. 저장 때 이 컬럼을 보낼지 판단한다 (``reminderEnabledForDB``).
     var loadedReminderEnabled: Bool = true
@@ -253,6 +278,21 @@ struct ScheduleDraft: Hashable, Sendable {
         }
         reminderEnabled = true
         reminderMinutesBefore = minutes
+    }
+
+    /// 할 일의 알림 메뉴 항목 (#562). 꺼져 있으면 ``TaskReminderMode/none``.
+    var taskReminderMode: TaskReminderMode {
+        TaskReminderMode.from(enabled: reminderEnabled)
+    }
+
+    /// 할 일의 알림 메뉴 항목을 고른다 (#562).
+    ///
+    /// 「알림 없음」 은 ``reminderEnabled`` 만 끄고 ``reminderTime`` 은 남긴다 — `reminder_time` 은 NOT NULL 이고,
+    /// 다시 켜면 이전 시각이 그대로 보이게 한다.
+    ///
+    /// - Parameter mode: 고른 항목.
+    mutating func selectTaskReminder(_ mode: TaskReminderMode) {
+        reminderEnabled = mode == .atTime
     }
 
     /// 저장 body 에 실을 `reminder_enabled`. nil 이면 키를 보내지 않는다.
