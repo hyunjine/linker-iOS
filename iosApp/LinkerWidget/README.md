@@ -24,6 +24,11 @@ LinkerWidget (extension)
 - 위젯이 Supabase 를 직접 조회하지 않는 이유: 위젯 refresh 마다 auth·네트워크 부담이 크고, App Group 파일 read 는
   즉시·오프라인 대응이 된다.
 - 위젯은 자정에 timeline reload 를 요청 (`Timeline(entries:[entry], policy:.after(midnight))`).
+- 디데이 홈 위젯 사진 배경 (#339): 앱 `Core/Widget/WidgetPhotoSync` 가 사진첩 (`couple_photos`) 에서 최대 10장을 무작위로 골라
+  긴 변 1000px · JPEG 0.7 로 줄여 App Group `widget-photos/` 에 쓰고 `manifest.json` 을 갱신한다 (하루 한 번 다시 섞고,
+  업로드 · 삭제 · realtime 변경 · 포그라운드마다 지워진 사진을 뺀다). 위젯은 manifest 를 읽어 자정 전까지 매 시 정각 entry 를 만들어
+  사진을 돌린다 (`WidgetPhotoPool.schedule`, 날짜 시드로 섞어 같은 시간대엔 항상 같은 사진). 풀이 비면 글래스 배경. 로그아웃 · 커플 없음이면 풀을 비운다.
+  `Core/Widget/WidgetPhotoPool.swift` 는 앱 · 위젯 두 target 이 같이 컴파일한다.
 - 앱은 시작 · foreground 진입 · 로그인 · 로그아웃 · 자정 silent push (`widget_refresh`) 마다 `WidgetSync.refresh()` 로 갱신하고,
   일정 · 할 일 변경 직후엔 화면 모델이 `WidgetSync.requestRefresh()` 를 부른다.
 

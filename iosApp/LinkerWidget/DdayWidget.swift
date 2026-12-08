@@ -18,15 +18,43 @@ struct DdayEntry: TimelineEntry {
     let nextDBadge: String?
     /// 커플 us 색 hex (예 "#008AFF"). 카운터 · 배지 컬러에 사용. nil 이면 기본 브랜드 블루.
     let usColorHex: String?
+    /// 배경 사진 파일 이름 (App Group `widget-photos/`, #339). nil 이면 글래스 배경.
+    var photoFileName: String? = nil
+
+    /// 같은 내용에 시각 · 배경 사진만 바꾼 entry (시간별 사진 교체용).
+    ///
+    /// - Parameters:
+    ///   - date: entry 시각.
+    ///   - photoFileName: 배경 사진 파일 이름.
+    /// - Returns: 새 entry.
+    func with(date: Date, photoFileName: String?) -> DdayEntry {
+        var copy = DdayEntry(
+            date: date,
+            daysCount: daysCount,
+            anchorDisplay: anchorDisplay,
+            nextLabel: nextLabel,
+            nextDateDisplay: nextDateDisplay,
+            nextDBadge: nextDBadge,
+            usColorHex: usColorHex
+        )
+        copy.photoFileName = photoFileName
+        return copy
+    }
 }
 
 struct DdayProvider: TimelineProvider {
+    /// 사진첩 사진을 배경으로 돌려 보여줄지 (#339). 홈 위젯만 true — 잠금화면 accessory 는 사진을 쓰지 않는다.
+    var rotatesPhotos = false
+
     func placeholder(in context: Context) -> DdayEntry {
         DdaySample.filled
     }
 
     func getSnapshot(in context: Context, completion: @escaping (DdayEntry) -> Void) {
-        completion(makeEntry() ?? DdaySample.filled)
+        let entry = makeEntry() ?? DdaySample.filled
+        // 위젯 갤러리 · 추가 미리보기에도 지금 시간대 사진을 보여준다.
+        let photo = rotatesPhotos ? photoSchedule(now: Date(), end: Date()).first?.fileName : nil
+        completion(entry.with(date: entry.date, photoFileName: photo))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DdayEntry>) -> Void) {
@@ -38,7 +66,25 @@ struct DdayProvider: TimelineProvider {
             matching: DateComponents(hour: 0, minute: 0, second: 0),
             matchingPolicy: .nextTime,
         ) ?? now.addingTimeInterval(60 * 60 * 6)
-        completion(Timeline(entries: [entry], policy: .after(midnight)))
+        // 사진 배경 (#339): 지금부터 자정 전까지 매 시 정각에 다른 사진. 풀이 비면 사진 없는 entry 하나 (글래스 배경).
+        let photos = rotatesPhotos ? photoSchedule(now: now, end: midnight) : []
+        let entries = photos.isEmpty
+            ? [entry]
+            : photos.map { entry.with(date: $0.date, photoFileName: $0.fileName) }
+        completion(Timeline(entries: entries, policy: .after(midnight)))
+    }
+
+    /// App Group manifest 로 시간별 배경 사진을 정한다.
+    ///
+    /// - Parameters:
+    ///   - now: 현재 시각.
+    ///   - end: 마지막 슬롯 상한.
+    /// - Returns: (시각, 파일 이름). manifest 가 없거나 비면 빈 배열.
+    private func photoSchedule(now: Date, end: Date) -> [(date: Date, fileName: String)] {
+        guard let manifest = WidgetPhotoPool.readManifest() else { return [] }
+        let files = Dictionary(manifest.photos.map { ($0.id, $0.fileName) }, uniquingKeysWith: { first, _ in first })
+        return WidgetPhotoPool.schedule(photoIDs: manifest.photos.map(\.id), now: now, end: end)
+            .compactMap { slot in files[slot.photoID].map { (slot.date, $0) } }
     }
 
     /// payload → entry 변환. payload 자체가 없거나 anchor 미설정이면 nil 반환해 caller 가 폴백 처리.
@@ -95,15 +141,15 @@ struct DdayHomeWidget: Widget {
     let kind: String = "DdayHomeWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DdayProvider()) { entry in
+        StaticConfiguration(kind: kind, provider: DdayProvider(rotatesPhotos: true)) { entry in
             DdayHomeView(entry: entry)
                 // 탭 → 앱의 디데이 화면 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/dday"))
-                // 틴트 글래스 톤 배경 (#529).
-                .widgetGlassStyle()
+                // 틴트 글래스 톤 배경 (#529). 사진첩 사진이 있으면 그 사진이 1시간마다 바뀌며 배경이 된다 (#339).
+                .widgetGlassStyle(photoFileName: entry.photoFileName)
         }
         .configurationDisplayName("디데이")
-        .description("함께한 지, 다음 기념일까지.")
+        .description("함께한 지, 다음 기념일까지. 사진첩 사진이 1시간마다 배경으로 바뀌어요.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

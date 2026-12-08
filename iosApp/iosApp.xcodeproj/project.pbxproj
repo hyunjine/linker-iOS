@@ -76,6 +76,7 @@
 		529A00000000000000000001 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Core/Widget/WidgetPhotoPool.swift,
 				DesignSystem/Theme/LinkerColor.swift,
 			);
 			target = BDC1030530414CAD0018F84A /* LinkerWidgetExtension */;

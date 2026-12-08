@@ -113,6 +113,7 @@ final class PhotoViewerModel {
             }
             try await photos.delete(row)
             print("[Photo] 삭제 성공: \(photo.id)")
+            WidgetPhotoSync.requestRefresh()  // 지운 사진을 위젯 풀에서 뺀다 (#339)
             onDeleted()
         } catch {
             print("[Photo] 삭제 실패: \(error)")

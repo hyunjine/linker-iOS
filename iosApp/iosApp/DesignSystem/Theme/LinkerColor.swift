@@ -230,6 +230,22 @@ enum LinkerColor {
     /// 글래스 위 디데이 배지 · 구분선 등 옅은 흰 면 (흰색 22%).
     static let widgetGlassHairline = Color(argb: 0x38FF_FFFF)
 
+    // MARK: 위젯 사진 배경 (#339)
+    // 디데이 홈 위젯이 사진첩 사진을 배경으로 쓸 때 글래스 그라디언트 대신 깐다. 글자 색은 글래스 톤 (흰색) 그대로.
+
+    /// 사진 위 어둡게 깔리는 scrim — 위쪽 (검정 25%).
+    static let widgetPhotoScrimTop = Color(argb: 0x4000_0000)
+    /// 사진 위 어둡게 깔리는 scrim — 아래쪽 (검정 60%). 큰 숫자 · 날짜가 아래에 있어 더 진하게.
+    static let widgetPhotoScrimBottom = Color(argb: 0x9900_0000)
+    /// 사진 파일을 읽지 못했을 때 바탕 (진회색).
+    static let widgetPhotoPlaceholder = Color(rgb: 0x2C2C2E)
+    /// 사진 배경 scrim 그라디언트 (위 → 아래).
+    static let widgetPhotoScrim = LinearGradient(
+        colors: [widgetPhotoScrimTop, widgetPhotoScrimBottom],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
     // MARK: 미리보기 전용
 
     /// 리퀴드 글래스 톤 확인용 컬러풀 배경 (카탈로그 · `#Preview` 전용).

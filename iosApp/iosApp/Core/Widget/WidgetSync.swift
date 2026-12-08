@@ -25,6 +25,7 @@ enum WidgetSync {
     /// - Parameter session: 앱 세션 관리자.
     static func configure(session: SessionManager) {
         self.session = session
+        WidgetPhotoSync.configure(session: session)
     }
 
     /// 결과를 기다리지 않고 갱신한다. 일정 · 할 일 저장 · 삭제 · 완료 토글 성공 직후 화면 모델이 호출한다
@@ -38,6 +39,8 @@ enum WidgetSync {
     /// - Returns: 새 payload 를 썼으면 true. 세션 미준비 · 조회 실패 · 쓰기 실패로 건너뛰면 false.
     @discardableResult
     static func refresh() async -> Bool {
+        // 디데이 위젯 사진 배경 풀 (#339) 도 같은 시점에 갱신한다 — 기다리지 않는다 (사진 내려받기가 길 수 있다).
+        WidgetPhotoSync.requestRefresh()
         if let inFlight { return await inFlight.value }
         let task = Task { () -> Bool in
             guard let session else {
