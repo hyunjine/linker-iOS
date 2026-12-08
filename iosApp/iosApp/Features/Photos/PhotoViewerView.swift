@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 삭제 버튼을 노출한다 (서버 RLS `couple_photos_delete`
 /// 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보고,
-/// 핀치 · 더블 탭으로 확대할 수 있게 했다 (1.x 는 1:1 크롭 한 장).
+/// 핀치 · 더블 탭으로 확대할 수 있게 했다 (1.x 는 1:1 크롭 한 장). 확대는 ``ZoomablePhoto`` (`UIScrollView` 기반, #533).
 struct PhotoViewerView: View {
     @Environment(AppRouter.self) private var router
     @State private var model: PhotoViewerModel
@@ -45,7 +45,7 @@ struct PhotoViewerView: View {
                 VStack(spacing: 24) {
                     TabView(selection: $model.selection) {
                         ForEach(items) { photo in
-                            ZoomablePhoto(photo: photo)
+                            ZoomablePhoto(photo: photo, isActive: photo.id == model.selection)
                                 .tag(photo.id)
                         }
                     }
@@ -135,81 +135,5 @@ struct PhotoViewerView: View {
                 .foregroundStyle(LinkerColor.textSecondary)
         }
         .padding(16)
-    }
-}
-
-/// 확대 가능한 사진 한 장. 핀치로 1~4배, 더블 탭으로 1배 ↔ 2.5배. 확대 중에만 드래그로 이동하고,
-/// 1배일 때는 드래그가 페이지 넘김으로 간다.
-private struct ZoomablePhoto: View {
-    let photo: PhotoItem
-
-    @State private var scale: CGFloat = 1
-    @State private var baseScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var baseOffset: CGSize = .zero
-
-    private let maxScale: CGFloat = 4
-    private let doubleTapScale: CGFloat = 2.5
-
-    var body: some View {
-        GeometryReader { proxy in
-            PhotoImage(path: photo.originalPath, url: photo.originalURL, contentMode: .fit, fallbackPath: photo.thumbPath)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .scaleEffect(scale)
-                .offset(offset)
-                .contentShape(.rect)
-                .gesture(magnify(in: proxy.size))
-                .gesture(pan(in: proxy.size), isEnabled: scale > 1)
-                .onTapGesture(count: 2) {
-                    withAnimation(.snappy) {
-                        if scale > 1 { reset() } else { scale = doubleTapScale; baseScale = doubleTapScale }
-                    }
-                }
-                .accessibilityLabel("\(PhotoDate.display(photo.takenOn)) 사진")
-        }
-        .clipped()
-        .onDisappear { reset() }
-    }
-
-    private func magnify(in size: CGSize) -> some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                scale = min(max(baseScale * value.magnification, 1), maxScale)
-            }
-            .onEnded { _ in
-                withAnimation(.snappy) {
-                    if scale <= 1.01 { reset() } else { offset = clamped(offset, in: size) }
-                }
-                baseScale = scale
-                baseOffset = offset
-            }
-    }
-
-    private func pan(in size: CGSize) -> some Gesture {
-        DragGesture()
-            .onChanged { value in
-                offset = CGSize(
-                    width: baseOffset.width + value.translation.width,
-                    height: baseOffset.height + value.translation.height
-                )
-            }
-            .onEnded { _ in
-                withAnimation(.snappy) { offset = clamped(offset, in: size) }
-                baseOffset = offset
-            }
-    }
-
-    /// 확대된 사진이 프레임 밖으로 끌려 나가지 않게 이동량을 제한한다.
-    private func clamped(_ offset: CGSize, in size: CGSize) -> CGSize {
-        let maxX = size.width * (scale - 1) / 2
-        let maxY = size.height * (scale - 1) / 2
-        return CGSize(width: min(max(offset.width, -maxX), maxX), height: min(max(offset.height, -maxY), maxY))
-    }
-
-    private func reset() {
-        scale = 1
-        baseScale = 1
-        offset = .zero
-        baseOffset = .zero
     }
 }
