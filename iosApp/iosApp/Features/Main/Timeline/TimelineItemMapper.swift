@@ -4,7 +4,8 @@ import Foundation
 ///
 /// - 일정: 시간 있는 것만 (종일 제외). 전날부터 이어지면 시작 0, 다음 날로 넘어가면 종료 1440 으로 잘라 넘긴다.
 ///   전날에 시작해 이 날 0시 정각에 끝나는 일정은 이 날에 걸친 시간이 없어 뺀다.
-/// - 할 일: 알림 시각 (`reminder_time`) 이 있는 것만, 그 시각 한 점 (종료 nil). 완료 여부는 보지 않는다.
+/// - 할 일: 알림이 켜진 것 (`reminder_enabled == true`) 만, 알림 시각 (`reminder_time`) 한 점 (종료 nil) (#548).
+///   「알림 없음」 할 일은 시각이 없는 것과 같아 목록 보기에만 둔다. 완료 여부는 보지 않는다.
 /// - 작성자: 목록과 같은 규칙 (``Schedule/ownerKind(forViewer:)`` → ``DayOwner``).
 /// - id: row id. 반복 일정은 회차마다 row 가 따로 materialize 되므로 (``SchedulesRepository``) 회차별로 고유하다.
 ///   탭하면 ``scheduleID(of:)`` 로 되돌려 목록과 같은 편집 화면을 연다.
@@ -57,7 +58,7 @@ enum TimelineItemMapper {
         let owner = TimelineOwner(DayOwner(kind: row.ownerKind(forViewer: viewerID)))
 
         if row.type == "task" {
-            guard let minute = minuteOfDay(row.reminderTime) else { return nil }
+            guard row.reminderEnabled, let minute = minuteOfDay(row.reminderTime) else { return nil }
             return TimelineItem(id: row.id.uuidString, kind: .todo, title: row.title, owner: owner, startMinute: minute, endMinute: nil)
         }
 

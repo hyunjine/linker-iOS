@@ -26,12 +26,13 @@ struct TimelineItemMapperTests {
     ///   - isDone: 완료 여부.
     ///   - seriesID: 반복 시리즈 id.
     ///   - reminderTime: 알림 시각. nil 이면 키를 뺀다 (DB 기본값 09:00 으로 디코딩).
+    ///   - reminderEnabled: 알림 on/off. nil 이면 키를 뺀다 (기본 true 로 디코딩).
     /// - Returns: 스케줄 row.
     private func row(
         id: UUID = UUID(), type: String = "schedule", title: String = "t", owner: String = "me",
         createdBy: UUID? = nil, start: CalendarDate? = nil, end: CalendarDate? = nil, allDay: Bool = false,
         startTime: String? = nil, endTime: String? = nil, isDone: Bool = false, seriesID: UUID? = nil,
-        reminderTime: String? = nil
+        reminderTime: String? = nil, reminderEnabled: Bool? = nil
     ) throws -> Schedule {
         let s = start ?? day
         var json: [String: Any] = [
@@ -43,6 +44,7 @@ struct TimelineItemMapperTests {
         if let endTime { json["end_time"] = endTime }
         if let seriesID { json["series_id"] = seriesID.uuidString }
         if let reminderTime { json["reminder_time"] = reminderTime }
+        if let reminderEnabled { json["reminder_enabled"] = reminderEnabled }
         let data = try JSONSerialization.data(withJSONObject: json)
         return try JSONDecoder().decode(Schedule.self, from: data)
     }
@@ -85,6 +87,26 @@ struct TimelineItemMapperTests {
         // 컬럼이 없는 응답 (migration 전) 은 DB 기본값과 같은 09:00 으로 본다.
         let item = try #require(map([try row(type: "task")]).first)
         #expect(item.startMinute == 540)
+    }
+
+    @Test func todoWithReminderOffExcluded() throws {
+        // 「알림 없음」 할 일은 알림 시각 값이 남아 있어도 타임라인에 올리지 않는다 (#548).
+        let rows = [
+            try row(type: "task", title: "off", reminderTime: "10:00:00", reminderEnabled: false),
+            try row(type: "task", title: "on", reminderTime: "11:00:00", reminderEnabled: true),
+        ]
+        #expect(map(rows).map(\.title) == ["on"])
+    }
+
+    @Test func scheduleReminderOffStillIncluded() throws {
+        // 일정의 알림 on/off 는 타임라인 노출과 무관하다.
+        let items = map([try row(startTime: "10:00:00", endTime: "11:00:00", reminderEnabled: false)])
+        #expect(items.count == 1)
+    }
+
+    @Test func todoWithoutReminderEnabledKeyIncluded() throws {
+        // 컬럼이 없는 응답 (migration 전) 은 켜짐으로 본다.
+        #expect(map([try row(type: "task", reminderTime: "10:00:00")]).count == 1)
     }
 
     @Test func completedTodoIncluded() throws {
