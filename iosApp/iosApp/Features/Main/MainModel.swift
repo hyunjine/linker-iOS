@@ -38,8 +38,6 @@ final class MainModel {
     private(set) var visibleMonth = YearMonth(.today)
     /// 일정이 바뀐 횟수 (CRUD · 실시간). 열린 날짜 상세가 이 값으로 다시 로드한다.
     private(set) var scheduleRevision = 0
-    /// 사진이 바뀐 횟수 (실시간). 날짜 상세 사진 섹션 (#453) 이 다시 로드하는 신호.
-    private(set) var photoRevision = 0
 
     /// 화면에 그릴 날짜 → 셀 정보. 특일 (토글 필터) → 기념일 → 일정 (소유자 토글 필터) 순으로 얹는다.
     var entries: CalendarEntries {
@@ -352,7 +350,6 @@ final class MainModel {
                 WidgetSync.requestRefresh()  // 파트너 변경도 오늘 위젯에 반영
             },
             onAnniversariesChanged: { [weak self] in self?.loadAnniversaries() },
-            onPhotosChanged: { [weak self] in self?.photoRevision += 1 },
             onCoupleChanged: { [weak self] in Task { await self?.refreshProfile() } },
             onPartnerProfileChanged: { [weak self] in Task { await self?.refreshProfile() } }
         )

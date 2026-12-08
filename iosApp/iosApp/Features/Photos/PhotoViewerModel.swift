@@ -3,7 +3,7 @@ import Observation
 
 /// 사진 전체 보기 상태 (Kotlin `PhotoViewerViewModel`).
 ///
-/// route 로는 id 만 받고 row 를 다시 조회한다 — 사진첩 · 날짜 상세 두 진입 경로가 서로 다른 목록을 들고 있어서다.
+/// route 로는 id 만 받고 row 를 다시 조회한다 (route 에는 다시 조회할 키만 넘긴다).
 /// 좌우 스와이프로 넘겨 볼 수 있게 커플 사진 전체 (사진첩과 같은 순서) 를 함께 불러오고, 원본 signed URL 은
 /// 보고 있는 사진과 양옆만 발급한다.
 @MainActor

@@ -75,21 +75,6 @@ struct CouplePhotosRepository: Sendable {
             .value
     }
 
-    /// 특정 날짜의 사진 (나중에 올린 것 먼저). 날짜 상세 시트의 가로 목록용.
-    ///
-    /// - Parameter date: `yyyy-MM-dd`.
-    /// - Returns: 사진 row 목록. 커플이 없으면 빈 배열.
-    func list(on date: String) async throws -> [CouplePhoto] {
-        guard let coupleID = try await myCoupleID() else { return [] }
-        return try await client.from("couple_photos")
-            .select()
-            .eq("couple_id", value: coupleID)
-            .eq("taken_on", value: date)
-            .order("created_at", ascending: false)
-            .execute()
-            .value
-    }
-
     /// 사진 한 개. 전체 보기 화면이 id 로 진입할 때 쓴다.
     ///
     /// - Parameter id: 사진 id.

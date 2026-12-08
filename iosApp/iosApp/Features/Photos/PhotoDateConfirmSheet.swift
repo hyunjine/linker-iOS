@@ -4,8 +4,7 @@ import UIKit
 /// 사진을 고른 뒤 뜨는 날짜 확인 시트 내용 (Kotlin `PhotoDateConfirmSheet`). 미리보기 + 날짜 행 + 올리기 버튼.
 ///
 /// 업로드가 끝날 때까지 시트를 닫지 않는다 — 진행 · 실패를 보던 자리에서 보여주고, 실패하면 같은 버튼으로 바로
-/// 다시 시도하게 하려는 의도. 띄우는 쪽이 `.appBottomSheet` 로 감싼다. 날짜 상세 시트 (#450) 도 같은 뷰를
-/// 그 날짜로 seed 해 쓴다.
+/// 다시 시도하게 하려는 의도. 띄우는 쪽 (사진첩) 이 `.appBottomSheet` 로 감싼다.
 struct PhotoDateConfirmSheet: View {
     /// 고른 사진 미리보기. nil 이면 회색 자리만.
     let preview: UIImage?
@@ -23,7 +22,7 @@ struct PhotoDateConfirmSheet: View {
 
     /// - Parameters:
     ///   - preview: 고른 사진 미리보기.
-    ///   - initialDate: 기본 날짜. 사진첩에서 올리면 오늘, 날짜 상세에서 올리면 그 날짜.
+    ///   - initialDate: 기본 날짜 (사진첩은 오늘).
     ///   - busy: 업로드 진행 중.
     ///   - failed: 업로드 실패.
     ///   - onConfirm: 올리기 탭 콜백.

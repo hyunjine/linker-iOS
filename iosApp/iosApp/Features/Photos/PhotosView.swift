@@ -59,7 +59,7 @@ struct PhotosView: View {
         ) {
             PhotoDateConfirmSheet(
                 preview: model.pending?.previewImage,
-                // 사진첩에서 올리면 오늘이 기본값 (날짜 상세에서 올리면 그 날짜).
+                // 사진은 사진첩에서만 올린다 — 기본 날짜는 오늘.
                 initialDate: PhotoDate.today,
                 busy: model.uploading,
                 failed: model.failed
