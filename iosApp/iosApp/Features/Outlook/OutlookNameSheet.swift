@@ -50,6 +50,7 @@ struct OutlookNameSheetContent: View {
         VStack(alignment: .leading, spacing: 16) {
             SheetToolbar(
                 title: "팀 캘린더 이름",
+                confirmStyle: .checkmark,
                 confirmEnabled: canConfirm,
                 onCancel: onCancel,
                 onConfirm: { onConfirm(trimmed) }

@@ -10,7 +10,7 @@ import SwiftUI
 struct EverytimeURLSheet: View {
     /// ✕ · 바깥 dismiss 시.
     let onCancel: () -> Void
-    /// 저장 pill · 키보드 return 시. trim 된 문자열.
+    /// ✓ 버튼 · 키보드 return 시. trim 된 문자열.
     let onConfirm: (String) -> Void
 
     @State private var value: String
@@ -34,6 +34,7 @@ struct EverytimeURLSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             SheetToolbar(
                 title: "에브리타임 URL",
+                confirmStyle: .checkmark,
                 confirmEnabled: canConfirm,
                 onCancel: onCancel,
                 onConfirm: { onConfirm(trimmed) }
