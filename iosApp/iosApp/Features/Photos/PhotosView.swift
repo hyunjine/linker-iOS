@@ -3,14 +3,14 @@ import SwiftUI
 
 /// 커플 사진첩 화면 (Kotlin `PhotosScreen` · `PhotosRoute`). 드로어 "사진첩" 에서 진입.
 ///
-/// 최신 달이 위에 오는 월별 그리드 (3열 정사각형 썸네일) + 우상단 추가 버튼. 사진 선택 → 날짜 확인 시트 → 업로드까지
+/// 최신 달이 위에 오는 월별 그리드 (3열 정사각형 썸네일) + 우상단 추가 버튼. 사진 선택 (최대 20장, #539) → 날짜 확인 시트 → 업로드까지
 /// 이 화면에서 끝내고, 화면 이동 (전체 보기 · 커플 연결) 만 라우터로 넘긴다.
 /// 커플 미연결이면 그리드 대신 커플 연결 안내를 보여준다 — 사진은 커플 단위 데이터라 올릴 대상이 없다.
 struct PhotosView: View {
     @Environment(AppRouter.self) private var router
     @State private var model: PhotosModel
     @State private var showPicker = false
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var pickerItems: [PhotosPickerItem] = []
     /// false 면 (프리뷰) 조회 · 구독을 하지 않는다.
     private let live: Bool
 
@@ -33,7 +33,6 @@ struct PhotosView: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             if model.uploading { uploadingBanner }
-            if model.failed && model.pending == nil { failureBanner }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -45,27 +44,32 @@ struct PhotosView: View {
                 ? .icon("plus", accessibilityLabel: "사진 추가", isEnabled: !model.preparing, action: openPicker)
                 : nil
         )
-        .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images, preferredItemEncoding: .current)
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
-            pickerItem = nil
-            Task {
-                let data = try? await item.loadTransferable(type: Data.self)
-                await model.picked(data)
-            }
+        .photosPicker(
+            isPresented: $showPicker,
+            selection: $pickerItems,
+            maxSelectionCount: PhotoBatch.maxSelection,
+            selectionBehavior: .ordered,
+            matching: .images,
+            preferredItemEncoding: .current
+        )
+        .onChange(of: pickerItems) { _, items in
+            guard !items.isEmpty else { return }
+            pickerItems = []
+            Task { await model.picked(items) }
         }
         .appBottomSheet(
-            isPresented: Binding(get: { model.pending != nil }, set: { if !$0 { model.cancelPending() } })
+            isPresented: Binding(get: { !model.pending.isEmpty }, set: { if !$0 { model.cancelPending() } })
         ) {
             PhotoDateConfirmSheet(
-                preview: model.pending?.previewImage,
-                // 사진은 사진첩에서만 올린다 — 기본 날짜는 오늘.
-                initialDate: PhotoDate.today,
-                busy: model.uploading,
-                failed: model.failed
-            ) { date in
-                Task { await model.confirmUpload(date: date) }
-            }
+                items: model.pending,
+                // 사진은 사진첩에서만 올린다 — 찍은 날짜가 없으면 오늘.
+                today: PhotoDate.today,
+                progress: model.progress,
+                failed: model.failed,
+                attempted: model.lastAttempted,
+                onConfirm: { takenOn in Task { await model.confirmUpload(takenOn: takenOn) } },
+                onSkip: { model.cancelPending() }
+            )
             .interactiveDismissDisabled(model.uploading)
         }
         .overlay {
@@ -123,7 +127,7 @@ struct PhotosView: View {
     private var uploadingBanner: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small).tint(LinkerColor.primaryBlue)
-            Text("사진을 올리는 중…")
+            Text(uploadingText)
                 .font(.linker(14))
                 .foregroundStyle(LinkerColor.primaryBlue)
             Spacer()
@@ -135,32 +139,10 @@ struct PhotosView: View {
         .padding(.vertical, 6)
     }
 
-    /// 업로드 실패 배너 — "다시 시도" · 닫기.
-    private var failureBanner: some View {
-        HStack(spacing: 4) {
-            Text("사진을 올리지 못했어요.")
-                .font(.linker(14))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("다시 시도") { Task { await model.retryUpload() } }
-                .font(.linker(14, weight: .bold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-            Button {
-                model.dismissFailure()
-            } label: {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .accessibilityLabel("닫기")
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(LinkerColor.chipHolidayText)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(LinkerColor.chipHolidayBg, in: .rect(cornerRadius: 12))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+    /// 업로드 배너 문구. 여러 장이면 진행 (n/N) 을 붙인다.
+    private var uploadingText: String {
+        guard let progress = model.progress, progress.total > 1 else { return "사진을 올리는 중…" }
+        return "사진을 올리는 중… \(progress.label)"
     }
 }
 
