@@ -183,7 +183,7 @@ struct CreateScheduleView: View {
                     .disabled(!canEdit)
                 }
 
-                // 알림 (#251): 시간 있는 일정은 시작 몇 분 전, 종일 · 할 일은 하루 중 시각. 할 일은 「알림 없음」 도 고른다 (#562).
+                // 알림 (#251): 시간 있는 일정은 시작 몇 분 전, 종일 · 할 일은 하루 중 시각. 할 일은 토글로 끌 수 있다 (#562 · #578).
                 FormSection(label: "알림") {
                     FormCard {
                         if model.draft.showsTimeRows {
@@ -191,9 +191,9 @@ struct CreateScheduleView: View {
                                 FormMenuPicker("알림", options: ReminderOffset.allCases, selection: reminderOffsetBinding) { $0.label }
                             }
                         } else if model.draft.type == .task {
-                            // 할 일 (#562): 「알림 없음」 메뉴 → 켜져 있으면 알림 시각 행이 붙는다.
+                            // 할 일 (#578): 「알림」 토글 → 켜져 있으면 알림 시각 행이 붙는다. 꺼도 시각은 draft 에 남는다.
                             FormPickerRow(label: "알림") {
-                                FormMenuPicker("알림", options: TaskReminderMode.allCases, selection: taskReminderBinding) { $0.label }
+                                AppSwitch(isOn: $model.draft.reminderEnabled, accessibilityLabel: "알림")
                             }
                             if model.draft.reminderEnabled {
                                 FormDivider()
@@ -378,14 +378,6 @@ struct CreateScheduleView: View {
         Binding(
             get: { model.draft.reminderOffset },
             set: { model.draft.selectReminder($0) }
-        )
-    }
-
-    /// 할 일의 알림 (알림 없음 · 시각 지정) 메뉴 바인딩 (#562).
-    private var taskReminderBinding: Binding<TaskReminderMode> {
-        Binding(
-            get: { model.draft.taskReminderMode },
-            set: { model.draft.selectTaskReminder($0) }
         )
     }
 }
