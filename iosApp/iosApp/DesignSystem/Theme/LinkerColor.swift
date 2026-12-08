@@ -194,6 +194,57 @@ enum LinkerColor {
         (Color(rgb: 0xFFF0BE), Color(rgb: 0x8C6E00)),
     ]
 
+    // MARK: 날짜 상세 타임라인 (#546)
+
+    /// 시간축 눈금선 (Figma #E5E5EA).
+    static let timelineGridLine = cardDivider
+    /// 시간축 「오전 9시」 라벨 (iOS labels/secondary, #3C3C43 60%).
+    static let timelineHourLabel = Color(argb: 0x993C_3C43)
+    /// 지금 시각 선 · 배지 (Figma #FF3B30).
+    static let timelineNow = destructiveRed
+    /// 지금 시각 배지 글자.
+    static let timelineNowText = Color.white
+    /// 블록 작성자 칩 배경 (흰색 85%).
+    static let timelineChipBg = Color(argb: 0xD9FF_FFFF)
+    /// 블록 제목 (iOS labels/primary).
+    static let timelineTitle = Color.black
+    /// 작성자가 섞인 할 일 묶음 배경 (Figma #F2F2F7).
+    static let timelineMixedFill = surfaceGray
+    /// 작성자가 섞인 할 일 묶음 왼쪽 바 (Figma #AEAEB2).
+    static let timelineMixedBar = Color(rgb: 0xAEAEB2)
+    /// 작성자가 섞인 할 일 묶음 시각 · 아이콘 (Figma #636366).
+    static let timelineMixedText = Color(rgb: 0x636366)
+    /// 빈 날 카드 · 펼친 할 일 묶음 카드 그림자 (검정 8%).
+    static let timelineCardShadow = Color(argb: 0x1400_0000)
+    /// 펼친 할 일 묶음 카드 배경.
+    static let timelineCardBg = Color.white
+
+    /// 타임라인 블록 배경 — 작성자 색을 흰 바탕에 14% 로 깐 불투명 파스텔 (Figma `#0EA5E9 → #E0F2FE` 비율).
+    /// 블록 아래 눈금선이 비치지 않도록 불투명하게 합성한다.
+    ///
+    /// - Parameter tint: 작성자 색 (``OwnerColors``).
+    /// - Returns: 블록 배경 색.
+    static func timelineBlockFill(_ tint: Color) -> Color {
+        Color.white.mix(with: tint, by: 0.14, in: .device)
+    }
+
+    /// 타임라인 블록 시각 · 칩 글자 — 작성자 색을 검정 쪽으로 30% 섞은 진한 톤 (Figma `#0EA5E9 → #0369A1` 비율).
+    ///
+    /// - Parameter tint: 작성자 색 (``OwnerColors``).
+    /// - Returns: 시각 · 칩 글자 색.
+    static func timelineBlockText(_ tint: Color) -> Color {
+        tint.mix(with: .black, by: 0.3, in: .device)
+    }
+
+    #if DEBUG
+    /// 프리뷰 · 렌더 테스트용 Figma 샘플 작성자 색 (나 #0EA5E9 · 상대방 #EC4899 · 우리 #8B5CF6).
+    static let timelineSampleMe = Color(rgb: 0x0EA5E9)
+    /// 상대방 샘플 색.
+    static let timelineSamplePartner = Color(rgb: 0xEC4899)
+    /// 우리 샘플 색.
+    static let timelineSampleUs = Color(rgb: 0x8B5CF6)
+    #endif
+
     // MARK: 위젯 글래스 (#529)
     //
     // 홈 화면 위젯 기본(Full color) 모드에서 Figma 「틴트 글래스」 톤을 흉내내는 배경 팔레트.
