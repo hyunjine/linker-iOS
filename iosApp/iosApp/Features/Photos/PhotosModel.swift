@@ -36,6 +36,8 @@ final class PhotosModel {
     @ObservationIgnored private var pendingRetry: (photo: PreparedPhoto, takenOn: String)?
     /// 최초 로드를 마쳤는지. 이후 재조회는 로딩 스피너 없이 조용히 바꾼다.
     @ObservationIgnored private var loadedOnce = false
+    /// 겹친 조회 중 가장 나중에 시작한 것만 반영한다 — 늦게 끝난 옛 조회가 지워진 사진을 되살리지 않게 (#540).
+    @ObservationIgnored private var reloadGate = LatestRequestGate()
 
     /// - Parameters:
     ///   - photos: 사진 Repository.
@@ -47,19 +49,23 @@ final class PhotosModel {
 
     /// 목록을 다시 불러온다. 최초 로드만 로딩 스피너 최소 노출 시간을 지킨다.
     /// 조회 실패는 Kotlin 과 같이 빈 목록으로 보여준다 (로그만 남김).
+    ///
+    /// realtime 이벤트 · 포그라운드 복귀 · 업로드 완료가 겹쳐 여러 번 불려도 마지막에 시작한 조회 결과만 반영한다.
     func reload() async {
+        let ticket = reloadGate.begin()
         let next: State?
         if loadedOnce {
             next = await fetch()
         } else {
             next = await withMinLoadingDuration { await fetch() }
         }
-        guard let next else { return }
+        guard let next, reloadGate.isLatest(ticket) else { return }
         loadedOnce = true
         state = next
     }
 
-    /// 내 커플의 `couple_photos` 변경을 구독해 그리드를 갱신한다. 화면의 `.task` 에서 부르면 화면이 사라질 때 끝난다.
+    /// 내 커플의 `couple_photos` 변경 (파트너 업로드 · 삭제, 끊겼다가 재구독) 을 구독해 그리드를 갱신한다.
+    /// 화면의 `.task` 에서 부르면 화면이 사라질 때 끝난다.
     func observeRealtime() async {
         await photos.observeChanges { [weak self] in
             guard let self else { return }

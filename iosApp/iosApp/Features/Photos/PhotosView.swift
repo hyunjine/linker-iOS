@@ -8,6 +8,7 @@ import SwiftUI
 /// 커플 미연결이면 그리드 대신 커플 연결 안내를 보여준다 — 사진은 커플 단위 데이터라 올릴 대상이 없다.
 struct PhotosView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: PhotosModel
     @State private var showPicker = false
     @State private var pickerItem: PhotosPickerItem?
@@ -78,6 +79,11 @@ struct PhotosView: View {
         .task {
             guard live else { return }
             await model.observeRealtime()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 백그라운드 동안 소켓이 끊겨 놓친 변경 (파트너 업로드 · 삭제) 을 메우는 안전망 (#540).
+            guard live, phase == .active else { return }
+            Task { await model.reload() }
         }
     }
 

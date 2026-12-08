@@ -32,6 +32,8 @@ final class PhotoViewerModel {
 
     @ObservationIgnored private let photos: CouplePhotosRepository
     @ObservationIgnored private let users: UsersRepository
+    /// 겹친 목록 재조회 중 가장 나중에 시작한 것만 반영한다 (#540).
+    @ObservationIgnored private var refreshGate = LatestRequestGate()
 
     /// - Parameters:
     ///   - photoID: 처음 보여줄 사진 id.
@@ -69,6 +71,55 @@ final class PhotoViewerModel {
         let me = photos.currentUserID
         let partner = await nickname
         state = .loaded(rows.map { PhotoItem(row: $0, myUserID: me, partnerNickname: partner) })
+        await signAroundSelection()
+    }
+
+    /// 내 커플의 `couple_photos` 변경을 구독해 넘겨 볼 목록을 맞춘다 (#540). 파트너가 지운 사진은 목록에서 빠지고,
+    /// 보고 있던 사진이 지워지면 같은 자리의 다음 (없으면 이전) 사진으로 옮긴다. 화면의 `.task` 에서 부른다.
+    func observeRealtime() async {
+        await photos.observeChanges { [weak self] in
+            guard let self else { return }
+            Task { await self.refresh() }
+            // 전체 보기에 있는 동안은 사진첩 구독이 쉬므로 여기서도 위젯 풀을 맞춘다 (#339).
+            WidgetPhotoSync.requestRefresh()
+        }
+    }
+
+    /// 넘겨 볼 목록을 다시 불러온다. 이미 발급한 signed URL 은 이어 쓴다. 남은 사진이 없으면 ``State/notFound``.
+    /// 아직 첫 로드 전이면 아무것도 하지 않는다 (``load()`` 가 채운다).
+    func refresh() async {
+        guard case .loaded = state else { return }
+        let ticket = refreshGate.begin()
+        let rows: [CouplePhoto]
+        do {
+            rows = try await photos.list()
+        } catch {
+            if !Task.isCancelled { print("[Photo] 전체 보기 목록 재조회 실패: \(error)") }
+            return
+        }
+        let partner = try? await users.partnerProfile()?.nickname
+        guard refreshGate.isLatest(ticket), case let .loaded(current) = state else { return }
+        let known = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let me = photos.currentUserID
+        let items = rows.map { row in
+            PhotoItem(
+                row: row,
+                myUserID: me,
+                partnerNickname: partner,
+                thumbURL: known[row.id]?.thumbURL,
+                originalURL: known[row.id]?.originalURL
+            )
+        }
+        guard let next = PhotoSelection.afterRefresh(
+            previous: current.map(\.id),
+            current: items.map(\.id),
+            selection: selection
+        ) else {
+            state = .notFound
+            return
+        }
+        state = .loaded(items)
+        selection = next
         await signAroundSelection()
     }
 
@@ -129,4 +180,25 @@ final class PhotoViewerModel {
         self.state = state
     }
     #endif
+}
+
+/// 전체 보기 목록이 바뀐 뒤 보고 있을 사진 고르기 (#540).
+enum PhotoSelection {
+    /// 목록이 바뀐 뒤의 선택. 보던 사진이 남아 있으면 그대로, 지워졌으면 원래 순서에서 바로 다음에 남은 사진 → 없으면
+    /// 바로 이전에 남은 사진 → 그래도 없으면 새 목록의 첫 사진.
+    ///
+    /// - Parameters:
+    ///   - previous: 바뀌기 전 목록 순서 (id).
+    ///   - current: 바뀐 뒤 목록 순서 (id).
+    ///   - selection: 보고 있던 사진 id.
+    /// - Returns: 새 선택. 남은 사진이 없으면 nil.
+    static func afterRefresh(previous: [UUID], current: [UUID], selection: UUID) -> UUID? {
+        let remaining = Set(current)
+        if remaining.contains(selection) { return selection }
+        if let index = previous.firstIndex(of: selection) {
+            if let next = previous[(index + 1)...].first(where: remaining.contains) { return next }
+            if let before = previous[..<index].last(where: remaining.contains) { return before }
+        }
+        return current.first
+    }
 }
