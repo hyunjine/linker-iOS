@@ -53,8 +53,8 @@ struct CalendarWidget: Widget {
             CalendarView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/calendar"))
-                // 틴트 글래스 톤 배경 (#529). #305 의 material 비침 문제는 불투명도 높은
-                // 그라디언트로 해소 — 배경화면은 은은하게만 비친다.
+                // 흰색 70% 글래스 배경 (#529, #556). #305 의 material 비침 문제는 불투명한
+                // 흰 면(70%)으로 해소 — 배경화면은 30% 만 비친다.
                 .widgetGlassStyle()
         }
         .configurationDisplayName("달력 · 할 일 · 일정")
@@ -153,7 +153,7 @@ private struct MiniCalendarView: View {
         }
     }
 
-    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조 (글래스 배경 대비용 밝은 톤, #529).
+    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조 (흰 글래스 대비용 진한 톤, #556).
     private var weekdayHeader: some View {
         let names = ["일", "월", "화", "수", "목", "금", "토"]
         return HStack(spacing: 0) {
@@ -216,8 +216,9 @@ private struct MiniCalendarView: View {
         return VStack(spacing: 1) {
             ZStack {
                 if isToday {
-                    // Tinted · Clear 모드에선 시스템이 색을 단색으로 눌러 흰 원 위 인디고 숫자가
-                    // 같은 색이 되어 사라진다. 원을 반투명 accent 면으로 낮추고 숫자는 기본 톤으로 (#529).
+                    // Full color: 브랜드 블루 원 + 흰 숫자 (#556). Tinted · Clear 모드에선 시스템이 색을
+                    // 단색으로 눌러 원과 숫자가 같은 색이 되어 사라지므로, 원을 반투명 accent 면으로 낮추고
+                    // 숫자는 기본 톤으로 (#529).
                     Circle()
                         .fill(LinkerColor.widgetGlassTodayCircle.opacity(isFullColor ? 1 : 0.4))
                         .frame(width: 14, height: 14)
@@ -243,8 +244,8 @@ private struct MiniCalendarView: View {
         .padding(.vertical, 1)
     }
 
-    /// 셀 번호 컬러. 오늘(흰 원 위) → 인디고 (Tinted · Clear 에선 기본톤). 그 외에는
-    /// 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤. 빨강 · 파랑은 글래스 배경 대비를 위한 밝은 톤 (#529).
+    /// 셀 번호 컬러. 오늘(블루 원 위) → 흰색 (Tinted · Clear 에선 기본톤). 그 외에는
+    /// 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤. 빨강 · 파랑은 흰 글래스 대비를 위한 진한 톤 (#556).
     /// 다른 달로 넘어간 셀은 원본 톤을 유지하면서 opacity 로 페이드 (요일 컬러도 눈에 띄지 않게).
     private func dayColor(inMonth: Bool, isToday: Bool, weekday: Int, isHoliday: Bool) -> Color {
         if isToday { return isFullColor ? LinkerColor.widgetGlassTodayText : .primary }

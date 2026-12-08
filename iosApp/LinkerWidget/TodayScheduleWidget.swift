@@ -82,7 +82,7 @@ struct TodayScheduleWidget: Widget {
             TodayScheduleView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/today"))
-                // 홈화면 위젯은 틴트 글래스 톤 배경 (#529). Lock screen accessory 는 iOS 가
+                // 홈화면 위젯은 흰색 70% 글래스 배경 (#529, #556). Lock screen accessory 는 iOS 가
                 // 자체 시스템 톤을 씌우므로 배경은 사실상 무시됨 (AccessoryWidgetBackground 별도 사용).
                 .widgetGlassStyle()
         }
