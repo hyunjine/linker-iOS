@@ -1,16 +1,21 @@
 import SwiftUI
 
-/// 사진 전체 보기 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일에서 진입.
+/// 사진 상세 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일에서 진입.
 ///
 /// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 삭제 버튼을 노출한다 (서버 RLS `couple_photos_delete`
-/// 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보고,
-/// 핀치 · 더블 탭으로 확대할 수 있게 했다 (1.x 는 1:1 크롭 한 장). 확대는 ``ZoomablePhoto`` (`UIScrollView` 기반, #533).
+/// 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보게 했다
+/// (1.x 는 1:1 크롭 한 장). #583 부터 이 화면의 사진은 확대되지 않고, 탭하면 줌 전환으로 전체화면
+/// (``PhotoFullScreenView``) 이 열려 그곳에서만 핀치 · 더블 탭 확대 (``ZoomablePhoto``, #533) 가 된다.
 struct PhotoViewerView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: PhotoViewerModel
     /// 삭제 확인 알림 (#471).
     @State private var confirmsDelete = false
+    /// 전체화면 보기 (#583).
+    @State private var showsFullScreen = false
+    /// 상세 사진 → 전체화면 줌 전환의 출발점 이름 공간.
+    @Namespace private var fullScreenTransition
     /// false 면 (프리뷰) 조회를 하지 않는다.
     private let live: Bool
 
@@ -46,7 +51,7 @@ struct PhotoViewerView: View {
                 VStack(spacing: 24) {
                     TabView(selection: $model.selection) {
                         ForEach(items) { photo in
-                            ZoomablePhoto(photo: photo, isActive: photo.id == model.selection)
+                            detailPhoto(photo)
                                 .tag(photo.id)
                         }
                     }
@@ -76,6 +81,17 @@ struct PhotoViewerView: View {
                 AlertAction("취소", style: .cancel),
             ]
         )
+        .fullScreenCover(isPresented: $showsFullScreen) {
+            PhotoFullScreenView(model: model) { showsFullScreen = false }
+                // 넘겨 본 사진의 상세 자리로 돌아가도록 지금 선택을 출발점으로 쓴다.
+                .navigationTransition(.zoom(sourceID: model.selection, in: fullScreenTransition))
+                // 시스템 쓸어 닫기 대신 확대 상태를 아는 자체 드래그 (1배일 때만) 를 쓴다.
+                .interactiveDismissDisabled()
+        }
+        .onChange(of: model.current == nil) { _, missing in
+            // 파트너가 마지막 사진까지 지워 볼 사진이 없어지면 전체화면도 닫는다 (#540).
+            if missing { showsFullScreen = false }
+        }
         .task {
             guard live else { return }
             await model.load()
@@ -93,6 +109,21 @@ struct PhotoViewerView: View {
             guard live else { return }
             await model.signAroundSelection()
         }
+    }
+
+    /// 상세 화면의 사진 한 장. 화면에 맞춰 보여주기만 하고 (확대 없음), 탭하면 전체화면을 연다 (#583).
+    private func detailPhoto(_ photo: PhotoItem) -> some View {
+        Button {
+            showsFullScreen = true
+        } label: {
+            PhotoImage(path: photo.originalPath, url: photo.originalURL, contentMode: .fit, fallbackPath: photo.thumbPath)
+                .matchedTransitionSource(id: photo.id, in: fullScreenTransition)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(PhotoDate.display(photo.takenOn)) 사진")
+        .accessibilityHint("탭하면 전체화면으로 보고 확대할 수 있어요")
     }
 
     private func details(_ photo: PhotoItem) -> some View {

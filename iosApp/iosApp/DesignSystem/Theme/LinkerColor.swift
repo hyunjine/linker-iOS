@@ -185,6 +185,17 @@ enum LinkerColor {
     /// 최신 버전 상태 점.
     static let statusOkGreen = Color(rgb: 0x34C759)
 
+    // MARK: 사진 전체화면 보기 (#583)
+
+    /// 전체화면 사진 뷰어 배경 (검정). 앱 테마와 무관하게 사진 앱처럼 항상 어둡게 둔다.
+    static let photoViewerBackground = Color.black
+    /// 전체화면 사진 뷰어 위 글자 · 아이콘 (흰색).
+    static let photoViewerForeground = Color.white
+    /// 전체화면 사진 뷰어 보조 글자 (흰색 70%).
+    static let photoViewerSubtext = Color(argb: 0xB3FF_FFFF)
+    /// 전체화면 상단 크롬 뒤 그라데이션 시작색 (검정 45%). 확대된 밝은 사진 위에서도 글자를 읽히게 한다.
+    static let photoViewerChromeScrim = Color(argb: 0x7300_0000)
+
     // MARK: 에브리타임 시간표 (#454)
 
     /// 강의 블록 색 (배경 파스텔 · 글자 진한 톤). blue · orange · green · pink · purple · yellow — Kotlin `paletteFor` 와 같은 순서.

@@ -75,4 +75,35 @@ struct PhotoZoomTests {
         )
         #expect(rect.size == CGSize(width: 100, height: 150))
     }
+
+    // MARK: 전체화면 쓸어 닫기 (#583)
+
+    @Test func dismissDragBeginsOnlyDownwardVerticalAtFitScale() {
+        #expect(PhotoZoom.beginsDismissDrag(velocity: CGPoint(x: 10, y: 300), scale: 1))
+        // 위로 끌기 · 가로 우세 (페이지 넘김) 는 시작하지 않는다
+        #expect(!PhotoZoom.beginsDismissDrag(velocity: CGPoint(x: 0, y: -300), scale: 1))
+        #expect(!PhotoZoom.beginsDismissDrag(velocity: CGPoint(x: 400, y: 300), scale: 1))
+        // 확대 중에는 드래그가 사진 이동이라 시작하지 않는다
+        #expect(!PhotoZoom.beginsDismissDrag(velocity: CGPoint(x: 0, y: 300), scale: 2.5))
+    }
+
+    @Test func dismissProgressIsClampedBetweenZeroAndOne() {
+        #expect(PhotoZoom.dismissProgress(translationY: -50, height: 800) == 0)
+        #expect(PhotoZoom.dismissProgress(translationY: 160, height: 800) == 0.5)
+        #expect(PhotoZoom.dismissProgress(translationY: 1000, height: 800) == 1)
+        #expect(PhotoZoom.dismissProgress(translationY: 100, height: 0) == 0)
+    }
+
+    @Test func dismissesOnDistanceOrFlick() {
+        #expect(PhotoZoom.shouldDismiss(translationY: 150, velocityY: 0))
+        #expect(PhotoZoom.shouldDismiss(translationY: 30, velocityY: 1200))
+        #expect(!PhotoZoom.shouldDismiss(translationY: 60, velocityY: 200))
+        // 위로 되돌린 뒤 빠르게 놓아도 닫지 않는다
+        #expect(!PhotoZoom.shouldDismiss(translationY: -20, velocityY: 1500))
+    }
+
+    @Test func positionLabelIsOneBased() {
+        #expect(PhotoPosition.label(index: 0, count: 12) == "1 / 12")
+        #expect(PhotoPosition.label(index: 11, count: 12) == "12 / 12")
+    }
 }
