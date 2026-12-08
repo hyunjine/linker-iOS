@@ -31,21 +31,36 @@ enum ScheduleType: String, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// 시간 있는 일정의 시작 시각 기준 몇 분 전에 알림을 보낼지 (#251). DB `reminder_minutes_before`.
-enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
-    case atTime = 0
-    case fiveMinutes = 5
-    case tenMinutes = 10
-    case fifteenMinutes = 15
-    case thirtyMinutes = 30
-    case oneHour = 60
+/// 시간 있는 일정의 알림 메뉴 항목 (#251). DB `reminder_enabled` + `reminder_minutes_before`.
+///
+/// ``none`` (알림 없음, #504) 은 `reminder_enabled = false` 에 대응하고, 분 값은 건드리지 않는다.
+/// 나머지는 `reminder_enabled = true` + 시작 몇 분 전. 메뉴 순서는 `allCases` 순서라 ``none`` 이 맨 위.
+enum ReminderOffset: CaseIterable, Hashable, Sendable {
+    case none
+    case atTime
+    case fiveMinutes
+    case tenMinutes
+    case fifteenMinutes
+    case thirtyMinutes
+    case oneHour
 
-    /// 분 값.
-    var minutesBefore: Int { rawValue }
+    /// 분 값. ``none`` 은 분 값이 없어 nil.
+    var minutesBefore: Int? {
+        switch self {
+        case .none: nil
+        case .atTime: 0
+        case .fiveMinutes: 5
+        case .tenMinutes: 10
+        case .fifteenMinutes: 15
+        case .thirtyMinutes: 30
+        case .oneHour: 60
+        }
+    }
 
     /// 표시 라벨.
     var label: String {
         switch self {
+        case .none: "알림 없음"
         case .atTime: "정각"
         case .fiveMinutes: "5분 전"
         case .tenMinutes: "10분 전"
@@ -60,12 +75,15 @@ enum ReminderOffset: Int, CaseIterable, Hashable, Sendable {
     /// DB 컬럼 기본값 (`reminder_minutes_before default 5`) 과 다르지만, 앱은 insert 마다 값을 명시해 DB 기본값을 쓰지 않는다.
     static let `default`: ReminderOffset = .atTime
 
-    /// DB 값 → 항목. 알 수 없는 값은 기본값.
+    /// DB 값 → 항목. 꺼져 있으면 ``none``, 알 수 없는 분 값은 기본값.
     ///
-    /// - Parameter minutes: DB 분 값.
+    /// - Parameters:
+    ///   - enabled: `reminder_enabled`.
+    ///   - minutes: `reminder_minutes_before`.
     /// - Returns: 대응 항목.
-    static func from(minutes: Int) -> ReminderOffset {
-        ReminderOffset(rawValue: minutes) ?? .default
+    static func from(enabled: Bool, minutes: Int) -> ReminderOffset {
+        guard enabled else { return .none }
+        return allCases.first { $0 != .none && $0.minutesBefore == minutes } ?? .default
     }
 }
 
@@ -188,8 +206,12 @@ struct ScheduleDraft: Hashable, Sendable {
     var endTime: String? = ScheduleDraft.defaultEndTimeNow()
     var `repeat`: RepeatRule = .none
     var repeatEndDate: CalendarDate?
-    /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251).
-    var reminderMinutesBefore: Int = ReminderOffset.default.minutesBefore
+    /// 시간 있는 일정의 알림 — 시작 몇 분 전 (#251). ``reminderEnabled`` 가 false 여도 값은 남겨 둔다.
+    var reminderMinutesBefore: Int = ReminderOffset.default.minutesBefore ?? 0
+    /// 시간 있는 일정의 알림 on/off (#504). false 면 「알림 없음」.
+    var reminderEnabled: Bool = true
+    /// 불러온 row 의 `reminder_enabled`. 신규는 true. 저장 때 이 컬럼을 보낼지 판단한다 (``reminderEnabledForDB``).
+    var loadedReminderEnabled: Bool = true
     /// 종일 · 할 일의 알림 시각 `"HH:mm"` (#251).
     var reminderTime: String = ScheduleDraft.defaultTaskReminderTime
     var owner: ScheduleOwner = .me
@@ -212,6 +234,34 @@ struct ScheduleDraft: Hashable, Sendable {
 
     /// 종일 토글 노출 여부 — 일정 유형일 때.
     var showsAllDayToggle: Bool { type == .schedule }
+
+    /// 시간 있는 일정의 알림 메뉴 항목 (#504). 꺼져 있으면 ``ReminderOffset/none``.
+    var reminderOffset: ReminderOffset {
+        ReminderOffset.from(enabled: reminderEnabled, minutes: reminderMinutesBefore)
+    }
+
+    /// 알림 메뉴 항목을 고른다 (#504).
+    ///
+    /// 「알림 없음」 은 ``reminderEnabled`` 만 끄고 분 값은 남긴다 — `reminder_minutes_before` 는 NOT NULL 이고,
+    /// 1.x 앱은 분 값만 읽으므로 의미 있는 값을 유지한다. 나머지는 켜고 분 값을 바꾼다.
+    ///
+    /// - Parameter offset: 고른 항목.
+    mutating func selectReminder(_ offset: ReminderOffset) {
+        guard let minutes = offset.minutesBefore else {
+            reminderEnabled = false
+            return
+        }
+        reminderEnabled = true
+        reminderMinutesBefore = minutes
+    }
+
+    /// 저장 body 에 실을 `reminder_enabled`. nil 이면 키를 보내지 않는다.
+    ///
+    /// 켜짐 → 켜짐 (신규 포함) 은 DB 기본값 · 기존 값이 이미 true 라 보낼 필요가 없다.
+    /// 그래서 컬럼 (#504 migration) 이 아직 없는 DB 에서도 「알림 없음」 을 쓰지 않는 저장은 그대로 동작한다.
+    var reminderEnabledForDB: Bool? {
+        reminderEnabled && loadedReminderEnabled ? nil : reminderEnabled
+    }
 
     /// 시작 시각을 바꾼다. 같은 날 일정이면 종료 시각도 같은 만큼 옮겨 기존 길이를 유지한다 (#471).
     ///

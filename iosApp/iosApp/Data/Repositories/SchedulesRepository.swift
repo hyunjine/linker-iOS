@@ -478,6 +478,8 @@ extension Schedule {
             repeat: rule,
             repeatEndDate: repeatEnd,
             reminderMinutesBefore: reminderMinutesBefore,
+            reminderEnabled: reminderEnabled,
+            loadedReminderEnabled: reminderEnabled,
             reminderTime: String(reminderTime.prefix(5)),
             owner: ScheduleOwner(rawValue: ownerKind(forViewer: viewerID)) ?? .us,
             isPrivate: isPrivate,
@@ -500,8 +502,10 @@ private struct CoupleMemberRow: Decodable {
     }
 }
 
-/// INSERT body. id · is_done · created_at 은 서버 DEFAULT 로 채우도록 뺀다. nil 은 키 생략 (= DB 기본값 NULL).
-private struct ScheduleInsert: Encodable, Sendable {
+/// INSERT body. id · is_done · created_at 은 서버 DEFAULT 로 채우도록 뺀다. nil 은 키 생략 (= DB 기본값).
+///
+/// `reminder_enabled` 도 nil 이면 생략해 DB 기본값 true 를 쓴다 — 「알림 없음」 (false) 일 때만 보낸다 (#504).
+struct ScheduleInsert: Encodable, Sendable {
     let coupleID: UUID
     let createdBy: UUID
     let type: String
@@ -515,6 +519,7 @@ private struct ScheduleInsert: Encodable, Sendable {
     let isPrivate: Bool
     let seriesID: UUID?
     let reminderMinutesBefore: Int
+    let reminderEnabled: Bool?
     let reminderTime: String
     let source: String
     let externalID: String?
@@ -533,6 +538,7 @@ private struct ScheduleInsert: Encodable, Sendable {
         case isPrivate = "is_private"
         case seriesID = "series_id"
         case reminderMinutesBefore = "reminder_minutes_before"
+        case reminderEnabled = "reminder_enabled"
         case reminderTime = "reminder_time"
         case source
         case externalID = "external_id"
@@ -542,8 +548,8 @@ private struct ScheduleInsert: Encodable, Sendable {
     init(
         coupleID: UUID, createdBy: UUID, type: String, ownerKind: String, title: String,
         startDate: String, endDate: String, allDay: Bool, startTime: String?, endTime: String?,
-        isPrivate: Bool, seriesID: UUID?, reminderMinutesBefore: Int, reminderTime: String,
-        source: String, externalID: String?
+        isPrivate: Bool, seriesID: UUID?, reminderMinutesBefore: Int, reminderEnabled: Bool? = nil,
+        reminderTime: String, source: String, externalID: String?
     ) {
         self.coupleID = coupleID
         self.createdBy = createdBy
@@ -558,6 +564,7 @@ private struct ScheduleInsert: Encodable, Sendable {
         self.isPrivate = isPrivate
         self.seriesID = seriesID
         self.reminderMinutesBefore = reminderMinutesBefore
+        self.reminderEnabled = reminderEnabled
         self.reminderTime = reminderTime
         self.source = source
         self.externalID = externalID
@@ -576,13 +583,16 @@ private struct ScheduleInsert: Encodable, Sendable {
             title: draft.title, startDate: draft.startDate.iso, endDate: draft.endDate.iso, allDay: draft.allDay,
             startTime: draft.startTimeForDB, endTime: draft.endTimeForDB, isPrivate: draft.isPrivate,
             seriesID: seriesID, reminderMinutesBefore: draft.reminderMinutesBefore,
+            reminderEnabled: draft.reminderEnabledForDB,
             reminderTime: "\(draft.reminderTime):00", source: "internal", externalID: nil
         )
     }
 }
 
 /// UPDATE body. 시각 컬럼은 종일 · 할 일이면 명시적으로 NULL 을 보내야 해서 직접 인코딩한다.
-private struct SchedulePatch: Encodable, Sendable {
+///
+/// `reminder_enabled` 는 켜짐 → 켜짐이면 생략한다 (``ScheduleDraft/reminderEnabledForDB``, #504).
+struct SchedulePatch: Encodable, Sendable {
     /// 갱신할 컬럼 범위.
     enum Scope: Sendable {
         /// 날짜 포함 전체 (단일 row).
@@ -608,6 +618,7 @@ private struct SchedulePatch: Encodable, Sendable {
         case endTime = "end_time"
         case isPrivate = "is_private"
         case reminderMinutesBefore = "reminder_minutes_before"
+        case reminderEnabled = "reminder_enabled"
         case reminderTime = "reminder_time"
         case seriesID = "series_id"
     }
@@ -626,6 +637,7 @@ private struct SchedulePatch: Encodable, Sendable {
         try c.encode(draft.endTimeForDB, forKey: .endTime)
         try c.encode(draft.isPrivate, forKey: .isPrivate)
         try c.encode(draft.reminderMinutesBefore, forKey: .reminderMinutesBefore)
+        try c.encodeIfPresent(draft.reminderEnabledForDB, forKey: .reminderEnabled)
         try c.encode("\(draft.reminderTime):00", forKey: .reminderTime)
         if scope == .detach {
             try c.encodeNil(forKey: .seriesID)
