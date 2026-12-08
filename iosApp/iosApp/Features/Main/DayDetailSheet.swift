@@ -2,7 +2,8 @@ import SwiftUI
 
 /// 캘린더 셀 탭 시 뜨는 날짜 상세 시트. Kotlin `DayDetailSheet.kt` 이식.
 ///
-/// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정, #518)
+/// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정, #518) + 오른쪽 끝 「목록 | 타임라인」 보기 토글 (#547)
+/// - 타임라인 보기: 시간 있는 일정 · 알림 시각 있는 할 일을 ``DayTimelineView`` 로 그린다. 블록 탭 → 목록과 같은 편집.
 /// - 할 일 (체크박스 — 만든 사람만 토글) · 하루 일정 (시각) · 종일 일정. 섹션마다 헤더 아래 둥근 박스
 ///   (``GroupedBox``, inset grouped 스타일) 로 행을 묶는다. 항목이 없어도 헤더와 빈 박스 (안내 문구) 를 항상 노출.
 /// - 일정 · 할 일 행 탭 → 편집. 디데이 milestone · 생일 자동 등록 종일 일정은 편집 진입 차단.
@@ -16,33 +17,79 @@ struct DayDetailSheet: View {
 
     @State private var detail: DayDetail?
     @State private var loadFailed = false
+    /// 목록 · 타임라인 보기. 마지막 선택을 기기에 기억한다 (#547). 알 수 없는 값이면 목록.
+    @AppStorage(DayDetailViewModeLocal.key) private var viewMode: DayDetailViewMode = .list
 
     private var day: CalendarDate { CalendarDate(date) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                DayHeader(date: day, lunarLabel: detail?.lunarLabel)
-                AddChips(actions: DayAddAction.allCases, onAdd: add)
-                    .padding(.top, 12)
-                    .padding(.bottom, 20)
+        content
+            // 로딩 · 실패 표시는 스크롤 콘텐츠 흐름이 아니라 시트 영역 정중앙에 띄운다 (#503).
+            .overlay { placeholder }
+            .background(LinkerColor.surfaceCard)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(LinkerColor.surfaceCard)
+            // 일정이 바뀌면 (편집 · 실시간) 같은 날짜를 다시 읽는다. 목록 · 타임라인이 같은 상세를 쓴다.
+            .task(id: model.scheduleRevision) { await load() }
+    }
 
+    /// 보기별 본문. 헤더 (날짜 · 추가 chip · 보기 토글) 는 두 보기에서 같은 자리에 둔다.
+    @ViewBuilder
+    private var content: some View {
+        switch viewMode {
+        case .list:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    if let detail {
+                        sections(detail)
+                    }
+                }
+                .padding(.top, 28)
+                .padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        case .timeline:
+            // 타임라인은 자체 스크롤 (처음 오전 9시로 이동) 을 가지므로 헤더는 위에 고정한다.
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.top, 28)
                 if let detail {
-                    sections(detail)
+                    timeline(detail)
+                } else {
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(.top, 28)
-            .padding(.bottom, 24)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        // 로딩 · 실패 표시는 스크롤 콘텐츠 흐름이 아니라 시트 영역 정중앙에 띄운다 (#503).
-        .overlay { placeholder }
-        .background(LinkerColor.surfaceCard)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(LinkerColor.surfaceCard)
-        // 일정이 바뀌면 (편집 · 실시간) 같은 날짜를 다시 읽는다.
-        .task(id: model.scheduleRevision) { await load() }
+    }
+
+    /// 큰 날짜 + [추가 chip … 보기 토글] 줄.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DayHeader(date: day, lunarLabel: detail?.lunarLabel)
+            HStack(spacing: 8) {
+                AddChips(actions: DayAddAction.allCases, onAdd: add)
+                Spacer(minLength: 0)
+                CapsuleSegmentedToggle(options: DayDetailViewMode.allCases, selection: $viewMode) { $0.label }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 20)
+        }
+    }
+
+    /// 타임라인 보기. 오늘이면 현재 시각 선이 1분마다 따라가도록 `now` 를 갱신해 넘긴다.
+    ///
+    /// - Parameter detail: 날짜 상세.
+    private func timeline(_ detail: DayDetail) -> some View {
+        TimelineView(.everyMinute) { context in
+            DayTimelineView(date: date, items: detail.timelineItems, now: context.date) { item in
+                guard let id = TimelineItemMapper.scheduleID(of: item) else { return }
+                openEditor(id)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
@@ -178,7 +225,6 @@ private struct AddChips: View {
         HStack(spacing: 8) {
             ForEach(actions, id: \.self) { chip($0) }
         }
-        .padding(.horizontal, 20)
     }
 
     private func chip(_ action: DayAddAction) -> some View {
