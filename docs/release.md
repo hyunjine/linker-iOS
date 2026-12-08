@@ -46,7 +46,7 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 
 | 워크플로 | 트리거 |
 |---|---|
-| `supabase-deploy.yml` · `supabase-migrate.yml` · `adminweb-deploy.yml` · `release-drafter.yml` | `develop/**` push |
+| `supabase-deploy.yml` · `supabase-migrate.yml` · `release-drafter.yml` | `develop/**` push |
 | `release-check.yml` | `release` 대상 PR |
 | `release.yml` | `release` push |
 | Xcode Cloud archive | `release` 변경 (App Store Connect 에서 설정) |
