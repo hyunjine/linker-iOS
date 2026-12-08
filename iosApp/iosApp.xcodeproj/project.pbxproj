@@ -176,6 +176,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0F33C758CDE1FCF94B9FE9DB /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
+				535A00000000000000000001 /* Sync App Logo */,
 				0E0415F10FEA31EB0F88CB58 /* Compile Kotlin Framework */,
 				D22EEE64C684728FB27A986C /* Sources */,
 				B365CBDFCC9E1A44FEA44F0B /* Frameworks */,
@@ -324,6 +325,30 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		535A00000000000000000001 /* Sync App Logo */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/sync_app_logo.sh",
+				"$(SRCROOT)/iosApp/Assets.xcassets/AppIcon.appiconset/Contents.json",
+				"$(SRCROOT)/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
+				"$(SRCROOT)/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024-dark.png",
+			);
+			name = "Sync App Logo";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/iosApp/Assets.xcassets/AppLogo.imageset/app-logo.png",
+				"$(SRCROOT)/iosApp/Assets.xcassets/AppLogo.imageset/app-logo-dark.png",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# 스플래시 로고 (AppLogo) 를 앱 아이콘 (AppIcon) 원본과 동기화 (#535). 로직은 scripts/sync_app_logo.sh.\nsh \"$SRCROOT/scripts/sync_app_logo.sh\"\n";
+		};
 		0E0415F10FEA31EB0F88CB58 /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
