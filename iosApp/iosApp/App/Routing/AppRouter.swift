@@ -12,11 +12,17 @@ final class AppRouter {
     /// 현재 최상위 단계.
     private(set) var phase: RootPhase = .authGate
 
-    /// 현재 단계의 NavigationStack 경로.
-    var path: [AppRoute] = []
+    /// 현재 단계의 NavigationStack 경로. 뒤로 버튼 · 스와이프도 이 값을 바꾸므로, 줄어들 때마다
+    /// 잠시 내려 둔 시트 (``pushOverSheet(_:)``) 를 다시 띄울지 확인한다.
+    var path: [AppRoute] = [] {
+        didSet { restoreSuspendedSheetIfNeeded() }
+    }
 
     /// 떠 있는 시트. nil 이면 없음.
     var sheet: AppSheet?
+
+    /// 화면을 쌓느라 잠시 내려 둔 시트와, 그때의 스택 깊이 (#563). 스택이 그 깊이로 돌아오면 다시 띄운다.
+    private(set) var suspendedSheet: SuspendedSheet?
 
     /// 메인 드로어 열림 여부.
     var isDrawerOpen = false
@@ -29,6 +35,7 @@ final class AppRouter {
     ///
     /// - Parameter phase: 이동할 단계.
     func enter(_ phase: RootPhase) {
+        suspendedSheet = nil
         path.removeAll()
         sheet = nil
         isDrawerOpen = false
@@ -54,6 +61,18 @@ final class AppRouter {
         path.append(route)
     }
 
+    /// 떠 있는 시트를 잠시 내리고 화면을 쌓는다 (#563). 쌓은 화면에서 돌아오면 (저장 · 뒤로 · 스와이프 · 삭제)
+    /// 같은 시트를 다시 띄운다. 시트가 없으면 ``push(_:)`` 와 같다.
+    ///
+    /// - Parameter route: 쌓을 화면.
+    func pushOverSheet(_ route: AppRoute) {
+        if let sheet {
+            suspendedSheet = SuspendedSheet(sheet: sheet, depth: path.count)
+            self.sheet = nil
+        }
+        push(route)
+    }
+
     /// 스택 맨 위 화면을 닫는다. 비어 있으면 아무것도 하지 않는다.
     func pop() {
         _ = path.popLast()
@@ -68,13 +87,23 @@ final class AppRouter {
     ///
     /// - Parameter sheet: 띄울 시트.
     func present(_ sheet: AppSheet) {
+        suspendedSheet = nil
         isDrawerOpen = false
         self.sheet = sheet
     }
 
     /// 떠 있는 시트를 닫는다.
+    /// 잠시 내려 둔 시트가 있으면 그것도 버린다 — 돌아와도 다시 띄우지 않는다.
     func dismissSheet() {
+        suspendedSheet = nil
         sheet = nil
+    }
+
+    /// 스택이 시트를 내려 둔 깊이까지 돌아왔으면 그 시트를 다시 띄운다.
+    private func restoreSuspendedSheetIfNeeded() {
+        guard let suspendedSheet, path.count <= suspendedSheet.depth else { return }
+        self.suspendedSheet = nil
+        sheet = suspendedSheet.sheet
     }
 
     /// 메인 드로어를 연다.
@@ -86,4 +115,12 @@ final class AppRouter {
     func closeDrawer() {
         isDrawerOpen = false
     }
+}
+
+/// ``AppRouter/pushOverSheet(_:)`` 가 잠시 내려 둔 시트.
+struct SuspendedSheet: Equatable, Sendable {
+    /// 다시 띄울 시트.
+    let sheet: AppSheet
+    /// 시트를 내릴 때의 스택 깊이. 스택이 이 깊이 이하로 줄면 다시 띄운다.
+    let depth: Int
 }

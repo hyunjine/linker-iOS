@@ -20,6 +20,10 @@ struct DayTimelineView: View {
     var ownerColors: OwnerColors = .default
     /// 오늘 판정 · 지금 분 계산에 쓰는 달력.
     var calendar: Calendar = .current
+    /// 처음 보일 때 되살릴 스크롤 위치 (#563). nil 이면 위 처음 위치 규칙을 따른다.
+    var restoredOffset: CGFloat?
+    /// 세로 스크롤 위치가 바뀔 때. 시트가 잠시 내려갈 때 위치를 기억하는 데 쓴다 (#563).
+    var onOffsetChange: (CGFloat) -> Void = { _ in }
 
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
@@ -46,7 +50,16 @@ struct DayTimelineView: View {
                     TimelineEmptyOverlay(viewport: proxy.size)
                 }
             }
-            .onAppear { scrollToInitial(viewportHeight: proxy.size.height) }
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in
+                onOffsetChange(offset)
+            }
+            .onAppear {
+                if let restoredOffset {
+                    scrollPosition.scrollTo(y: restoredOffset)
+                } else {
+                    scrollToInitial(viewportHeight: proxy.size.height)
+                }
+            }
             .onChange(of: date) { scrollToInitial(viewportHeight: proxy.size.height) }
         }
     }
