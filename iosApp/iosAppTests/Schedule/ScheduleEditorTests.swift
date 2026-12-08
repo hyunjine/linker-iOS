@@ -199,7 +199,7 @@ struct ScheduleEditorTests {
         }
     }
 
-    // MARK: - 할 일 알림 없음 (#562)
+    // MARK: - 할 일 알림 토글 (#562 · #578)
 
     /// 할 일 draft.
     ///
@@ -212,23 +212,20 @@ struct ScheduleEditorTests {
         return d
     }
 
-    @Test func taskReminderMenuHasNoneFirstAndDefaultsOn() {
-        #expect(TaskReminderMode.allCases == [.none, .atTime])
-        #expect(TaskReminderMode.none.label == "알림 없음")
-        // 신규 할 일은 알림 켜짐 (시각 지정) 이 기본.
-        #expect(taskDraft().taskReminderMode == .atTime)
-        #expect(TaskReminderMode.from(enabled: false) == TaskReminderMode.none)
-        #expect(TaskReminderMode.from(enabled: true) == .atTime)
+    @Test func newTaskReminderToggleDefaultsOnAt0900() {
+        let day = CalendarDate(year: 2026, month: 12, day: 2)
+        let d = ScheduleDraft(startDate: day, endDate: day, type: .task, allDay: false, startTime: nil, endTime: nil)
+        #expect(d.reminderEnabled)
+        #expect(d.loadedReminderEnabled)
+        #expect(d.reminderTime == "09:00")
+        #expect(d.reminderEnabledForDB == nil)  // 신규 · 켜짐은 키 생략 (DB 기본값 true)
     }
 
-    @Test func selectingTaskNoneDisablesAndKeepsReminderTime() {
+    @Test func togglingTaskReminderOffKeepsReminderTime() {
         var d = taskDraft(reminderTime: "21:30")
-        d.selectTaskReminder(.none)
-        #expect(!d.reminderEnabled)
-        #expect(d.taskReminderMode == TaskReminderMode.none)
+        d.reminderEnabled = false
         #expect(d.reminderTime == "21:30")  // 다시 켜면 이전 시각 그대로
-        d.selectTaskReminder(.atTime)
-        #expect(d.reminderEnabled)
+        d.reminderEnabled = true
         #expect(d.reminderTime == "21:30")
     }
 
@@ -237,7 +234,7 @@ struct ScheduleEditorTests {
         var body = try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))
         #expect(!body.keys.contains("reminder_enabled"))  // DB 기본값 true
         #expect(body["type"] as? String == "task")
-        d.selectTaskReminder(.none)
+        d.reminderEnabled = false
         body = try jsonObject(ScheduleInsert(draft: d, coupleID: UUID(), createdBy: UUID(), seriesID: nil))
         #expect(body["reminder_enabled"] as? Bool == false)
         #expect(body["reminder_time"] as? String == "08:00:00")
@@ -247,13 +244,18 @@ struct ScheduleEditorTests {
         var d = taskDraft()
         // 켜짐 → 켜짐: 키 생략.
         #expect(!(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))).keys.contains("reminder_enabled"))
-        // 켜짐 → 알림 없음: false.
-        d.selectTaskReminder(.none)
+        // 켜짐 → 끔: false.
+        d.reminderEnabled = false
         #expect(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))["reminder_enabled"] as? Bool == false)
-        // 알림 없음 → 켜짐: true 를 명시해야 다시 켜진다.
+        // 끔 → 끔: false 유지 (불러온 값이 false 면 계속 보낸다).
         d.loadedReminderEnabled = false
-        d.selectTaskReminder(.atTime)
-        #expect(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))["reminder_enabled"] as? Bool == true)
+        #expect(try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))["reminder_enabled"] as? Bool == false)
+        // 끔 → 켜짐: true 를 명시해야 다시 켜진다. 시각도 함께 실린다.
+        d.reminderTime = "07:15"
+        d.reminderEnabled = true
+        let body = try jsonObject(SchedulePatch(draft: d, ownerKind: "me", scope: .full))
+        #expect(body["reminder_enabled"] as? Bool == true)
+        #expect(body["reminder_time"] as? String == "07:15:00")
     }
 
     @Test func selectingRepeatFillsDefaultEndAndNoneClearsIt() {
