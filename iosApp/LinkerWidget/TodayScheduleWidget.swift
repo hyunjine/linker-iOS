@@ -332,8 +332,8 @@ private struct OwnerDot: View {
     }
 }
 
-/// 뷰어 관점 me/partner/us 컬러 팔레트. Kotlin payload 의 hex 를 파싱해 만들고,
-/// 없으면 시스템 fallback (`Color.kt` 기본값과 일치) 사용. rows 로 흘려서 하드코딩 제거.
+/// 뷰어 관점 me/partner/us 컬러 팔레트. 앱 payload 의 hex 를 파싱해 만들고,
+/// 없으면 시스템 fallback (앱 `LinkerColor` 기본값과 일치) 사용. rows 로 흘려서 하드코딩 제거.
 struct OwnerColors {
     let me: Color
     let partner: Color
