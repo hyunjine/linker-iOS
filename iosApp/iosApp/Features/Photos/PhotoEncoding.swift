@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 enum PhotoSpec {
     /// 원본 긴 변 최대 px.
     static let originalMaxDimension = 2048
-    /// 썸네일 긴 변 최대 px (사진첩 3열 그리드 · 날짜 상세 가로 목록).
+    /// 썸네일 긴 변 최대 px (사진첩 3열 그리드).
     static let thumbMaxDimension = 400
     /// JPEG 품질. 알파가 필요 없고 파일 크기가 관건이라 85 로 고정.
     static let jpegQuality: CGFloat = 0.85

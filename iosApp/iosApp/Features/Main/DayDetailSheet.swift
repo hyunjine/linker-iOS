@@ -1,15 +1,12 @@
-import PhotosUI
 import SwiftUI
 
 /// 캘린더 셀 탭 시 뜨는 날짜 상세 시트. Kotlin `DayDetailSheet.kt` 이식.
 ///
-/// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정 · 사진, #518)
-/// - 할 일 (체크박스 — 만든 사람만 토글) · 사진 · 하루 일정 (시각) · 종일 일정. 섹션마다 헤더 아래 둥근 박스
+/// - 큰 날짜 "M.d (요일)" + 추가 chip (할 일 · 일정, #518)
+/// - 할 일 (체크박스 — 만든 사람만 토글) · 하루 일정 (시각) · 종일 일정. 섹션마다 헤더 아래 둥근 박스
 ///   (``GroupedBox``, inset grouped 스타일) 로 행을 묶는다. 항목이 없어도 헤더와 빈 박스 (안내 문구) 를 항상 노출.
 /// - 일정 · 할 일 행 탭 → 편집. 디데이 milestone · 생일 자동 등록 종일 일정은 편집 진입 차단.
-/// - 사진 (#509 · #518): 할 일과 하루 일정 사이 (Figma "날짜 상세 · 사진"). 그날 커플 사진 가로 목록.
-///   `사진` chip → 사진 선택 → 날짜 확인 시트 (이 날짜로 seed) → 업로드. 썸네일 탭 → 전체 보기.
-///   커플 미연결이면 `사진` chip 을 숨기고, 사진도 없으면 섹션 자체를 숨긴다 (``DayDetailLayout``).
+/// - 사진은 다루지 않는다 — 사진 추가 · 보기는 사진첩에서만 한다.
 struct DayDetailSheet: View {
     /// 상세를 볼 날짜.
     var date: Date
@@ -19,18 +16,6 @@ struct DayDetailSheet: View {
 
     @State private var detail: DayDetail?
     @State private var loadFailed = false
-    /// 그날 사진 섹션 상태.
-    @State private var photoModel: DayPhotosModel
-    /// 사진 선택기 표시 여부.
-    @State private var showsPhotoPicker = false
-    /// 사진 선택기에서 고른 항목. 고르면 바로 비우고 인코딩으로 넘긴다.
-    @State private var pickerItem: PhotosPickerItem?
-
-    /// - Parameter date: 상세를 볼 날짜.
-    init(date: Date) {
-        self.date = date
-        _photoModel = State(initialValue: DayPhotosModel(date: PhotoDate.iso(CalendarDate(date).date)))
-    }
 
     private var day: CalendarDate { CalendarDate(date) }
 
@@ -38,13 +23,9 @@ struct DayDetailSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DayHeader(date: day, lunarLabel: detail?.lunarLabel)
-                AddChips(
-                    actions: DayAddAction.available(hasPartner: model.hasPartner),
-                    photoBusy: photoBusy,
-                    onAdd: add
-                )
-                .padding(.top, 12)
-                .padding(.bottom, 20)
+                AddChips(actions: DayAddAction.allCases, onAdd: add)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
 
                 if let detail {
                     sections(detail)
@@ -62,31 +43,6 @@ struct DayDetailSheet: View {
         .presentationBackground(LinkerColor.surfaceCard)
         // 일정이 바뀌면 (편집 · 실시간) 같은 날짜를 다시 읽는다.
         .task(id: model.scheduleRevision) { await load() }
-        // 사진이 바뀌면 (내 업로드 · 파트너 변경 · 삭제, 실시간) 그날 사진만 다시 읽는다.
-        .task(id: model.photoRevision) { await photoModel.reload() }
-        .photosPicker(isPresented: $showsPhotoPicker, selection: $pickerItem, matching: .images, preferredItemEncoding: .current)
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
-            pickerItem = nil
-            Task {
-                let data = try? await item.loadTransferable(type: Data.self)
-                await photoModel.picked(data)
-            }
-        }
-        .appBottomSheet(
-            isPresented: Binding(get: { photoModel.pending != nil }, set: { if !$0 { photoModel.cancelPending() } })
-        ) {
-            PhotoDateConfirmSheet(
-                preview: photoModel.pending?.previewImage,
-                // 날짜 상세에서 올리면 그 날짜가 기본값 (사진첩에서 올리면 오늘).
-                initialDate: day.date,
-                busy: photoModel.uploading,
-                failed: photoModel.failed
-            ) { takenOn in
-                Task { await photoModel.confirmUpload(takenOn: takenOn) }
-            }
-            .interactiveDismissDisabled(photoModel.uploading)
-        }
     }
 
     @ViewBuilder
@@ -99,13 +55,6 @@ struct DayDetailSheet: View {
                     } onSelect: {
                         openEditor(task.id)
                     }
-                }
-            }
-            if showsPhotoSection {
-                VStack(alignment: .leading, spacing: 4) {
-                    DaySectionHeader(title: "사진 \(photoModel.photos.count)")
-                    DayPhotoSection(photos: photoModel.photos, busy: photoBusy, onSelect: openPhoto)
-                        .padding(.horizontal, 20)
                 }
             }
             DaySection(title: "하루 일정 \(detail.timedSchedules.count)", emptyText: "일정이 없어요") {
@@ -121,27 +70,12 @@ struct DayDetailSheet: View {
         }
     }
 
-    /// 사진 섹션 노출 여부 (``DayDetailLayout/showsPhotoSection(hasPartner:photoCount:busy:)``).
-    private var showsPhotoSection: Bool {
-        DayDetailLayout.showsPhotoSection(hasPartner: model.hasPartner, photoCount: photoModel.photos.count, busy: photoBusy)
-    }
-
-    /// 고른 사진을 인코딩 · 업로드하는 중. `사진` chip 이 진행 표시로 바뀌고 탭을 받지 않는다.
-    private var photoBusy: Bool {
-        photoModel.preparing || photoModel.uploading
-    }
-
-    /// 추가 chip 탭. 할 일 · 일정은 시트를 닫고 일정 추가 화면으로, 사진은 시트 위에서 사진 선택기를 띄운다.
+    /// 추가 chip 탭. 시트를 닫고 그 종류 (할 일 · 일정) 로 일정 추가 화면을 연다.
     ///
     /// - Parameter action: 탭한 chip.
     private func add(_ action: DayAddAction) {
-        switch action {
-        case .task, .schedule:
-            router.dismissSheet()
-            router.push(.createSchedule(initialDate: day.date, initialType: action == .task ? .task : .schedule))
-        case .photo:
-            showsPhotoPicker = true
-        }
+        router.dismissSheet()
+        router.push(.createSchedule(initialDate: day.date, initialType: action.entryType))
     }
 
     /// 상세를 아직 못 받았을 때 시트 정중앙에 띄우는 표시. 로드 실패면 재시도, 아니면 스피너.
@@ -197,14 +131,6 @@ struct DayDetailSheet: View {
         }
     }
 
-    /// 썸네일 탭 → 시트를 닫고 사진 전체 보기로 (1.x 와 같이 시트는 다시 열지 않는다).
-    ///
-    /// - Parameter photo: 탭한 사진.
-    private func openPhoto(_ photo: PhotoItem) {
-        router.dismissSheet()
-        router.push(.photoViewer(photoID: photo.id))
-    }
-
     private func openEditor(_ id: UUID) {
         router.dismissSheet()
         router.push(.createSchedule(scheduleID: id))
@@ -241,12 +167,10 @@ private struct DayHeader: View {
     }
 }
 
-/// 헤더 아래 추가 chip (할 일 · 일정 · 사진). 할 일 · 일정은 그 종류로 일정 추가 화면, 사진은 사진 선택기.
+/// 헤더 아래 추가 chip (할 일 · 일정). 탭하면 그 종류로 일정 추가 화면을 연다.
 private struct AddChips: View {
     /// 표시할 chip (순서대로).
     let actions: [DayAddAction]
-    /// 사진 인코딩 · 업로드 중. `사진` chip 아이콘이 진행 표시로 바뀌고 탭을 받지 않는다.
-    let photoBusy: Bool
     /// chip 탭 콜백.
     let onAdd: (DayAddAction) -> Void
 
@@ -258,17 +182,10 @@ private struct AddChips: View {
     }
 
     private func chip(_ action: DayAddAction) -> some View {
-        let busy = action == .photo && photoBusy
-        return Button { onAdd(action) } label: {
+        Button { onAdd(action) } label: {
             HStack(spacing: 6) {
-                if busy {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .tint(LinkerColor.textSecondary)
-                } else {
-                    Image(systemName: action.systemImage)
-                        .font(.system(size: 13, weight: .semibold))
-                }
+                Image(systemName: action.systemImage)
+                    .font(.system(size: 13, weight: .semibold))
                 Text(action.label)
                     .font(.linker(13, weight: .semibold))
             }
@@ -279,8 +196,7 @@ private struct AddChips: View {
             .background(LinkerColor.segmentTrack, in: .capsule)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
-        .accessibilityLabel(busy ? "사진 올리는 중" : "\(action.label) 추가")
+        .accessibilityLabel("\(action.label) 추가")
     }
 }
 

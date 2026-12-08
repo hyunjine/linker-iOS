@@ -76,7 +76,7 @@ final class PhotoImageCache: @unchecked Sendable {
 
 /// 사진 한 장을 그린다 (Kotlin `PhotoImage`). URL 이 아직 없거나 로딩 중이면 회색 자리만 보여준다.
 ///
-/// 사진첩 그리드 · 전체 보기에서 쓰고, 날짜 상세 시트 (#450) 의 가로 목록도 같은 뷰를 쓰면 캐시를 공유한다.
+/// 사진첩 그리드 · 전체 보기가 같은 뷰를 써서 캐시를 공유한다.
 struct PhotoImage: View {
     /// Storage 경로 (캐시 키).
     let path: String

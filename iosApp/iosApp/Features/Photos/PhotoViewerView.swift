@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 사진 전체 보기 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일 · 날짜 상세 가로 목록에서 진입.
+/// 사진 전체 보기 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일에서 진입.
 ///
 /// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 삭제 버튼을 노출한다 (서버 RLS `couple_photos_delete`
 /// 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보고,
