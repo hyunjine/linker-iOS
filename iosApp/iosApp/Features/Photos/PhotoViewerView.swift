@@ -7,6 +7,7 @@ import SwiftUI
 /// 핀치 · 더블 탭으로 확대할 수 있게 했다 (1.x 는 1:1 크롭 한 장). 확대는 ``ZoomablePhoto`` (`UIScrollView` 기반, #533).
 struct PhotoViewerView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: PhotoViewerModel
     /// 삭제 확인 알림 (#471).
     @State private var confirmsDelete = false
@@ -78,6 +79,15 @@ struct PhotoViewerView: View {
         .task {
             guard live else { return }
             await model.load()
+        }
+        .task {
+            // 파트너가 지운 사진이 넘겨 보기 목록에 남지 않게 (#540).
+            guard live else { return }
+            await model.observeRealtime()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard live, phase == .active else { return }
+            Task { await model.refresh() }
         }
         .task(id: model.selection) {
             guard live else { return }

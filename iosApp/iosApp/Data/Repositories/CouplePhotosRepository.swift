@@ -174,29 +174,58 @@ struct CouplePhotosRepository: Sendable {
     /// 돌고, 끝나면 채널을 정리한다.
     ///
     /// Kotlin `CoupleRealtime` 처럼 사진은 **별도 채널** 로 연다 — 구독이 실패해도 다른 실시간 동기화에 영향이 없다.
-    /// 구독 준비 실패는 로그만 남기고 조용히 끝낸다 (화면은 진입 · 업로드 때 다시 불러온다).
+    /// 구독 준비 실패는 로그만 남기고 조용히 끝낸다 (화면은 진입 · 업로드 · 포그라운드 복귀 때 다시 불러온다).
     ///
-    /// - Parameter onChange: 변경 이벤트마다 호출.
+    /// 구독마다 **고유한 topic** 으로 채널을 연다 (#540). supabase-swift 는 같은 topic 의 채널이 아직 등록돼 있으면
+    /// 새로 만들지 않고 그 채널을 돌려준다. 화면을 나갔다 바로 돌아오면 이전 구독의 채널 제거 (`phx_leave` →
+    /// `phx_close` 대기) 가 끝나기 전에 새 구독이 같은 채널을 받아, 콜백 등록이 무시되거나 (`subscribed` 상태)
+    /// subscribe 가 거절되고 (`removed`), 이어서 이전 구독이 그 채널을 지워 버려 이후 변경을 하나도 못 받았다.
+    /// 이전 구독과 채널을 공유하지 않으면 이 경합이 사라진다.
+    ///
+    /// 소켓이 끊겼다가 다시 붙으면 (백그라운드 복귀 · 네트워크 전환) 그 사이 변경은 재전송되지 않으므로, 재구독을 감지하면
+    /// `onChange` 를 한 번 불러 다시 조회하게 한다.
+    ///
+    /// - Parameter onChange: 변경 이벤트 · 재구독마다 호출. 호출 쪽은 목록을 다시 불러오면 된다 (어떤 row 가
+    ///   바뀌었는지는 넘기지 않는다 — DELETE payload 는 RLS 때문에 pk 만 실린다).
     func observeChanges(onChange: @escaping @MainActor () -> Void) async {
-        guard let coupleID = try? await myCoupleID() else { return }
-        let channel = client.channel("photo-album:\(coupleID.uuidString.lowercased())")
+        guard let coupleID = try? await myCoupleID(), !Task.isCancelled else { return }
+        let couple = coupleID.uuidString.lowercased()
+        let channel = client.channel("photo-album:\(couple):\(UUID().uuidString.lowercased())")
         let changes = channel.postgresChange(
             AnyAction.self,
             schema: "public",
             table: "couple_photos",
-            filter: .eq("couple_id", value: coupleID.uuidString.lowercased())
+            filter: .eq("couple_id", value: couple)
         )
+        let statuses = channel.statusChange
+        let client = client
+        defer {
+            // 호출 Task 는 대개 이미 취소 상태라 (화면 이탈) 제거는 분리된 Task 에서 끝까지 수행한다.
+            Task.detached { await client.removeChannel(channel) }
+        }
         do {
             try await channel.subscribeWithError()
         } catch {
             print("[Photo] couple_photos 구독 실패: \(error)")
-            await client.removeChannel(channel)
             return
         }
-        for await _ in changes {
-            await onChange()
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                for await _ in changes {
+                    await onChange()
+                }
+            }
+            group.addTask {
+                var tracker = RealtimeRejoinTracker()
+                for await status in statuses where tracker.observe(subscribed: status == .subscribed) {
+                    print("[Photo] couple_photos 재구독 — 끊긴 동안의 변경을 다시 조회")
+                    await onChange()
+                }
+            }
+            // 호출 Task 가 취소되면 두 스트림 모두 끝난다. 어느 한쪽이 먼저 끝나도 구독을 정리한다.
+            await group.next()
+            group.cancelAll()
         }
-        await client.removeChannel(channel)
     }
 }
 
