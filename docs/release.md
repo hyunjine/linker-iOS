@@ -1,7 +1,8 @@
 # 릴리즈 가이드
 
 Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-branch.sh` · `iosApp/ci_scripts/ci_post_clone.sh` ·
-`.github/workflows/release.yml` · `release-check.yml` · `Config.xcconfig` 의 버전 값을 고치기 전에 읽는다.
+`scripts/release-notes.sh` · `.github/workflows/release.yml` · `release-check.yml` · `.github/release.yml` ·
+`Config.xcconfig` 의 버전 값을 고치기 전에 읽는다.
 
 ## 한눈에 보기
 
@@ -9,8 +10,8 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 |---|---|---|---|
 | 버전 시작 | Admin 이 `scripts/create-dev-branch.sh X.Y.Z` | `release` 에서 `develop/vX.Y.Z` 생성 · `MARKETING_VERSION=X.Y.Z` 커밋 · default branch 변경 | 새 base 브랜치 알리기 |
 | 개발 | 작업 브랜치 → `develop/vX.Y.Z` PR | 함수 배포 · DB 마이그레이션 (`production` 승인) · 관리자 웹 배포 | 리뷰 · 머지 · 승인 |
-| 승격 PR | `develop/vX.Y.Z → release` PR 열기 | Release Check 가 버전 · 브랜치 이름 · CHANGELOG 일치 확인 | `CHANGELOG.md` 에 `## [X.Y.Z] - 날짜` 섹션이 들어가 있는지 확인 |
-| 릴리즈 | 승격 PR 머지 | Release Automation 이 태그 · GitHub Release `vX.Y.Z` 생성, Xcode Cloud 가 archive → TestFlight | TestFlight 처리 완료 · 배포 알림 확인 |
+| 승격 PR | `develop/vX.Y.Z → release` PR 열기 | Release Check 가 버전 · 브랜치 이름 일치, 태그 미존재, PR 본문 (릴리즈 노트) 확인 | PR 본문에 사용자용 릴리즈 노트 작성 ([릴리즈 노트](#릴리즈-노트)) |
+| 릴리즈 | 승격 PR 머지 | Release Automation 이 태그 · GitHub Release `vX.Y.Z` (PR 본문 + 자동 개발자 노트) 생성, Xcode Cloud 가 archive → TestFlight | TestFlight 처리 완료 · 배포 알림 확인 |
 
 ## 브랜치
 
@@ -37,16 +38,65 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 
 ## 릴리즈 노트
 
-- `CHANGELOG.md` 의 `## [X.Y.Z] - 날짜` (사용자 노트) + `## [X.Y.Z · 개발자 노트]` 섹션을 개발 브랜치에서
-  일반 PR 로 써 둔다. 승격 PR 머지 시 Release Automation 이 최상단 버전 섹션을 GitHub Release 본문으로 올린다.
+`CHANGELOG.md` · Release Drafter 는 쓰지 않는다 (#586). 사용자용 릴리즈 노트는 **승격 PR 본문**에 쓴다.
+
+### 승격 PR 쓰기
+
+- 제목: `[Release] vX.Y.Z`. base `release`, head `develop/vX.Y.Z`.
+- 본문 = 사용자용 릴리즈 노트 그대로. PR 템플릿 문구는 지우고 아래 형식으로 쓴다. 쉬운 한국어로, 사용자가 느끼는 변화만.
+
+  ```markdown
+  ### 신규 기능
+  - **사진 전체화면** — 사진을 누르면 전체화면으로 크게 볼 수 있어요.
+
+  ### 개선
+  - 할 일 알림을 토글 하나로 켜고 끌 수 있어요.
+
+  ### 버그 수정
+  - 다크 모드에서 위젯 글자가 잘 안 보이던 문제 해결.
+  ```
+
+- 쓸 거리는 이전 태그 이후 머지된 PR 에서 고른다.
+
+  ```sh
+  gh pr list --base develop/vX.Y.Z --state merged --limit 100   # 이번 버전 개발 브랜치로 머지된 PR
+  git log --oneline vA.B.C..origin/develop/vX.Y.Z              # 이전 태그 이후 커밋
+  ```
+
+- 미리 보기 · 검사: `gh pr view <N> --json body --jq .body | scripts/release-notes.sh`.
+  Release Check 의 Summary 에도 미리 보기가 나온다. 본문을 고치면 (`edited`) Release Check 가 다시 돈다.
+
+### 규칙 (`scripts/release-notes.sh`)
+
+- HTML 주석 (`<!-- … -->`) 과 `🤖 Generated with …` 줄은 지우고 올린다 — 메모는 주석으로 남겨도 된다.
+- `- ` 목록 항목이 하나는 있어야 한다.
+- **`## [` 로 시작하는 줄은 쓸 수 없다.** 앱의 릴리즈 노트 화면은 GitHub Release 본문을 첫 `## [` 줄 앞까지만
+  보여 준다 (`iosApp/iosApp/Features/ReleaseNotes/ReleaseNotesModel.swift` 의 `userSection`). 섹션 제목은 `###` 로 쓴다.
+- PR 템플릿 문구 (`🔗 연결된 이슈` · `주요 작업사항`) 가 남아 있으면 거부한다.
+
+### 게시되는 본문
+
+승격 PR 이 머지되면 Release Automation (`release.yml`) 이 그 PR 을 찾아 GitHub Release `vX.Y.Z` 를 만든다.
+
+```markdown
+<승격 PR 본문 — 사용자 노트>
+
+## [X.Y.Z · 개발자 노트]
+
+<GitHub 자동 생성 노트 — 이전 게시 릴리즈 이후 머지된 PR, .github/release.yml 의 라벨별 분류>
+```
+
+- 개발자 노트는 자동이라 따로 쓰지 않는다. PR 라벨 (💻 Feat · 🛠️ Fix · 🔥 Bug · 🪄 Refactor · ⚙️ Setting) 로 묶인다.
+- 개발자 노트 헤더는 정확히 `## [X.Y.Z · 개발자 노트]` 다 — 앱이 여기서 자르므로 바꾸지 않는다.
 - 앱의 릴리즈 노트 화면 · "최신 버전" 표시는 GitHub Release 를 읽는다.
+- 이미 게시된 노트를 고치려면 GitHub Release 를 직접 편집한다 (같은 형식 유지).
 
 ## CI 가 보는 브랜치
 
 | 워크플로 | 트리거 |
 |---|---|
-| `supabase-deploy.yml` · `supabase-migrate.yml` · `release-drafter.yml` | `develop/**` push |
-| `release-check.yml` | `release` 대상 PR |
+| `supabase-deploy.yml` · `supabase-migrate.yml` | `develop/**` push |
+| `release-check.yml` | `release` 대상 PR (열기 · push · 본문 수정) |
 | `release.yml` | `release` push |
 | Xcode Cloud archive | `release` 변경 (App Store Connect 에서 설정) |
 

@@ -1,19 +1,23 @@
-# release 승격 PR 검사 (#433).
+# release 승격 PR 검사 (#433 · #586).
 #
 # `develop/vX.Y.Z → release` PR 에서, 머지 뒤 Release Automation (release.yml) · Xcode Cloud 가
-# 엉뚱한 버전으로 나가지 않도록 머지 전에 막는다.
+# 엉뚱한 버전 · 빈 릴리즈 노트로 나가지 않도록 머지 전에 막는다.
 #
 #   1. Config.xcconfig 의 MARKETING_VERSION 이 브랜치 이름의 X.Y.Z 와 같은지
 #      (버전은 scripts/create-dev-branch.sh 가 브랜치를 만들 때 맞춰 둔다 — 손으로 바꾼 경우를 잡는다)
-#   2. CHANGELOG.md 최상단 버전이 MARKETING_VERSION 과 같은지
-#      (다르면 머지 뒤 release.yml 이 실패해 태그 · GitHub Release 가 안 만들어진다)
+#   2. `vX.Y.Z` 태그가 아직 없는지
+#      (있으면 머지 뒤 release.yml 이 건너뛰어 이 PR 본문이 릴리즈 노트로 안 나간다)
+#   3. PR 본문 = 사용자용 릴리즈 노트가 scripts/release-notes.sh 규칙을 통과하는지
+#      (머지 뒤 release.yml 이 같은 스크립트로 이 본문을 GitHub Release 에 올린다)
 #
+# PR 본문만 고쳐도 다시 검사하도록 `edited` 에도 돈다.
 # 빌드 번호는 검사하지 않는다 — Xcode Cloud 가 CI_BUILD_NUMBER 로 정한다 (iosApp/ci_scripts/ci_post_clone.sh).
 name: Release Check
 
 on:
   pull_request:
     branches: [release]
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read
@@ -23,8 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 태그 존재 확인용
 
-      - name: Check MARKETING_VERSION · CHANGELOG
+      - name: Check MARKETING_VERSION · tag
+        id: version
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
@@ -46,9 +53,31 @@ jobs:
               ;;
           esac
 
-          CHANGELOG_VERSION=$(grep -m 1 -E '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | sed -E 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/')
-          if [ "$ACTUAL" != "$CHANGELOG_VERSION" ]; then
-            echo "::error::CHANGELOG.md 최상단 버전($CHANGELOG_VERSION)이 MARKETING_VERSION($ACTUAL)과 다르다. '## [$ACTUAL] - 날짜' 섹션을 추가한다."
+          if git rev-parse -q --verify "refs/tags/v$ACTUAL" >/dev/null; then
+            echo "::error::태그 v$ACTUAL 이 이미 있다 — 머지해도 Release Automation 이 건너뛰어 새 GitHub Release 가 안 만들어진다. 버전을 올린 develop/vX.Y.Z 에서 승격한다."
             exit 1
           fi
+          echo "version=$ACTUAL" >> "$GITHUB_OUTPUT"
           echo "OK — v$ACTUAL"
+
+      # PR 본문은 env 로만 넘긴다 — run 스크립트에 ${{ }} 로 직접 넣으면 본문이 셸 코드로 실행될 수 있다.
+      - name: Check release notes (PR body)
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! printf '%s\n' "$BODY" | scripts/release-notes.sh > notes.md 2> err.txt; then
+            echo "::error::승격 PR 본문 (사용자용 릴리즈 노트) 이 규칙에 맞지 않는다 — $(tr '\n' ' ' < err.txt)"
+            exit 1
+          fi
+          {
+            echo "## v$VERSION 릴리즈 노트 미리보기"
+            echo
+            echo "머지되면 이 노트 아래에 \`## [$VERSION · 개발자 노트]\` (자동 생성) 가 붙어 GitHub Release 로 게시된다."
+            echo "앱 릴리즈 노트 화면에는 아래 사용자 노트만 보인다."
+            echo
+            echo "---"
+            echo
+            cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat notes.md
