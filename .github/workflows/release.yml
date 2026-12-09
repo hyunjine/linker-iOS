@@ -1,11 +1,17 @@
 # release 브랜치에 push 되면 `iosApp/Configuration/Config.xcconfig` 의
 # MARKETING_VERSION 을 읽어 `vX.Y.Z` 태그와 GitHub Release 를 자동 생성한다.
-# 릴리즈 노트 본문은 `CHANGELOG.md` 의 최상단 (Unreleased 제외한 첫 `## [X.Y.Z]`
-# 섹션) 을 그대로 게시한다.
+#
+# 릴리즈 노트 본문 (#586):
+#   1. 사용자 노트 — 이 push 를 만든 승격 PR (`develop/vX.Y.Z → release`) 의 본문.
+#      scripts/release-notes.sh 로 정리 · 검사한다 (release-check.yml 이 머지 전에 같은 검사를 한다).
+#   2. `## [X.Y.Z · 개발자 노트]` 헤더 + GitHub 자동 생성 노트 (이전 릴리즈 이후 머지된 PR 목록,
+#      라벨별 분류는 `.github/release.yml`).
+#   앱 릴리즈 노트 화면은 본문을 첫 `## [` 줄 앞까지만 보여 준다 (ReleaseNotesModel.userSection) —
+#   그래서 사용자 노트가 반드시 앞에, 개발자 노트 헤더는 정확히 `## [X.Y.Z · 개발자 노트]` 여야 한다.
 #
 # 정책:
 #   - MARKETING_VERSION 과 동일한 `v*` 태그가 이미 존재하면 skip (중복 방지)
-#   - CHANGELOG 최상단 버전이 MARKETING_VERSION 과 다르면 실패 (동기화 강제)
+#   - 승격 PR 을 못 찾거나 본문이 규칙에 안 맞으면 실패 (빈 노트로 게시하지 않는다)
 #   - Xcode Cloud 는 이 워크플로와 무관하게 별도로 아카이브를 만든다 — 두 흐름은 독립적
 #   - 배포 완료 push 알림은 여기서 안 보낸다 (#356 · #380) — 태그 push 순간엔 아직 스토어에
 #     새 버전이 없어 알림이 먼저 나간다. 스토어 출시 확인 후 `release-broadcast.yml` 을
@@ -25,19 +31,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - name: Checkout (full history for tags)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Parse Config.xcconfig + CHANGELOG.md
+      - name: Parse Config.xcconfig
         id: parse
         run: |
           XCCONFIG=iosApp/Configuration/Config.xcconfig
-          CHANGELOG=CHANGELOG.md
           [ -f "$XCCONFIG" ] || { echo "::error::$XCCONFIG missing"; exit 1; }
-          [ -f "$CHANGELOG" ] || { echo "::error::$CHANGELOG missing"; exit 1; }
 
           # MARKETING_VERSION= 라인에서 값 추출.
           VERSION=$(grep -m 1 '^MARKETING_VERSION=' "$XCCONFIG" | cut -d= -f2 | tr -d '[:space:]')
@@ -46,64 +51,95 @@ jobs:
             exit 1
           fi
 
-          # CHANGELOG.md 에서 첫 `## [X.Y.Z]` (순수 semver) 헤더를 찾고 그 다음 semver 헤더
-          # 전까지를 body 로 추출. 비-semver 헤더 (예: `## [X.Y.Z · 개발자 노트]`) 는 delimiter
-          # 로 취급하지 않고 body 안에 그대로 포함 — GitHub Release 본문엔 사용자·개발자 노트가
-          # 모두 게시된다. 앱은 body 를 받아 렌더할 때 `## [` 만나면 렌더링을 멈춰 사용자 섹션
-          # 만 노출한다 (ReleaseNotesScreen 참고).
-          #
-          # awk 로직:
-          #   - 상태 f=1: 첫 번째 non-Unreleased **semver** 헤더를 만난 후 본문 수집
-          #   - 그 다음 **semver** 헤더 만나면 종료 (개발자 노트 헤더는 무시)
-          awk '
-            /^## \[Unreleased\]/ { next }
-            /^## \[[0-9]+\.[0-9]+\.[0-9]+\]/ {
-              if (f) exit
-              # 헤더 자체는 노트에 포함하지 않음 (GitHub Release 가 tag 로 제목 대체)
-              match($0, /## \[([^]]+)\]/, m)
-              found_version = m[1]
-              f = 1
-              next
-            }
-            f { print }
-          ' "$CHANGELOG" | awk 'NF{f=1} f' > notes.md
-
-          # 정합성 체크: CHANGELOG 첫 버전 == MARKETING_VERSION
-          CHANGELOG_VERSION=$(grep -m 1 -E '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$CHANGELOG" | sed -E 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/')
-          if [ "$VERSION" != "$CHANGELOG_VERSION" ]; then
-            echo "::error::버전 불일치: MARKETING_VERSION=$VERSION vs CHANGELOG 첫 버전=$CHANGELOG_VERSION. 두 값을 맞춰주세요."
-            exit 1
-          fi
-
-          # 트레일링 공백 라인 제거.
-          sed -i -e ':a' -e '/^\s*$/{$d;N;ba' -e '}' notes.md 2>/dev/null || true
-
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "── Version: $VERSION ──"
-          echo "── Notes preview ──"
-          head -30 notes.md
 
       - name: Check if tag already exists (skip if yes)
         id: tag_check
+        env:
+          TAG: ${{ steps.parse.outputs.tag }}
         run: |
-          TAG="${{ steps.parse.outputs.tag }}"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "Tag $TAG already exists — skipping release"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create tag and GitHub Release
+      # 사용자 노트 = 승격 PR 본문. push 된 커밋 (승격 PR 의 머지 커밋) 에 연결된 release 대상 PR 을 찾는다.
+      # 본문은 파일로만 다룬다 — 셸 코드에 직접 넣지 않는다.
+      - name: User notes (promotion PR body)
+        id: user_notes
         if: steps.tag_check.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.parse.outputs.tag }}" \
-            --title "${{ steps.parse.outputs.tag }}" \
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.base.ref == "release" and .merged_at != null)][0] // empty' > pr.json
+          if [ ! -s pr.json ]; then
+            echo "::error::커밋 $GITHUB_SHA 에 연결된 release 승격 PR 을 찾지 못했다. release 브랜치는 develop/vX.Y.Z → release PR 머지로만 갱신한다 (릴리즈 노트 = 그 PR 본문)."
+            exit 1
+          fi
+          PR_NUMBER=$(jq -r .number pr.json)
+          echo "Promotion PR: #$PR_NUMBER — $(jq -r .title pr.json)"
+
+          if ! jq -r '.body // ""' pr.json | scripts/release-notes.sh > user-notes.md 2> err.txt; then
+            echo "::error::승격 PR #$PR_NUMBER 본문 (사용자용 릴리즈 노트) 이 규칙에 맞지 않는다 — $(tr '\n' ' ' < err.txt)"
+            exit 1
+          fi
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "── User notes ──"
+          cat user-notes.md
+
+      # 개발자 노트 = GitHub 자동 생성 노트 (이전 게시 릴리즈 태그 이후 머지된 PR, 분류는 .github/release.yml).
+      # `<!-- -->` 줄 · `## What's Changed` 헤더 · 승격 PR 자신의 줄은 뺀다.
+      - name: Developer notes (generated)
+        if: steps.tag_check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.parse.outputs.tag }}
+          PR_NUMBER: ${{ steps.user_notes.outputs.pr_number }}
+        run: |
+          # 최신 게시 릴리즈 (draft · prerelease 제외). 없으면 GitHub 가 알아서 이전 태그를 고른다.
+          PREV_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          ARGS=(-f "tag_name=$TAG" -f "target_commitish=$GITHUB_SHA" -f "configuration_file_path=.github/release.yml")
+          [ -n "$PREV_TAG" ] && ARGS+=(-f "previous_tag_name=$PREV_TAG")
+          echo "Previous tag: ${PREV_TAG:-(auto)}"
+
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${ARGS[@]}" --jq .body > generated.md
+          tr -d '\r' < generated.md \
+            | grep -v -E '^[[:space:]]*<!--.*-->[[:space:]]*$' \
+            | grep -v -E "^## What's Changed[[:space:]]*$" \
+            | grep -v -E "/pull/${PR_NUMBER}([^0-9]|$)" \
+            | awk 'NF { while (blank > 0) { print ""; blank-- }; print; started = 1; next } started { blank++ }' \
+            > dev-notes.md
+          echo "── Developer notes ──"
+          cat dev-notes.md
+
+      - name: Create tag and GitHub Release
+        if: steps.tag_check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.parse.outputs.tag }}
+          VERSION: ${{ steps.parse.outputs.version }}
+        run: |
+          {
+            cat user-notes.md
+            if [ -s dev-notes.md ]; then
+              echo
+              echo "## [$VERSION · 개발자 노트]"
+              echo
+              cat dev-notes.md
+            fi
+          } > notes.md
+          echo "── Release body ──"
+          cat notes.md
+
+          gh release create "$TAG" \
+            --title "$TAG" \
             --notes-file notes.md \
-            --target "${{ github.sha }}"
+            --target "$GITHUB_SHA"
 
       # 이전엔 이 위치에서 broadcast-release-note 를 호출했으나 (#300), release 브랜치 push
       # 순간엔 스토어에 새 버전이 없는 상태에서 알림이 먼저 나가는 문제 (#356) 가 있었다.
