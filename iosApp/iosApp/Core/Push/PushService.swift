@@ -162,23 +162,45 @@ extension PushService: MessagingDelegate {
 // MARK: - UNUserNotificationCenterDelegate
 
 extension PushService: UNUserNotificationCenterDelegate {
+    // completion handler 버전을 쓴다 (#589). `async` 버전은 Swift 가 UIKit 의 completionHandler 를 협력 스레드
+    // (백그라운드) 에서 대신 불러, UIKit 이 그 안에서 스냅샷 · 상태 복원을 갱신하다 메인 스레드 assert 로 SIGABRT 가 난다.
+    // 그래서 completionHandler 는 항상 MainActor 에서, 모든 경로에서 정확히 한 번 부른다.
+
     /// 포그라운드에서 온 알림도 배너로 보여준다.
+    ///
+    /// - Parameters:
+    ///   - center: 알림 센터.
+    ///   - notification: 표시하려는 알림.
+    ///   - completionHandler: 표시 방식을 넘기는 콜백. 메인 스레드에서 한 번 부른다 (#589).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        Task { @MainActor in
+            completionHandler([.banner, .list, .sound, .badge])
+        }
     }
 
     /// 알림 탭 → 해당 화면으로 (메인 단계가 준비되면 적용).
+    ///
+    /// - Parameters:
+    ///   - center: 알림 센터.
+    ///   - response: 사용자의 알림 응답 (탭 · 닫기 등).
+    ///   - completionHandler: 처리 완료 콜백. 메인 스레드에서 한 번 부른다 (#589).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let isDefaultTap = response.actionIdentifier == UNNotificationDefaultActionIdentifier
         let data = Self.stringData(response.notification.request.content.userInfo)
-        print("[Push] 알림 탭 data=\(data)")
-        guard let link = DeepLink(pushData: data) else { return }
-        await MainActor.run { DeepLinkCenter.shared.open(link) }
+        Task { @MainActor in
+            defer { completionHandler() }
+            guard isDefaultTap else { return }
+            print("[Push] 알림 탭 data=\(data)")
+            guard let link = DeepLink(pushData: data) else { return }
+            DeepLinkCenter.shared.open(link)
+        }
     }
 }
