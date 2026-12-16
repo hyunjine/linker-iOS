@@ -106,7 +106,13 @@ release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 �
 - Request: `POST`, body = PNG 바이트 (`Content-Type: image/png`, 최대 5MB). JWT 필수 (기본 verify_jwt + 함수 안 `getUser`).
 - Response (200): `{ "pullRequestNumber", "pullRequestUrl", "commitSha", "merged": true }`
 - 실패: `{ "error": <코드>, "message": <한국어 안내> }` — 400 (PNG 규격 위반: `not_png` · `invalid_size` · `has_alpha` ·
-  `invalid_png`) · 401 · 409 (`icon_pr_pending`) · 413 · 415 · 429 (`cooldown`, 30분) · 500 (`github_token_missing` 등) · 502.
+  `invalid_png`) · 401 · 409 (`icon_pr_pending` · `icon_unchanged`) · 413 · 415 · 429 (`cooldown`, 30분) ·
+  500 (`github_token_missing` 등) · 502.
+- 30분 제한: `release` 의 최근 30분 커밋 (`/commits?sha=release&since=`) 중 메시지에 `Linker-App-Icon-Upload: true`
+  trailer 가 있는 마지막 커밋 시각 기준. 아이콘 경로 히스토리는 쓰지 않는다 — 같은 이미지를 올리면 경로가 안 바뀌어
+  커밋이 잡히지 않는다 (#594).
+- 같은 이미지 거부: 업로드 이미지의 git blob sha 를 `release` 의 5경로 현재 blob sha 와 비교해 모두 같으면 PR 을 만들지
+  않고 409 `icon_unchanged` ("지금 아이콘과 같은 이미지예요."). 일부만 같으면 다른 경로만 바꾼다.
 - 테스트: `deno test supabase/functions/upload-app-icon/`
 
 ### 필요한 Secrets

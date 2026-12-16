@@ -5,12 +5,15 @@
 // release push → Xcode Cloud 가 새 TestFlight 빌드를 만들고, 그 빌드를 설치한 모든 사용자의 아이콘이 바뀐다.
 //
 // 흐름: JWT 확인 → PNG 규격 검사 → 동시 · 연속 교체 제한 → GitHub REST
-//   release 최신 커밋 → blob 1개 → tree (같은 blob 을 5경로에) → commit → 브랜치 `icon/<timestamp>`
-//   → PR (base release) → squash 머지 → 브랜치 삭제
+//   release 최신 커밋 → 현재 아이콘과 비교 → blob 1개 → tree (같은 blob 을 바뀌는 경로에) → commit
+//   → 브랜치 `icon/<timestamp>` → PR (base release) → squash 머지 → 브랜치 삭제
 //
 // 안전장치:
 //   - PNG 시그니처 · IHDR 1024×1024 · 8bit RGB (알파 없음) · tRNS 없음. 아니면 400/413/415.
 //   - 열린 `icon/` PR 이 있거나 최근 30분 안에 release 에 아이콘 커밋이 있으면 409/429.
+//     아이콘 커밋은 경로 히스토리가 아니라 커밋 메시지의 trailer 로 찾는다 (같은 이미지를 올리면 경로가
+//     안 바뀌어 히스토리에 안 잡히던 문제, #594).
+//   - 올린 이미지가 5경로 모두의 현재 파일과 같으면 PR 을 만들지 않고 409 `icon_unchanged`.
 //   - 동시에 두 요청이 검사를 통과해도, PR 을 만든 뒤 다시 열린 `icon/` PR 을 보고 번호가 더 낮은 쪽만 남긴다.
 //
 // CI 연동:
@@ -27,7 +30,8 @@
 // Response:
 //   200 { "pullRequestNumber": n, "pullRequestUrl": "...", "commitSha": "...", "merged": true }
 //   400 · 413 · 415 PNG 규격 위반 / 401 세션 없음 · JWT 무효 / 405 메서드
-//   409 열린 아이콘 PR 있음 / 429 최근 30분 안에 교체됨
+//   409 열린 아이콘 PR 있음 (`icon_pr_pending`) · 지금 아이콘과 같은 이미지 (`icon_unchanged`)
+//   429 최근 30분 안에 교체됨 (`cooldown`)
 //   500 서버 설정 누락 (GITHUB_ICON_TOKEN 등) / 502 GitHub API 실패
 //   실패 본문은 모두 { "error": <코드>, "message": <사용자에게 보여 줄 한국어> }.
 
@@ -35,14 +39,18 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   BASE_BRANCH,
+  changedIconPaths,
   checkIconPng,
-  COOLDOWN_PROBE_PATH,
+  type CommitSummary,
   cooldownRemainingMinutes,
+  cooldownSince,
+  gitBlobSha,
   ICON_BRANCH_PREFIX,
   ICON_COMMIT_TRAILER,
-  ICON_PATHS,
+  ICON_DIRECTORIES,
   iconBranchName,
   iconCommitMessage,
+  lastIconUploadAt,
   MAX_UPLOAD_BYTES,
   toBase64,
 } from "./icon.ts";
@@ -158,18 +166,46 @@ async function openIconPulls(gh: GitHub): Promise<PullSummary[]> {
 }
 
 /**
- * release 에서 아이콘 파일을 마지막으로 바꾼 커밋 시각. 없으면 null.
+ * 쿨다운 구간 (지금부터 30분 전 ~) 안에 release 에 들어간 마지막 아이콘 업로드 커밋 시각. 없으면 null.
+ *
+ * 아이콘 파일 경로 히스토리 대신 커밋 메시지의 trailer 로 찾는다 — 같은 이미지를 올리면 경로가 안 바뀌어
+ * 히스토리에 잡히지 않기 때문 (#594).
  *
  * @param gh GitHub 호출기.
- * @return 마지막 교체 커밋의 committer 시각.
+ * @param now 기준 시각.
+ * @return 마지막 아이콘 업로드 커밋의 committer 시각.
  */
-async function lastIconChange(gh: GitHub): Promise<Date | null> {
-  const { data } = await gh.request<{ commit: { committer: { date: string } } }[]>(
+async function lastIconUpload(gh: GitHub, now: Date): Promise<Date | null> {
+  const since = encodeURIComponent(cooldownSince(now));
+  const { data } = await gh.request<CommitSummary[]>(
     "GET",
-    `/repos/{repo}/commits?sha=${BASE_BRANCH}&path=${encodeURIComponent(COOLDOWN_PROBE_PATH)}&per_page=1`,
+    `/repos/{repo}/commits?sha=${BASE_BRANCH}&since=${since}&per_page=100`,
   );
-  const date = data[0]?.commit?.committer?.date;
-  return date ? new Date(date) : null;
+  return lastIconUploadAt(data);
+}
+
+/**
+ * 주어진 커밋 시점의 아이콘 경로별 blob sha. 디렉터리 목록 (`/contents/<dir>`) 으로 한 번에 읽는다.
+ *
+ * @param gh GitHub 호출기.
+ * @param ref 기준 커밋 SHA.
+ * @return 경로 → blob sha (없는 파일은 빠진다).
+ */
+async function currentIconShas(gh: GitHub, ref: string): Promise<Map<string, string>> {
+  const shas = new Map<string, string>();
+  for (const dir of ICON_DIRECTORIES) {
+    const { status, data } = await gh.request<{ path: string; sha: string; type: string }[]>(
+      "GET",
+      `/repos/{repo}/contents/${encodeURI(dir)}?ref=${ref}`,
+      undefined,
+      [404],
+    );
+    if (status === 404 || !Array.isArray(data)) continue;
+    for (const entry of data) {
+      if (entry.type === "file") shas.set(entry.path, entry.sha);
+    }
+  }
+  return shas;
 }
 
 /**
@@ -233,6 +269,15 @@ async function mergePull(
   return null;
 }
 
+/**
+ * 지금 아이콘과 같은 이미지라 교체할 것이 없을 때의 응답 (409 `icon_unchanged`).
+ *
+ * @return JSON Response.
+ */
+function unchangedResponse(): Response {
+  return errorResponse(409, "icon_unchanged", "지금 아이콘과 같은 이미지예요.");
+}
+
 serve(async (req) => {
   if (req.method !== "POST") {
     return errorResponse(405, "method_not_allowed", "POST 만 허용해요.");
@@ -290,7 +335,8 @@ serve(async (req) => {
         "다른 아이콘 교체가 진행 중이에요. 잠시 뒤 다시 시도해 주세요.",
       );
     }
-    const remaining = cooldownRemainingMinutes(await lastIconChange(gh), new Date());
+    const now = new Date();
+    const remaining = cooldownRemainingMinutes(await lastIconUpload(gh, now), now);
     if (remaining > 0) {
       return errorResponse(
         429,
@@ -309,14 +355,21 @@ serve(async (req) => {
       "GET",
       `/repos/{repo}/git/commits/${baseSha}`,
     );
+
+    // 지금 아이콘과 같은 이미지면 빈 커밋 · 불필요한 빌드가 생기니 거부한다. 일부 경로만 같으면 나머지만 바꾼다.
+    const changed = changedIconPaths(await currentIconShas(gh, baseSha), await gitBlobSha(bytes));
+    if (changed.length === 0) return unchangedResponse();
+
     const { data: blob } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/blobs", {
       content: toBase64(bytes),
       encoding: "base64",
     });
     const { data: tree } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/trees", {
       base_tree: baseCommit.tree.sha,
-      tree: ICON_PATHS.map((path) => ({ path, mode: "100644", type: "blob", sha: blob.sha })),
+      tree: changed.map((path) => ({ path, mode: "100644", type: "blob", sha: blob.sha })),
     });
+    // 안전망: 위 비교와 별개로 tree 가 그대로면 (예: blob sha 계산 불일치) 역시 거부한다.
+    if (tree.sha === baseCommit.tree.sha) return unchangedResponse();
     const message = iconCommitMessage(uploaderId);
     const { data: commit } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/commits", {
       message,
