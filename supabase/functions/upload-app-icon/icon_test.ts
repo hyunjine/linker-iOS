@@ -2,13 +2,20 @@
 
 import { assertEquals } from "https://deno.land/std@0.208.0/assert/mod.ts";
 import {
+  changedIconPaths,
   checkIconPng,
+  type CommitSummary,
   cooldownRemainingMinutes,
+  cooldownSince,
+  gitBlobSha,
   ICON_BRANCH_PREFIX,
   ICON_COMMIT_TRAILER,
+  ICON_DIRECTORIES,
   ICON_PATHS,
   iconBranchName,
   iconCommitMessage,
+  isIconUploadCommit,
+  lastIconUploadAt,
   toBase64,
 } from "./icon.ts";
 
@@ -120,4 +127,93 @@ Deno.test("toBase64: 큰 배열도 btoa 와 같은 결과", () => {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
   assertEquals(toBase64(bytes), btoa(binary));
+});
+
+/**
+ * 테스트용 `/commits` 항목.
+ *
+ * @param message 커밋 메시지.
+ * @param date committer 시각 (ISO).
+ */
+function commit(message: string, date: string): CommitSummary {
+  return { commit: { message, committer: { date } } };
+}
+
+/** #592/#593 squash 머지 커밋과 같은 모양 (제목 + 본문 + trailer). */
+const SQUASHED_ICON_MESSAGE = [
+  "[#588] chore: 앱 아이콘 교체 (업로더 uid-1) (#593)",
+  "",
+  "앱 내 「앱 아이콘 변경」 에서 올린 이미지로 AppIcon (라이트 · 다크 · 틴트) 과 AppLogo 사본을 교체한다.",
+  "release push 로 Xcode Cloud 가 새 TestFlight 빌드를 만든다.",
+  "",
+  ICON_COMMIT_TRAILER,
+].join("\n");
+
+Deno.test("isIconUploadCommit: trailer 줄이 있는 커밋만", () => {
+  assertEquals(isIconUploadCommit(SQUASHED_ICON_MESSAGE), true);
+  assertEquals(isIconUploadCommit(iconCommitMessage("uid-1")), true);
+  assertEquals(isIconUploadCommit(SQUASHED_ICON_MESSAGE.replaceAll("\n", "\r\n")), true);
+  assertEquals(isIconUploadCommit("Merge pull request #577 from hyunjine/develop/v2.0.0\n\nrelease: v2.0.0"), false);
+  // 본문 중간에 문자열로만 언급된 경우는 아님
+  assertEquals(isIconUploadCommit(`docs: \`${ICON_COMMIT_TRAILER}\` 설명`), false);
+});
+
+Deno.test("lastIconUploadAt: 아이콘 커밋 중 가장 늦은 시각, 다른 커밋은 무시", () => {
+  const commits = [
+    commit("fix: 무언가", "2026-12-16T07:20:00Z"),
+    commit(SQUASHED_ICON_MESSAGE, "2026-12-16T07:10:33Z"),
+    commit(SQUASHED_ICON_MESSAGE, "2026-12-16T07:10:23Z"),
+  ];
+  assertEquals(lastIconUploadAt(commits), new Date("2026-12-16T07:10:33Z"));
+  // 응답 순서와 무관
+  assertEquals(lastIconUploadAt([...commits].reverse()), new Date("2026-12-16T07:10:33Z"));
+});
+
+Deno.test("lastIconUploadAt: 아이콘 커밋이 없으면 null (쿨다운 없음)", () => {
+  assertEquals(lastIconUploadAt([]), null);
+  assertEquals(lastIconUploadAt([commit("Merge pull request #577", "2026-12-16T07:00:00Z")]), null);
+  assertEquals(lastIconUploadAt([{ commit: { message: SQUASHED_ICON_MESSAGE, committer: null } }]), null);
+});
+
+Deno.test("쿨다운: 같은 이미지를 연달아 올려도 (#592 → #593) 두 번째는 막힌다", () => {
+  // #592 머지 10초 뒤 두 번째 업로드. 아이콘 경로가 안 바뀌어도 trailer 로 찾는다.
+  const now = new Date("2026-12-16T07:10:33Z");
+  const last = lastIconUploadAt([commit(SQUASHED_ICON_MESSAGE, "2026-12-16T07:10:23Z")]);
+  assertEquals(cooldownRemainingMinutes(last, now), 30);
+});
+
+Deno.test("cooldownSince: 지금부터 30분 전 ISO", () => {
+  assertEquals(cooldownSince(new Date("2026-12-16T12:00:00Z")), "2026-12-16T11:30:00.000Z");
+});
+
+Deno.test("gitBlobSha: git hash-object 와 같은 값", async () => {
+  // `git hash-object /dev/null` · `printf 'hello\\n' | git hash-object --stdin`
+  assertEquals(await gitBlobSha(new Uint8Array()), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+  assertEquals(
+    await gitBlobSha(new TextEncoder().encode("hello\n")),
+    "ce013625030ba8dba906f756967f9e9ca394464a",
+  );
+});
+
+Deno.test("changedIconPaths: 모두 같으면 빈 배열 (icon_unchanged)", () => {
+  const current = new Map(ICON_PATHS.map((p) => [p, "aaa"]));
+  assertEquals(changedIconPaths(current, "aaa"), []);
+});
+
+Deno.test("changedIconPaths: 일부만 같으면 다른 경로만", () => {
+  const current = new Map(ICON_PATHS.map((p, i) => [p, i === 0 ? "new" : "old"]));
+  assertEquals(changedIconPaths(current, "new"), ICON_PATHS.slice(1));
+  assertEquals(changedIconPaths(current, "other"), [...ICON_PATHS]);
+});
+
+Deno.test("changedIconPaths: 현재 release 에 없는 경로는 바뀌는 것으로 본다", () => {
+  const current = new Map(ICON_PATHS.slice(1).map((p) => [p, "aaa"]));
+  assertEquals(changedIconPaths(current, "aaa"), [ICON_PATHS[0]]);
+});
+
+Deno.test("ICON_DIRECTORIES: AppIcon · AppLogo 두 디렉터리", () => {
+  assertEquals(ICON_DIRECTORIES, [
+    "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset",
+    "iosApp/iosApp/Assets.xcassets/AppLogo.imageset",
+  ]);
 });

@@ -33,8 +33,10 @@ export const ICON_PATHS: readonly string[] = [
   "iosApp/iosApp/Assets.xcassets/AppLogo.imageset/app-logo-dark.png",
 ];
 
-/** 최근 교체 여부를 볼 때 쓰는 경로 (AppIcon 라이트 원본). */
-export const COOLDOWN_PROBE_PATH = ICON_PATHS[0];
+/** ICON_PATHS 가 들어 있는 디렉터리 (중복 제거). 현재 release 의 blob sha 를 디렉터리 단위로 읽는다. */
+export const ICON_DIRECTORIES: readonly string[] = [
+  ...new Set(ICON_PATHS.map((path) => path.slice(0, path.lastIndexOf("/")))),
+];
 
 /** PNG 검사 결과. 실패면 사용자에게 보여 줄 한국어 메시지를 함께 준다. */
 export type PngCheck =
@@ -159,6 +161,77 @@ export function cooldownRemainingMinutes(
   if (!lastChangedAt) return 0;
   const remaining = lastChangedAt.getTime() + cooldownMs - now.getTime();
   return remaining > 0 ? Math.ceil(remaining / 60_000) : 0;
+}
+
+/** GitHub `/commits` 응답 중 쿨다운 판정에 쓰는 부분. */
+export interface CommitSummary {
+  commit: { message: string; committer: { date: string } | null };
+}
+
+/**
+ * 커밋 메시지가 아이콘 업로드 커밋인지. trailer 가 한 줄로 따로 있어야 한다 (squash 머지 커밋에도 남는다).
+ *
+ * @param message 커밋 메시지 전체.
+ * @return `Linker-App-Icon-Upload: true` 줄이 있으면 true.
+ */
+export function isIconUploadCommit(message: string): boolean {
+  return message.split(/\r?\n/).some((line) => line.trim() === ICON_COMMIT_TRAILER);
+}
+
+/**
+ * 최근 커밋 중 가장 늦은 아이콘 업로드 커밋의 committer 시각.
+ *
+ * 경로 히스토리 (`/commits?path=`) 는 올린 이미지가 그 파일과 같으면 커밋이 잡히지 않아 쓰지 않는다 (#594).
+ *
+ * @param commits release 의 최근 커밋 (`/commits?sha=release&since=…`).
+ * @return 마지막 아이콘 업로드 시각. 아이콘 커밋이 없으면 null.
+ */
+export function lastIconUploadAt(commits: readonly CommitSummary[]): Date | null {
+  let latest: Date | null = null;
+  for (const { commit } of commits) {
+    if (!isIconUploadCommit(commit.message)) continue;
+    const date = commit.committer?.date ? new Date(commit.committer.date) : null;
+    if (!date || Number.isNaN(date.getTime())) continue;
+    if (!latest || date > latest) latest = date;
+  }
+  return latest;
+}
+
+/**
+ * `/commits?since=` 에 넘길 시각 — 지금부터 쿨다운 길이만큼 전.
+ *
+ * @param now 기준 시각.
+ * @param cooldownMs 쿨다운 길이.
+ * @return ISO 8601 문자열.
+ */
+export function cooldownSince(now: Date, cooldownMs: number = COOLDOWN_MS): string {
+  return new Date(now.getTime() - cooldownMs).toISOString();
+}
+
+/**
+ * git blob sha (`sha1("blob <len>\0" + content)`). 업로드 이미지를 GitHub 에 올리기 전에 현재 파일과 비교한다.
+ *
+ * @param bytes 파일 내용.
+ * @return 40자 소문자 hex.
+ */
+export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
+  const header = new TextEncoder().encode(`blob ${bytes.length}\0`);
+  const data = new Uint8Array(header.length + bytes.length);
+  data.set(header);
+  data.set(bytes, header.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", data));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * 새 이미지로 바꾸면 실제로 내용이 달라지는 아이콘 경로. 비어 있으면 지금 아이콘과 같은 이미지다.
+ *
+ * @param currentShas 경로 → 현재 release blob sha (파일이 없으면 빠져 있어도 된다).
+ * @param newBlobSha 업로드 이미지의 blob sha.
+ * @return 바뀌는 경로 (ICON_PATHS 순서).
+ */
+export function changedIconPaths(currentShas: ReadonlyMap<string, string>, newBlobSha: string): string[] {
+  return ICON_PATHS.filter((path) => currentShas.get(path) !== newBlobSha);
 }
 
 /**
