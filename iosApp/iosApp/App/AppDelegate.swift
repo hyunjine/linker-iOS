@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
         let data = PushService.stringData(userInfo)
-        Task {
+        // completionHandler 는 메인 스레드에서 불러야 한다 (#589 — 백그라운드에서 부르면 UIKit 메인 스레드 assert 로 크래시).
+        Task { @MainActor in
             // 정확히 한 번 호출 — SilentPushHandlers 가 25초 타임아웃으로 마감을 보장한다.
             completionHandler(await SilentPushHandlers.handle(data))
         }
