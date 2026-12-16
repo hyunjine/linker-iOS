@@ -11,6 +11,9 @@
 #
 # 정책:
 #   - MARKETING_VERSION 과 동일한 `v*` 태그가 이미 존재하면 skip (중복 방지)
+#   - 앱 아이콘 교체 커밋 (#588, `upload-app-icon` 함수가 만든 `icon/…` PR 의 squash 머지) 은 skip.
+#     커밋 메시지의 `Linker-App-Icon-Upload: true` trailer 또는 연결 PR 의 head `icon/` 로 알아본다.
+#     태그 · Release 는 승격 때만 만들고, 아이콘 빌드는 Xcode Cloud 가 release push 로 따로 만든다.
 #   - 승격 PR 을 못 찾거나 본문이 규칙에 안 맞으면 실패 (빈 노트로 게시하지 않는다)
 #   - Xcode Cloud 는 이 워크플로와 무관하게 별도로 아카이브를 만든다 — 두 흐름은 독립적
 #   - 배포 완료 push 알림은 여기서 안 보낸다 (#356 · #380) — 태그 push 순간엔 아직 스토어에
@@ -55,11 +58,28 @@ jobs:
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "── Version: $VERSION ──"
 
+      # 아이콘 교체 커밋 (#588) 이거나 태그가 이미 있으면 이후 단계를 모두 건너뛴다.
+      # 아이콘 커밋 판정을 태그 확인보다 앞에 둔다 — 태그가 없는 상태에서 아이콘 PR 이 머지돼도
+      # 그 PR 본문을 릴리즈 노트로 읽으려다 실패하지 않도록.
       - name: Check if tag already exists (skip if yes)
         id: tag_check
         env:
           TAG: ${{ steps.parse.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if git log -1 --format=%B "$GITHUB_SHA" | grep -qx 'Linker-App-Icon-Upload: true'; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "앱 아이콘 교체 커밋 (trailer) — skipping release"
+            exit 0
+          fi
+          HEAD_REF=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.base.ref == "release" and .merged_at != null)][0].head.ref // ""' 2>/dev/null || true)
+          if [[ "$HEAD_REF" == icon/* ]]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "앱 아이콘 교체 PR ($HEAD_REF) — skipping release"
+            exit 0
+          fi
+
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "Tag $TAG already exists — skipping release"

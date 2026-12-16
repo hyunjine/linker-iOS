@@ -96,8 +96,28 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 | 워크플로 | 트리거 |
 |---|---|
 | `supabase-deploy.yml` · `supabase-migrate.yml` | `develop/**` push |
-| `release-check.yml` | `release` 대상 PR (열기 · push · 본문 수정) |
-| `release.yml` | `release` push |
+| `release-check.yml` | `release` 대상 PR (열기 · push · 본문 수정). head `icon/…` 는 건너뜀 |
+| `release.yml` | `release` push. 앱 아이콘 교체 커밋은 건너뜀 |
 | Xcode Cloud archive | `release` 변경 (App Store Connect 에서 설정) |
 
 - GitHub Environment `production` 은 `develop/*` 브랜치의 배포만 허용한다 (승인자: 오너).
+
+## 앱 아이콘 교체 (#588)
+
+앱 「더보기 → 앱 아이콘 변경」 에서 로그인한 사용자가 PNG 를 올리면, Edge Function `upload-app-icon` 이
+`release` 에 직접 PR 을 만들고 바로 squash 머지한다. 승격 PR 을 거치지 않는 유일한 `release` 변경이다.
+
+1. 함수가 PNG 규격 (1024×1024 · 8bit RGB · 알파/tRNS 없음 · 5MB 이하) 과 제한 (열린 `icon/…` PR 없음 ·
+   마지막 아이콘 커밋 뒤 30분) 을 확인한다.
+2. `release` 최신 커밋 위에 AppIcon 3장 (라이트 · 다크 · 틴트) + AppLogo 사본 2장을 같은 이미지로 바꾼 커밋 →
+   브랜치 `icon/<UTC 타임스탬프>` → PR (base `release`) → squash 머지 → 브랜치 삭제.
+   커밋 메시지 끝에 `Linker-App-Icon-Upload: true` trailer 가 붙는다.
+3. `release` push 로 Xcode Cloud 가 새 TestFlight 빌드를 만든다 (같은 버전 · 빌드 번호만 증가).
+   Release Check 는 `icon/` PR 을 건너뛰고, Release Automation 은 trailer (또는 `icon/` PR) 를 보고 태그 ·
+   GitHub Release 를 만들지 않는다.
+
+- 함수 Secret: `GITHUB_ICON_TOKEN` (fine-grained PAT, 이 저장소만 · Contents RW · Pull requests RW).
+  없으면 함수가 500 `github_token_missing` 을 돌려준다. 저장소를 바꾸려면 `GITHUB_ICON_REPO` (`owner/repo`).
+- 아이콘 커밋은 `release` 에만 생긴다. 다음 `develop/vX.Y.Z` 는 `release` 에서 갈라지므로 자연히 이어받는다.
+  지금 개발 중인 `develop/vX.Y.Z` 에서 아이콘 파일을 건드리면 승격 PR 에서 충돌할 수 있다 — 그때는 `release` 쪽
+  아이콘을 기준으로 맞춘다.
