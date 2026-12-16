@@ -48,6 +48,9 @@ enum AppRoute: Hashable, Sendable {
     case notifications
     case releaseNotes
     case everytimeTimetable
+
+    // MARK: 앱 아이콘 변경 (#588)
+    case appIcon
 }
 
 /// 메인 셸이 띄우는 시트. 화면 내부에서만 쓰는 시트는 그 화면이 직접 `.sheet` 로 관리하고,

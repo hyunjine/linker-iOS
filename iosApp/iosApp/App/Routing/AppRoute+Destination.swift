@@ -27,6 +27,7 @@ struct AppRouteDestination: View {
         case .more: MoreView()
         case .notifications: NotificationsView()
         case .releaseNotes: ReleaseNotesView()
+        case .appIcon: AppIconView()
         case .everytimeTimetable: EverytimeTimetableView()
         }
     }
