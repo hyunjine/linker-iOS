@@ -11,6 +11,8 @@
 #      (머지 뒤 release.yml 이 같은 스크립트로 이 본문을 GitHub Release 에 올린다)
 #
 # PR 본문만 고쳐도 다시 검사하도록 `edited` 에도 돈다.
+# 앱 아이콘 교체 PR (head `icon/…`, #588) 은 승격 PR 이 아니라 건너뛴다 — `upload-app-icon` 함수가
+# release 에 바로 만들고 머지하는 PR 이고, 버전 · 릴리즈 노트와 무관하다 (release.yml 도 태그 생성을 건너뛴다).
 # 빌드 번호는 검사하지 않는다 — Xcode Cloud 가 CI_BUILD_NUMBER 로 정한다 (iosApp/ci_scripts/ci_post_clone.sh).
 name: Release Check
 
@@ -24,6 +26,7 @@ permissions:
 
 jobs:
   check-version:
+    if: ${{ !startsWith(github.head_ref, 'icon/') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -97,6 +97,24 @@ Outlook 재택 미러 주기 동기화 (#420). pg_cron (`send-outlook-sync-push`
 - `OUTLOOK_SYNC_PUSH_SECRET` — cron → 함수 인증용. 같은 값을 Vault 에도 저장:
   `select vault.create_secret('<값>', 'outlook_sync_push_secret');`
 
+## upload-app-icon
+
+앱 「더보기 → 앱 아이콘 변경」 (#588) 이 호출한다. 로그인한 누구나 1024×1024 PNG 를 올리면 저장소의
+AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 그 이미지로 바꾸는 PR 을 `release` 에 만들고 바로 squash 머지한다.
+release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 흐름은 `docs/release.md` 「앱 아이콘 교체」.
+
+- Request: `POST`, body = PNG 바이트 (`Content-Type: image/png`, 최대 5MB). JWT 필수 (기본 verify_jwt + 함수 안 `getUser`).
+- Response (200): `{ "pullRequestNumber", "pullRequestUrl", "commitSha", "merged": true }`
+- 실패: `{ "error": <코드>, "message": <한국어 안내> }` — 400 (PNG 규격 위반: `not_png` · `invalid_size` · `has_alpha` ·
+  `invalid_png`) · 401 · 409 (`icon_pr_pending`) · 413 · 415 · 429 (`cooldown`, 30분) · 500 (`github_token_missing` 등) · 502.
+- 테스트: `deno test supabase/functions/upload-app-icon/`
+
+### 필요한 Secrets
+
+- `GITHUB_ICON_TOKEN` — fine-grained PAT. 대상 저장소 하나 · Contents Read and write · Pull requests Read and write.
+- `GITHUB_ICON_REPO` — (선택) `owner/repo`. 기본 `hyunjine/linker-iOS`.
+- `SUPABASE_URL` · `SUPABASE_ANON_KEY` — 기본 제공
+
 ## _shared/fcm.ts
 
 FCM HTTP v1 발송 공용 모듈 (#178). 푸시를 보내는 5개 함수가 import 한다 — 함수가 아니라 단독 배포되지 않는다.
