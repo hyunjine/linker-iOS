@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 라벨 + 텍스트필드 카드 (Compose `AppInputCard`). 흰 카드 위 좌측 고정 폭 라벨 + 우측 입력, 17pt · 파랑 커서.
 ///
@@ -149,5 +150,25 @@ extension View {
                 .onTapGesture(perform: onTap)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// 이 뷰 안을 탭하면 키보드를 내린다. 안쪽 버튼 · 토글 · 피커 · 세그먼트의 탭은 그대로 동작한다 (동시 인식).
+    ///
+    /// 카드 안 라벨 · 여백처럼 탭을 받을 뷰가 없는 곳을 눌러도 키보드가 내려가게 할 때 쓴다.
+    /// 카드 사이 여백 · 배경은 ``absorbsStrayTaps(onTap:)`` 에 ``Keyboard/dismiss()`` 를 넘겨 처리한다.
+    /// 텍스트필드를 품은 컨테이너에는 붙이지 않는다 — 필드를 탭해도 곧바로 포커스가 풀린다.
+    ///
+    /// - Returns: 탭 시 키보드를 내리는 뷰.
+    func dismissesKeyboardOnTap() -> some View {
+        simultaneousGesture(TapGesture().onEnded { Keyboard.dismiss() })
+    }
+}
+
+/// 소프트웨어 키보드 제어.
+@MainActor
+enum Keyboard {
+    /// 지금 포커스된 텍스트 입력의 first responder 를 해제해 키보드를 내린다. `@FocusState` 도 함께 풀린다.
+    static func dismiss() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }

@@ -116,6 +116,7 @@ struct CreateScheduleView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                         }
+                        .dismissesKeyboardOnTap()
                         .disabled(!canEdit)
                     }
                 }
@@ -159,7 +160,7 @@ struct CreateScheduleView: View {
                         }
                     }
                 }
-                .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                .dismissesKeyboardOnTap()
                 .disabled(!canEdit)
 
                 // 반복 (#504): iOS 캘린더처럼 메뉴 피커 → 반복이 있으면 (매주는 요일 ·) 종료 날짜 행이 붙는다.
@@ -179,7 +180,7 @@ struct CreateScheduleView: View {
                             }
                         }
                     }
-                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                    .dismissesKeyboardOnTap()
                     .disabled(!canEdit)
                 }
 
@@ -207,7 +208,7 @@ struct CreateScheduleView: View {
                             }
                         }
                     }
-                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                    .dismissesKeyboardOnTap()
                     .disabled(!canEdit)
                 }
 
@@ -229,11 +230,16 @@ struct CreateScheduleView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 28)
-            // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486).
-            .absorbsStrayTaps()
+            // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486). 여백 탭은 키보드도 내린다.
+            .absorbsStrayTaps(onTap: Keyboard.dismiss)
         }
+        // 내용 아래 남는 배경을 탭해도 키보드를 내린다.
+        .absorbsStrayTaps(onTap: Keyboard.dismiss)
         .scrollsToTopOnTitleTap()
         .scrollDismissesKeyboard(.interactively)
+        // 세그먼트는 UIKit 컨트롤이 터치를 직접 받아 탭 제스처가 안 닿는다 — 선택이 바뀌면 키보드를 내린다.
+        .onChange(of: model.draft.type) { Keyboard.dismiss() }
+        .onChange(of: model.draft.owner) { Keyboard.dismiss() }
         // 종일 일정을 시간 일정으로 바꾸면 비어 있던 시각을 채운다 — 피커가 보여 주는 값이 저장되도록 (#472).
         .onChange(of: model.draft.showsTimeRows, initial: true) { _, shows in
             if shows { model.draft.fillMissingTimes() }
