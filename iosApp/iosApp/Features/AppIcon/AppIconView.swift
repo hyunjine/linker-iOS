@@ -9,6 +9,7 @@ import SwiftUI
 ///
 /// - 현재 아이콘 (`AppLogo` — 빌드마다 AppIcon 에서 복사되는 사본) 미리보기
 /// - PhotosPicker 로 사진 선택 → 가운데 정사각 크롭 · 1024 · 불투명 PNG 변환 → 아이콘 모양 마스크 미리보기
+/// - 미리보기 카드 아래 「기본 아이콘으로 되돌리기」 링크 (#597) — 새 아이콘을 기본 아이콘 (`DefaultAppIcon`) 으로 고른다
 /// - 권장 규격 안내 · 업로드 버튼 · 진행 / 성공 / 실패 (서버 메시지) 표시
 struct AppIconView: View {
     @State private var model: AppIconModel
@@ -23,8 +24,11 @@ struct AppIconView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                MoreSection("미리보기") {
-                    MoreCard { previewCard }
+                VStack(spacing: 12) {
+                    MoreSection("미리보기") {
+                        MoreCard { previewCard }
+                    }
+                    restoreDefaultLink
                 }
                 MoreSection("권장 규격") {
                     MoreCard { guideline }
@@ -70,7 +74,11 @@ struct AppIconView: View {
                     .foregroundStyle(LinkerColor.chevron)
                     .frame(height: 96)
                 iconColumn(title: "새 아이콘") {
-                    if let image = model.previewImage {
+                    if model.selection == .defaultIcon {
+                        // 앱 번들의 v2.0.0 원본 사본. `AppLogo` 는 업로드로 바뀌어 기본 아이콘을 보여 주지 못한다.
+                        AppIconShape(size: 96) { Image("DefaultAppIcon").resizable().scaledToFill() }
+                            .accessibilityIdentifier("appIconDefaultPreview")
+                    } else if let image = model.previewImage {
                         AppIconShape(size: 96) { Image(uiImage: image).resizable().scaledToFill() }
                             .accessibilityIdentifier("appIconNewPreview")
                     } else {
@@ -107,6 +115,28 @@ struct AppIconView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.phase == .uploading || model.phase == .preparing)
+    }
+
+    /// 「기본 아이콘으로 되돌리기」 텍스트 링크 (#597). 지금이 기본 아이콘이어도 항상 보인다 — 그때는 서버가 409
+    /// `icon_unchanged` 로 알려 준다. 사진 변환 · 업로드 중엔 막는다.
+    private var restoreDefaultLink: some View {
+        Button {
+            // 같은 사진을 다시 골라도 onChange 가 불리도록 선택을 비운다.
+            pickerItem = nil
+            model.selectDefault()
+        } label: {
+            Text("기본 아이콘으로 되돌리기")
+                .font(.linker(13))
+                .underline()
+                .foregroundStyle(LinkerColor.textSecondary)
+                .padding(.vertical, 4)
+                .padding(.horizontal, 8)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .disabled(!model.canSelectDefault)
+        .accessibilityIdentifier("appIconRestoreDefault")
     }
 
     /// 아이콘 한 칸 — 아이콘 + 아래 라벨.
@@ -235,6 +265,10 @@ private struct AppIconShape<Content: View>: View {
 #if DEBUG
 #Preview("선택 전") {
     NavigationStack { AppIconView(model: .preview(phase: .empty)) }
+}
+
+#Preview("기본 아이콘 선택") {
+    NavigationStack { AppIconView(model: .preview(phase: .ready, selection: .defaultIcon)) }
 }
 
 #Preview("실패") {
