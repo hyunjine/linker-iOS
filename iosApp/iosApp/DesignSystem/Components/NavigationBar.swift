@@ -12,7 +12,8 @@ import SwiftUI
 //   비활성 (`Leading State=Disabled`) · 커스텀 동작이 필요할 때만 같은 모양의 툴바 버튼으로 바꾼다.
 // - Centre: `.principal` 자리에 직접 그린 글래스 pill. 툴바는 principal 버튼에 글래스를 입히지 않아 `.glassEffect` 로 그린다.
 //   탭하면 화면 스크롤이 맨 위로 간다 (``View/scrollsToTopOnTitleTap()`` 로 opt-in).
-// - Trailing: ``NavigationBarTrailing`` — Text / Icon × Prominent / Glass × Enabled / Disabled.
+// - Trailing: ``NavigationBarTrailing`` — Text / Icon × Prominent / Glass / Destructive × Enabled / Disabled.
+//   Destructive 는 빨간 배경이 아니라 일반 글래스 + 빨간 글리프 (``DestructiveButton`` 과 같은 결정, #599).
 //   Figma 의 Disabled 는 "파랑 없는 일반 글래스 + 회색 라벨" = iOS 26 시스템 비활성 툴바 버튼 모양이라,
 //   비활성일 때는 prominent 를 빼고 시스템 `.disabled` 에 맡긴다.
 
@@ -36,6 +37,9 @@ struct NavigationBarTrailing {
         case prominent
         /// 일반 글래스 + 짙은 글리프.
         case glass
+        /// 일반 글래스 + 빨간 글리프 (``LinkerColor/destructiveRed``). 삭제 등 파괴적 액션 (#599).
+        /// 빨간 배경으로 칠하지 않는다. 비활성 · 로딩 중에는 시스템 비활성 (회색) 모양이 된다.
+        case destructive
     }
 
     /// 버튼 내용.
@@ -75,6 +79,7 @@ struct NavigationBarTrailing {
     ///   - accessibilityLabel: VoiceOver 라벨.
     ///   - style: 버튼 모양. 기본 glass.
     ///   - isEnabled: 활성 여부.
+    ///   - isLoading: 진행 중 인디케이터 표시 여부 (예: 삭제 중, #599). 켜져 있으면 탭을 무시한다.
     ///   - action: 탭 콜백.
     /// - Returns: 우측 액션.
     static func icon(
@@ -82,13 +87,14 @@ struct NavigationBarTrailing {
         accessibilityLabel: String,
         style: Style = .glass,
         isEnabled: Bool = true,
+        isLoading: Bool = false,
         action: @escaping () -> Void
     ) -> NavigationBarTrailing {
         NavigationBarTrailing(
             content: .icon(systemImage: systemImage, accessibilityLabel: accessibilityLabel),
             style: style,
             isEnabled: isEnabled,
-            isLoading: false,
+            isLoading: isLoading,
             action: action
         )
     }
@@ -241,6 +247,10 @@ private struct NavigationBarTrailingButton: View {
                 .buttonStyle(.glassProminent)
                 .tint(LinkerColor.primaryBlue)
                 .allowsHitTesting(!trailing.isLoading)
+        } else if trailing.style == .destructive && trailing.isEnabled && !trailing.isLoading {
+            // 일반 글래스는 그대로 두고 글리프만 빨갛게 (#599). 비활성 · 로딩은 아래 시스템 비활성 모양 (회색) 으로.
+            button
+                .tint(LinkerColor.destructiveRed)
         } else {
             button
                 .disabled(!trailing.isEnabled || trailing.isLoading)
@@ -261,6 +271,10 @@ private struct NavigationBarTrailingButton: View {
                     }
             case let .icon(systemImage, accessibilityLabel):
                 Image(systemName: systemImage)
+                    .opacity(trailing.isLoading ? 0 : 1)
+                    .overlay {
+                        if trailing.isLoading { ProgressView().controlSize(.small) }
+                    }
                     .accessibilityLabel(accessibilityLabel)
             }
         }
@@ -306,6 +320,13 @@ private struct ScrollsToTopOnTitleTap: ViewModifier {
     NavigationStack {
         Color.clear
             .linkerNavigationBar(title: "사진첩", trailing: .icon("plus", accessibilityLabel: "사진 추가") {})
+    }
+}
+
+#Preview("Navigation bar — Icon destructive") {
+    NavigationStack {
+        Color.clear
+            .linkerNavigationBar(title: "사진", trailing: .icon("trash", accessibilityLabel: "사진 삭제", style: .destructive) {})
     }
 }
 #endif

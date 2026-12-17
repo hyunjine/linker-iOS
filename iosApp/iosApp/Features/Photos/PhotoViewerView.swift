@@ -2,8 +2,8 @@ import SwiftUI
 
 /// 사진 상세 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일에서 진입.
 ///
-/// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 삭제 버튼을 노출한다 (서버 RLS `couple_photos_delete`
-/// 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보게 했다
+/// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 앱바 우측에 삭제 (휴지통) 버튼을 노출한다 (#599, 서버 RLS
+/// `couple_photos_delete` 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보게 했다
 /// (1.x 는 1:1 크롭 한 장). #583 부터 이 화면의 사진은 확대되지 않고, 탭하면 줌 전환으로 전체화면
 /// (``PhotoFullScreenView``) 이 열려 그곳에서만 핀치 · 더블 탭 확대 (``ZoomablePhoto``, #533) 가 된다.
 struct PhotoViewerView: View {
@@ -69,7 +69,7 @@ struct PhotoViewerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinkerColor.surfaceGray)
-        .linkerNavigationBar(title: "사진")
+        .linkerNavigationBar(title: "사진", trailing: deleteAction)
         .appAlert(
             "사진을 삭제할까요?",
             isPresented: $confirmsDelete,
@@ -111,6 +111,20 @@ struct PhotoViewerView: View {
         }
     }
 
+    /// 앱바 우측 삭제 버튼 (#599). 지금 보고 있는 사진이 내가 올린 사진일 때만 보이고, 탭하면 확인 알림을 띄운다.
+    /// 삭제 중에는 인디케이터를 보이며 탭을 막는다.
+    private var deleteAction: NavigationBarTrailing? {
+        guard model.current?.deletable == true else { return nil }
+        return .icon(
+            "trash",
+            accessibilityLabel: "사진 삭제",
+            style: .destructive,
+            isLoading: model.deleting
+        ) {
+            confirmsDelete = true
+        }
+    }
+
     /// 상세 화면의 사진 한 장. 화면에 맞춰 보여주기만 하고 (확대 없음), 탭하면 전체화면을 연다 (#583).
     private func detailPhoto(_ photo: PhotoItem) -> some View {
         Button {
@@ -134,21 +148,6 @@ struct PhotoViewerView: View {
                     .font(.linker(13))
                     .foregroundStyle(LinkerColor.destructiveRed)
                     .padding(.horizontal, 4)
-            }
-            if photo.deletable {
-                Button {
-                    confirmsDelete = true
-                } label: {
-                    Text(model.deleting ? "삭제 중…" : "사진 삭제")
-                        .font(.linker(16, weight: .medium))
-                        .foregroundStyle(LinkerColor.destructiveRed)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(LinkerColor.surfaceCard, in: .rect(cornerRadius: 16))
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .disabled(model.deleting)
             }
         }
     }
