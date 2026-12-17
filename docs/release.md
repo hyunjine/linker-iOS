@@ -116,16 +116,40 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
    Release Check 는 `icon/` PR 을 건너뛰고, Release Automation 은 trailer (또는 `icon/` PR) 를 보고 태그 ·
    GitHub Release 를 만들지 않는다.
 
-### 기본 아이콘으로 되돌리기 (#597)
+### 라이트 한 장 정책 (#604)
 
-같은 화면의 「기본 아이콘으로 되돌리기」 링크를 고르고 업로드하면 앱이 `POST upload-app-icon?mode=default` (본문 없음)
-를 부른다. 함수는 PNG 대신 태그 `v2.0.0` (`icon.ts` 의 `DEFAULT_ICON_REF`) 의 5경로 blob 을 GitHub API 로 읽어,
-경로마다 자기 원본 blob 을 가리키는 커밋을 만든다 — 기본 아이콘은 라이트 · 다크 · 틴트가 서로 다른 이미지라 한 장으로
-덮지 않는다. 제한 (열린 PR · 30분 · 이미 기본 아이콘이면 409 `icon_unchanged`) · trailer · 브랜치 · PR · 머지 흐름은 위와
-같다. 기본 아이콘을 바꾸려면 `DEFAULT_ICON_REF` 와 앱의 미리보기 에셋 `DefaultAppIcon.imageset` 을 함께 바꾼다.
+앱은 **라이트 아이콘 한 장만** 쓴다. AppIcon 3장 (라이트 · 다크 · 틴트) + AppLogo 2장, 5경로가 모두 같은 이미지다.
+업로드도 5경로를 한 장으로 덮는다. (개발 브랜치에 남은 v2.0.0 의 다크 · 틴트 원본은 다음 디자인 교체 때
+`scripts/set-default-icon.sh` 가 라이트 한 장으로 맞춘다.)
+
+### 기본 아이콘으로 되돌리기 (#597 · #604)
+
+같은 화면의 「기본 아이콘으로 되돌리기」 링크를 고르고 업로드하면, 앱이 번들에 든 기본 아이콘 원본
+`iosApp/iosApp/Resources/DefaultAppIcon.png` 를 **바이트 그대로** (크롭 · 재인코딩 없이) 일반 업로드로 올린다. 서버에
+별도 복원 모드는 없다 — 흐름 · 제한 · trailer 는 위 업로드와 같다. 서버는 바이트로 git blob 을 만드니, 이미 기본 아이콘이면
+blob 이 같아 409 `icon_unchanged` 가 오고 앱은 「이미 기본 아이콘이에요.」 를 보여 준다.
+
+- `DefaultAppIcon.png` 는 에셋 카탈로그가 아닌 일반 번들 리소스다 (에셋 카탈로그는 PNG 를 다시 압축한다). 같은 이유로
+  앱 타깃은 `COMPRESS_PNG_FILES = NO` · `STRIP_PNG_TEXT = NO` 다 — 켜면 빌드가 PNG 를 바꿔 저장소 아이콘과 바이트가 달라진다.
+  `AppIconModelTests` 가 번들 바이트 = 소스 파일 바이트를 확인한다.
+
+### 디자인 아이콘 교체
+
+디자이너가 기본 아이콘을 바꾸면 아이콘 파일을 손으로 바꾸지 말고 스크립트를 쓴다.
+
+```sh
+scripts/set-default-icon.sh path/to/new-icon.png   # 검사 후 5경로 + DefaultAppIcon.png 에 같은 파일 복사
+git diff --stat                                      # 바뀐 경로 확인 후 커밋
+```
+
+스크립트는 함수와 같은 규격 (1024×1024 · 8bit RGB · 알파/tRNS 없음 · 5MB 이하) 을 검사하고, 홈 화면 아이콘과 되돌리기
+대상을 함께 바꾼다. 같은 파일이면 건드리지 않는다.
+
+이 변경은 `develop/vX.Y.Z` 에 들어가므로, 그 사이 `release` 에 사용자가 올린 아이콘이 있으면 **승격 PR 이 아이콘 파일에서
+충돌한다**. 이때는 새 디자인 (`develop/vX.Y.Z` 쪽) 을 고른다 — 새 버전의 기본 아이콘이 이기는 것이 의도다.
 
 - 함수 Secret: `GITHUB_ICON_TOKEN` (fine-grained PAT, 이 저장소만 · Contents RW · Pull requests RW).
   없으면 함수가 500 `github_token_missing` 을 돌려준다. 저장소를 바꾸려면 `GITHUB_ICON_REPO` (`owner/repo`).
 - 아이콘 커밋은 `release` 에만 생긴다. 다음 `develop/vX.Y.Z` 는 `release` 에서 갈라지므로 자연히 이어받는다.
-  지금 개발 중인 `develop/vX.Y.Z` 에서 아이콘 파일을 건드리면 승격 PR 에서 충돌할 수 있다 — 그때는 `release` 쪽
-  아이콘을 기준으로 맞춘다.
+  아이콘 파일은 디자인 교체 (`scripts/set-default-icon.sh`) 때만 `develop/vX.Y.Z` 에서 바꾼다. 그 때문에 승격 PR 이
+  충돌하면 위 「디자인 아이콘 교체」 대로 새 디자인을 고른다.

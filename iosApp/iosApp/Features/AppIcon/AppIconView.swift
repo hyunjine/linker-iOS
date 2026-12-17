@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// - 현재 아이콘 (`AppLogo` — 빌드마다 AppIcon 에서 복사되는 사본) 미리보기
 /// - PhotosPicker 로 사진 선택 → 가운데 정사각 크롭 · 1024 · 불투명 PNG 변환 → 아이콘 모양 마스크 미리보기
-/// - 미리보기 카드 아래 「기본 아이콘으로 되돌리기」 링크 (#597) — 새 아이콘을 기본 아이콘 (`DefaultAppIcon`) 으로 고른다
+/// - 미리보기 카드 아래 「기본 아이콘으로 되돌리기」 링크 (#597) — 새 아이콘을 번들의 기본 아이콘 PNG (``DefaultAppIcon``) 로 고른다
 /// - 권장 규격 안내 · 업로드 버튼 · 진행 / 성공 / 실패 (서버 메시지) 표시
 struct AppIconView: View {
     @State private var model: AppIconModel
@@ -74,13 +74,12 @@ struct AppIconView: View {
                     .foregroundStyle(LinkerColor.chevron)
                     .frame(height: 96)
                 iconColumn(title: "새 아이콘") {
-                    if model.selection == .defaultIcon {
-                        // 앱 번들의 v2.0.0 원본 사본. `AppLogo` 는 업로드로 바뀌어 기본 아이콘을 보여 주지 못한다.
-                        AppIconShape(size: 96) { Image("DefaultAppIcon").resizable().scaledToFill() }
-                            .accessibilityIdentifier("appIconDefaultPreview")
-                    } else if let image = model.previewImage {
+                    if let image = model.previewImage {
+                        // 기본 아이콘이면 번들 원본 PNG (올릴 바이트 그대로). `AppLogo` 는 업로드로 바뀌어 쓸 수 없다.
                         AppIconShape(size: 96) { Image(uiImage: image).resizable().scaledToFill() }
-                            .accessibilityIdentifier("appIconNewPreview")
+                            .accessibilityIdentifier(
+                                model.selection == .defaultIcon ? "appIconDefaultPreview" : "appIconNewPreview"
+                            )
                     } else {
                         placeholderIcon
                     }
@@ -97,7 +96,7 @@ struct AppIconView: View {
     private var pickerButton: some View {
         // PhotosPicker 라벨 클로저는 nonisolated 라 MainActor 모델 값을 밖에서 읽어 넘긴다.
         let preparing = model.phase == .preparing
-        let hasPreview = model.previewImage != nil
+        let hasPreview = model.selection == .photo
         return PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
             HStack(spacing: 6) {
                 if preparing {
@@ -118,7 +117,7 @@ struct AppIconView: View {
     }
 
     /// 「기본 아이콘으로 되돌리기」 텍스트 링크 (#597). 지금이 기본 아이콘이어도 항상 보인다 — 그때는 서버가 409
-    /// `icon_unchanged` 로 알려 준다. 사진 변환 · 업로드 중엔 막는다.
+    /// `icon_unchanged` 를 주고 모델이 「이미 기본 아이콘이에요.」 로 알려 준다. 사진 변환 · 업로드 중엔 막는다.
     private var restoreDefaultLink: some View {
         Button {
             // 같은 사진을 다시 골라도 onChange 가 불리도록 선택을 비운다.

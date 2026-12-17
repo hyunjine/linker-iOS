@@ -8,16 +8,12 @@
 //   release 최신 커밋 → 현재 아이콘과 비교 → blob 1개 → tree (같은 blob 을 바뀌는 경로에) → commit
 //   → 브랜치 `icon/<timestamp>` → PR (base release) → squash 머지 → 브랜치 삭제
 //
-// 기본 아이콘으로 되돌리기 (#597, `?mode=default`): PNG 대신 태그 `DEFAULT_ICON_REF` (v2.0.0) 의 5경로 blob sha 를
-//   GitHub API 로 읽어, 경로마다 자기 원본 blob 을 가리키는 tree 를 만든다 (라이트 · 다크 · 틴트가 서로 다른 이미지).
-//   새 blob 은 만들지 않는다. 그 밖의 제한 · 커밋 trailer · PR · 머지 흐름은 업로드와 같다.
-//
 // 안전장치:
 //   - PNG 시그니처 · IHDR 1024×1024 · 8bit RGB (알파 없음) · tRNS 없음. 아니면 400/413/415.
 //   - 열린 `icon/` PR 이 있거나 최근 30분 안에 release 에 아이콘 커밋이 있으면 409/429.
 //     아이콘 커밋은 경로 히스토리가 아니라 커밋 메시지의 trailer 로 찾는다 (같은 이미지를 올리면 경로가
 //     안 바뀌어 히스토리에 안 잡히던 문제, #594).
-//   - 올린 이미지 (또는 기본 아이콘) 가 5경로 모두의 현재 파일과 같으면 PR 을 만들지 않고 409 `icon_unchanged`.
+//   - 올린 이미지가 5경로 모두의 현재 파일과 같으면 PR 을 만들지 않고 409 `icon_unchanged`.
 //   - 동시에 두 요청이 검사를 통과해도, PR 을 만든 뒤 다시 열린 `icon/` PR 을 보고 번호가 더 낮은 쪽만 남긴다.
 //
 // CI 연동:
@@ -30,15 +26,13 @@
 //   GITHUB_ICON_REPO   — (선택) `owner/repo`. 기본 `hyunjine/linker-iOS`.
 //   SUPABASE_URL · SUPABASE_ANON_KEY — 기본 제공.
 //
-// Request:
-//   업로드     POST (쿼리 없음 또는 `?mode=upload`), body = PNG 바이트 그대로 (Content-Type: image/png), 최대 5MB.
-//   기본 복원  POST `?mode=default`, body 없음 (보내도 무시). PNG 검사를 건너뛴다.
+// Request:  POST, body = PNG 바이트 그대로 (Content-Type: image/png), 최대 5MB.
 // Response:
 //   200 { "pullRequestNumber": n, "pullRequestUrl": "...", "commitSha": "...", "merged": true }
-//   400 · 413 · 415 PNG 규격 위반 · 알 수 없는 mode (`invalid_mode`) / 401 세션 없음 · JWT 무효 / 405 메서드
+//   400 · 413 · 415 PNG 규격 위반 / 401 세션 없음 · JWT 무효 / 405 메서드
 //   409 열린 아이콘 PR 있음 (`icon_pr_pending`) · 지금 아이콘과 같은 이미지 (`icon_unchanged`)
 //   429 최근 30분 안에 교체됨 (`cooldown`)
-//   500 서버 설정 누락 (GITHUB_ICON_TOKEN 등) · 기본 아이콘 ref 에 파일 없음 (`default_icon_missing`) / 502 GitHub API 실패
+//   500 서버 설정 누락 (GITHUB_ICON_TOKEN 등) / 502 GitHub API 실패
 //   실패 본문은 모두 { "error": <코드>, "message": <사용자에게 보여 줄 한국어> }.
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
@@ -50,19 +44,14 @@ import {
   type CommitSummary,
   cooldownRemainingMinutes,
   cooldownSince,
-  DEFAULT_ICON_REF,
-  defaultIconPlan,
   gitBlobSha,
   ICON_BRANCH_PREFIX,
   ICON_COMMIT_TRAILER,
   ICON_DIRECTORIES,
   iconBranchName,
   iconCommitMessage,
-  type IconMode,
-  type IconTreeEntry,
   lastIconUploadAt,
   MAX_UPLOAD_BYTES,
-  parseIconMode,
   toBase64,
 } from "./icon.ts";
 
@@ -196,10 +185,10 @@ async function lastIconUpload(gh: GitHub, now: Date): Promise<Date | null> {
 }
 
 /**
- * 주어진 ref 시점의 아이콘 경로별 blob sha. 디렉터리 목록 (`/contents/<dir>`) 으로 한 번에 읽는다.
+ * 주어진 커밋 시점의 아이콘 경로별 blob sha. 디렉터리 목록 (`/contents/<dir>`) 으로 한 번에 읽는다.
  *
  * @param gh GitHub 호출기.
- * @param ref 기준 커밋 SHA 또는 태그 (기본 아이콘 복원은 ``DEFAULT_ICON_REF``).
+ * @param ref 기준 커밋 SHA.
  * @return 경로 → blob sha (없는 파일은 빠진다).
  */
 async function currentIconShas(gh: GitHub, ref: string): Promise<Map<string, string>> {
@@ -283,66 +272,16 @@ async function mergePull(
 /**
  * 지금 아이콘과 같은 이미지라 교체할 것이 없을 때의 응답 (409 `icon_unchanged`).
  *
- * @param mode 요청 종류. 기본 아이콘 복원이면 "이미 기본 아이콘" 안내.
  * @return JSON Response.
  */
-function unchangedResponse(mode: IconMode): Response {
-  return errorResponse(
-    409,
-    "icon_unchanged",
-    mode === "default" ? "이미 기본 아이콘이에요." : "지금 아이콘과 같은 이미지예요.",
-  );
-}
-
-/**
- * 업로드 PNG 로 바꿀 tree 항목. 모든 경로가 같은 이미지면 빈 배열 — 이때는 blob 도 만들지 않는다.
- *
- * @param gh GitHub 호출기.
- * @param current 경로 → 현재 release blob sha.
- * @param bytes 검사를 통과한 PNG.
- * @return 바꿀 경로 · blob.
- */
-async function uploadTreeEntries(
-  gh: GitHub,
-  current: Map<string, string>,
-  bytes: Uint8Array,
-): Promise<IconTreeEntry[]> {
-  const changed = changedIconPaths(current, await gitBlobSha(bytes));
-  if (changed.length === 0) return [];
-  const { data: blob } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/blobs", {
-    content: toBase64(bytes),
-    encoding: "base64",
-  });
-  return changed.map((path) => ({ path, sha: blob.sha }));
-}
-
-/**
- * 기본 아이콘 (``DEFAULT_ICON_REF``) 으로 되돌릴 tree 항목 (#597). 경로마다 그 ref 의 원본 blob 을 그대로 가리킨다.
- *
- * @param gh GitHub 호출기.
- * @param current 경로 → 현재 release blob sha.
- * @return 바꿀 경로 · blob. 이미 기본 아이콘이면 빈 배열.
- * @throws HttpError(500) 기준 ref 에 아이콘 파일이 없을 때 (태그 삭제 · 경로 변경).
- */
-async function defaultTreeEntries(gh: GitHub, current: Map<string, string>): Promise<IconTreeEntry[]> {
-  const plan = defaultIconPlan(current, await currentIconShas(gh, DEFAULT_ICON_REF));
-  if (!plan.ok) {
-    console.error(`[app-icon] ${DEFAULT_ICON_REF} 에 기본 아이콘 파일이 없음: ${plan.missing.join(", ")}`);
-    throw new HttpError(
-      500,
-      "default_icon_missing",
-      "서버에서 기본 아이콘 파일을 찾지 못했어요. 관리자에게 알려 주세요.",
-    );
-  }
-  return plan.entries;
+function unchangedResponse(): Response {
+  return errorResponse(409, "icon_unchanged", "지금 아이콘과 같은 이미지예요.");
 }
 
 serve(async (req) => {
   if (req.method !== "POST") {
     return errorResponse(405, "method_not_allowed", "POST 만 허용해요.");
   }
-  const mode = parseIconMode(req.url);
-  if (!mode) return errorResponse(400, "invalid_mode", "알 수 없는 요청이에요. 앱을 최신 버전으로 업데이트해 주세요.");
 
   try {
     // 1. 로그인 사용자 확인 (권한: 로그인한 누구나).
@@ -370,25 +309,22 @@ serve(async (req) => {
     }
     const gh = new GitHub(token, Deno.env.get("GITHUB_ICON_REPO")?.trim() || DEFAULT_REPO);
 
-    // 3. 본문 크기 · PNG 규격 (업로드만). 기본 아이콘 복원은 본문을 읽지 않는다.
-    let bytes = new Uint8Array();
-    if (mode === "upload") {
-      const declared = Number(req.headers.get("content-length") ?? "0");
-      if (declared > MAX_UPLOAD_BYTES) {
-        return errorResponse(413, "too_large", "이미지가 너무 커요. 5MB 이하 PNG 만 올릴 수 있어요.");
-      }
-      const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
-      if (contentType && !contentType.startsWith("image/png") && !contentType.startsWith("application/octet-stream")) {
-        return errorResponse(415, "unsupported_media_type", "PNG 이미지만 올릴 수 있어요.");
-      }
-      bytes = new Uint8Array(await req.arrayBuffer());
-      if (bytes.length === 0) return errorResponse(400, "empty_body", "이미지가 비어 있어요.");
-      if (bytes.length > MAX_UPLOAD_BYTES) {
-        return errorResponse(413, "too_large", "이미지가 너무 커요. 5MB 이하 PNG 만 올릴 수 있어요.");
-      }
-      const png = checkIconPng(bytes);
-      if (!png.ok) return errorResponse(400, png.code, png.message);
+    // 3. 본문 크기 · PNG 규격.
+    const declared = Number(req.headers.get("content-length") ?? "0");
+    if (declared > MAX_UPLOAD_BYTES) {
+      return errorResponse(413, "too_large", "이미지가 너무 커요. 5MB 이하 PNG 만 올릴 수 있어요.");
     }
+    const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
+    if (contentType && !contentType.startsWith("image/png") && !contentType.startsWith("application/octet-stream")) {
+      return errorResponse(415, "unsupported_media_type", "PNG 이미지만 올릴 수 있어요.");
+    }
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) return errorResponse(400, "empty_body", "이미지가 비어 있어요.");
+    if (bytes.length > MAX_UPLOAD_BYTES) {
+      return errorResponse(413, "too_large", "이미지가 너무 커요. 5MB 이하 PNG 만 올릴 수 있어요.");
+    }
+    const png = checkIconPng(bytes);
+    if (!png.ok) return errorResponse(400, png.code, png.message);
 
     // 4. 동시 · 연속 교체 제한.
     const pending = await openIconPulls(gh);
@@ -420,20 +356,21 @@ serve(async (req) => {
       `/repos/{repo}/git/commits/${baseSha}`,
     );
 
-    // 지금 아이콘과 같으면 빈 커밋 · 불필요한 빌드가 생기니 거부한다. 일부 경로만 같으면 나머지만 바꾼다.
-    const current = await currentIconShas(gh, baseSha);
-    const entries = mode === "default"
-      ? await defaultTreeEntries(gh, current)
-      : await uploadTreeEntries(gh, current, bytes);
-    if (entries.length === 0) return unchangedResponse(mode);
+    // 지금 아이콘과 같은 이미지면 빈 커밋 · 불필요한 빌드가 생기니 거부한다. 일부 경로만 같으면 나머지만 바꾼다.
+    const changed = changedIconPaths(await currentIconShas(gh, baseSha), await gitBlobSha(bytes));
+    if (changed.length === 0) return unchangedResponse();
 
+    const { data: blob } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/blobs", {
+      content: toBase64(bytes),
+      encoding: "base64",
+    });
     const { data: tree } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/trees", {
       base_tree: baseCommit.tree.sha,
-      tree: entries.map(({ path, sha }) => ({ path, mode: "100644", type: "blob", sha })),
+      tree: changed.map((path) => ({ path, mode: "100644", type: "blob", sha: blob.sha })),
     });
     // 안전망: 위 비교와 별개로 tree 가 그대로면 (예: blob sha 계산 불일치) 역시 거부한다.
-    if (tree.sha === baseCommit.tree.sha) return unchangedResponse(mode);
-    const message = iconCommitMessage(uploaderId, mode);
+    if (tree.sha === baseCommit.tree.sha) return unchangedResponse();
+    const message = iconCommitMessage(uploaderId);
     const { data: commit } = await gh.request<{ sha: string }>("POST", "/repos/{repo}/git/commits", {
       message,
       tree: tree.sha,
@@ -450,20 +387,18 @@ serve(async (req) => {
       base: BASE_BRANCH,
       body: [
         "### 🔗 연결된 이슈",
-        mode === "default" ? "Related #588, #597" : "Related #588",
+        "Related #588",
         "",
         "✨ 주요 작업사항",
         "> 앱 「더보기 → 앱 아이콘 변경」 에서 자동으로 만든 PR 이에요. 함수가 바로 머지해요.",
-        mode === "default"
-          ? `- AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 기본 아이콘 (\`${DEFAULT_ICON_REF}\` 원본) 으로 되돌림 (요청자 \`${uploaderId}\`)`
-          : `- AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 업로드한 1024×1024 PNG 로 교체 (업로더 \`${uploaderId}\`)`,
+        `- AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 업로드한 1024×1024 PNG 로 교체 (업로더 \`${uploaderId}\`)`,
         "- release push 로 Xcode Cloud 가 새 TestFlight 빌드를 만들어요. 새 빌드를 설치하면 모든 사용자의 아이콘이 바뀌어요.",
         "- 승격 PR 이 아니라 Release Check · Release Automation (태그 · GitHub Release) 은 건너뛰어요.",
         "",
         ICON_COMMIT_TRAILER,
       ].join("\n"),
     });
-    console.log(`[app-icon] PR #${pr.number} 생성 mode=${mode} branch=${branch} uploader=${uploaderId}`);
+    console.log(`[app-icon] PR #${pr.number} 생성 branch=${branch} uploader=${uploaderId}`);
 
     // 동시 요청 경합: 열린 아이콘 PR 중 번호가 가장 낮은 것만 남긴다.
     const racing = await openIconPulls(gh);
