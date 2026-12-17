@@ -33,6 +33,12 @@ export const ICON_PATHS: readonly string[] = [
   "iosApp/iosApp/Assets.xcassets/AppLogo.imageset/app-logo-dark.png",
 ];
 
+/**
+ * 「기본 아이콘으로 되돌리기」 (#597) 가 원본으로 삼는 git ref. 이 ref 의 5경로 파일을 경로별로 그대로 가져온다
+ * (라이트 · 다크 · 틴트가 서로 다른 이미지라 blob 하나로 덮지 않는다). 기본 아이콘을 바꾸려면 이 값만 바꾼다.
+ */
+export const DEFAULT_ICON_REF = "v2.0.0";
+
 /** ICON_PATHS 가 들어 있는 디렉터리 (중복 제거). 현재 release 의 blob sha 를 디렉터리 단위로 읽는다. */
 export const ICON_DIRECTORIES: readonly string[] = [
   ...new Set(ICON_PATHS.map((path) => path.slice(0, path.lastIndexOf("/")))),
@@ -129,12 +135,42 @@ export function iconBranchName(now: Date): string {
 }
 
 /**
+ * 요청 종류. `upload` = 올린 PNG 로 교체, `default` = 기본 아이콘 (``DEFAULT_ICON_REF``) 으로 되돌리기 (#597).
+ */
+export type IconMode = "upload" | "default";
+
+/**
+ * 요청 URL 의 `mode` 쿼리로 요청 종류를 정한다. 없거나 `upload` 면 업로드, `default` 면 기본 아이콘 복원.
+ *
+ * @param url 요청 URL.
+ * @return 요청 종류. 알 수 없는 값이면 null (400).
+ */
+export function parseIconMode(url: string): IconMode | null {
+  const mode = new URL(url).searchParams.get("mode");
+  if (mode === null || mode === "" || mode === "upload") return "upload";
+  if (mode === "default") return "default";
+  return null;
+}
+
+/**
  * 아이콘 교체 커밋 메시지. 개인정보를 남기지 않도록 업로더는 user id 만 적는다.
  *
  * @param uploaderId 업로더 auth uid.
+ * @param mode 요청 종류. `default` 면 기본 아이콘 복원 문구.
  * @return 커밋 메시지 (제목 + 빈 줄 + 본문 + trailer).
  */
-export function iconCommitMessage(uploaderId: string): string {
+export function iconCommitMessage(uploaderId: string, mode: IconMode = "upload"): string {
+  if (mode === "default") {
+    return [
+      `[#597] chore: 앱 아이콘을 기본 아이콘으로 되돌림 (요청자 ${uploaderId})`,
+      "",
+      `앱 내 「앱 아이콘 변경 → 기본 아이콘으로 되돌리기」 요청으로 AppIcon (라이트 · 다크 · 틴트) 과 AppLogo 사본을 ` +
+      `${DEFAULT_ICON_REF} 의 원본 파일로 되돌린다.`,
+      "release push 로 Xcode Cloud 가 새 TestFlight 빌드를 만든다.",
+      "",
+      ICON_COMMIT_TRAILER,
+    ].join("\n");
+  }
   return [
     `[#588] chore: 앱 아이콘 교체 (업로더 ${uploaderId})`,
     "",
@@ -232,6 +268,37 @@ export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
  */
 export function changedIconPaths(currentShas: ReadonlyMap<string, string>, newBlobSha: string): string[] {
   return ICON_PATHS.filter((path) => currentShas.get(path) !== newBlobSha);
+}
+
+/** git tree 에 넣을 아이콘 경로 하나 — 이미 저장소에 있는 blob 을 가리킨다. */
+export interface IconTreeEntry {
+  path: string;
+  sha: string;
+}
+
+/** 기본 아이콘 복원 계획. 기준 ref 에 없는 경로가 있으면 실패 (서버 설정 오류). */
+export type DefaultIconPlan =
+  | { ok: true; entries: IconTreeEntry[] }
+  | { ok: false; missing: string[] };
+
+/**
+ * 기본 아이콘으로 되돌릴 때 바꿀 경로와 각 경로의 원본 blob (#597). 경로마다 자기 원본 blob 을 쓴다.
+ * 이미 원본과 같은 경로는 빠진다 — 모두 같으면 빈 배열 (409 `icon_unchanged`).
+ *
+ * @param currentShas 경로 → 현재 release blob sha (파일이 없으면 빠져 있어도 된다).
+ * @param defaultShas 경로 → ``DEFAULT_ICON_REF`` 의 blob sha.
+ * @return 바꿀 경로 · blob (ICON_PATHS 순서). 기준 ref 에 없는 경로가 있으면 `missing`.
+ */
+export function defaultIconPlan(
+  currentShas: ReadonlyMap<string, string>,
+  defaultShas: ReadonlyMap<string, string>,
+): DefaultIconPlan {
+  const missing = ICON_PATHS.filter((path) => !defaultShas.has(path));
+  if (missing.length > 0) return { ok: false, missing };
+  const entries = ICON_PATHS
+    .filter((path) => currentShas.get(path) !== defaultShas.get(path))
+    .map((path) => ({ path, sha: defaultShas.get(path)! }));
+  return { ok: true, entries };
 }
 
 /**

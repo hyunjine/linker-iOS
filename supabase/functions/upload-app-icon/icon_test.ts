@@ -7,6 +7,8 @@ import {
   type CommitSummary,
   cooldownRemainingMinutes,
   cooldownSince,
+  DEFAULT_ICON_REF,
+  defaultIconPlan,
   gitBlobSha,
   ICON_BRANCH_PREFIX,
   ICON_COMMIT_TRAILER,
@@ -16,6 +18,7 @@ import {
   iconCommitMessage,
   isIconUploadCommit,
   lastIconUploadAt,
+  parseIconMode,
   toBase64,
 } from "./icon.ts";
 
@@ -216,4 +219,86 @@ Deno.test("ICON_DIRECTORIES: AppIcon · AppLogo 두 디렉터리", () => {
     "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset",
     "iosApp/iosApp/Assets.xcassets/AppLogo.imageset",
   ]);
+});
+
+// ── 기본 아이콘으로 되돌리기 (#597) ──
+
+/** v2.0.0 의 실제 blob sha — 라이트 · 다크 · 틴트가 서로 다르고, AppLogo 는 라이트 · 다크 사본. */
+const V200 = {
+  light: "20ece0f69ae59905d6687fdcc6984058fb8b5b78",
+  dark: "7dfb78b2b96a980c805f5f766707ebe553c87c0d",
+  tinted: "d477091705fefc753eb118891bfc390c253d7d8e",
+};
+const DEFAULT_SHAS = new Map<string, string>([
+  [ICON_PATHS[0], V200.light],
+  [ICON_PATHS[1], V200.dark],
+  [ICON_PATHS[2], V200.tinted],
+  [ICON_PATHS[3], V200.light],
+  [ICON_PATHS[4], V200.dark],
+]);
+
+Deno.test("DEFAULT_ICON_REF: v2.0.0 태그", () => {
+  assertEquals(DEFAULT_ICON_REF, "v2.0.0");
+});
+
+Deno.test("parseIconMode: 쿼리 없음 · upload 는 업로드, default 는 복원, 그 밖은 null", () => {
+  const base = "https://x.supabase.co/functions/v1/upload-app-icon";
+  assertEquals(parseIconMode(base), "upload");
+  assertEquals(parseIconMode(`${base}?mode=`), "upload");
+  assertEquals(parseIconMode(`${base}?mode=upload`), "upload");
+  assertEquals(parseIconMode(`${base}?mode=default`), "default");
+  assertEquals(parseIconMode(`${base}?mode=DEFAULT`), null);
+  assertEquals(parseIconMode(`${base}?mode=reset`), null);
+});
+
+Deno.test("defaultIconPlan: 경로마다 자기 원본 blob 으로 (업로드 뒤 상태 → 5경로 모두)", () => {
+  const current = new Map(ICON_PATHS.map((p) => [p, "uploaded"]));
+  const plan = defaultIconPlan(current, DEFAULT_SHAS);
+  assertEquals(plan, {
+    ok: true,
+    entries: ICON_PATHS.map((path) => ({ path, sha: DEFAULT_SHAS.get(path)! })),
+  });
+});
+
+Deno.test("defaultIconPlan: 지금 release 처럼 다크 · 틴트만 라이트로 덮여 있으면 그 경로만", () => {
+  // 현재 release: 5경로 모두 v2.0.0 라이트 blob.
+  const current = new Map(ICON_PATHS.map((p) => [p, V200.light]));
+  assertEquals(defaultIconPlan(current, DEFAULT_SHAS), {
+    ok: true,
+    entries: [
+      { path: ICON_PATHS[1], sha: V200.dark },
+      { path: ICON_PATHS[2], sha: V200.tinted },
+      { path: ICON_PATHS[4], sha: V200.dark },
+    ],
+  });
+});
+
+Deno.test("defaultIconPlan: 이미 기본 아이콘이면 빈 배열 (icon_unchanged)", () => {
+  assertEquals(defaultIconPlan(new Map(DEFAULT_SHAS), DEFAULT_SHAS), { ok: true, entries: [] });
+});
+
+Deno.test("defaultIconPlan: 현재 release 에 없는 경로도 되살린다", () => {
+  const current = new Map(DEFAULT_SHAS);
+  current.delete(ICON_PATHS[3]);
+  assertEquals(defaultIconPlan(current, DEFAULT_SHAS), {
+    ok: true,
+    entries: [{ path: ICON_PATHS[3], sha: V200.light }],
+  });
+});
+
+Deno.test("defaultIconPlan: 기준 ref 에 없는 경로가 있으면 missing", () => {
+  const defaults = new Map(DEFAULT_SHAS);
+  defaults.delete(ICON_PATHS[2]);
+  assertEquals(defaultIconPlan(new Map(), defaults), { ok: false, missing: [ICON_PATHS[2]] });
+});
+
+Deno.test("iconCommitMessage: 기본 아이콘 복원도 trailer 가 붙어 쿨다운 · 릴리즈 건너뛰기에 잡힌다", () => {
+  const message = iconCommitMessage("uid-1", "default");
+  const lines = message.split("\n");
+  assertEquals(lines[0], "[#597] chore: 앱 아이콘을 기본 아이콘으로 되돌림 (요청자 uid-1)");
+  assertEquals(lines[2].includes(DEFAULT_ICON_REF), true);
+  assertEquals(lines[lines.length - 1], ICON_COMMIT_TRAILER);
+  assertEquals(isIconUploadCommit(message), true);
+  // 기본값은 업로드 문구 그대로
+  assertEquals(iconCommitMessage("uid-1"), iconCommitMessage("uid-1", "upload"));
 });
