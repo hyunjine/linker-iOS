@@ -24,8 +24,9 @@ LinkerWidget (extension)
 - 위젯이 Supabase 를 직접 조회하지 않는 이유: 위젯 refresh 마다 auth·네트워크 부담이 크고, App Group 파일 read 는
   즉시·오프라인 대응이 된다.
 - 위젯은 자정에 timeline reload 를 요청 (`Timeline(entries:[entry], policy:.after(midnight))`).
-- 홈 화면 위젯 배경 (#529, #556): 디데이 · 오늘 일정 · split · 캘린더 모두 `widgetGlassStyle()` — 틴트 없는
-  흰색 70% (`LinkerColor.widgetGlassBackground`) 위에 어두운 글자. Tinted · Clear 모드에선 시스템이 배경을 걷어낸다.
+- 홈 화면 위젯 배경 (#529, #556, #579): 디데이 · 오늘 일정 · split · 캘린더 · 「우리 사진」 빈 상태 모두
+  `widgetGlassStyle()` — 홈 화면 외관을 따르는 `LinkerColor.widgetGlassBackground`. 라이트는 틴트 없는 흰색 70% +
+  어두운 글자, 다크는 `#1C1C1E` + 밝은 글자. Tinted · Clear 모드에선 시스템이 배경을 걷어낸다.
 - 「우리 사진」 위젯 (#561, `PhotoWidget.swift`, kind `PhotoWidget`): small · medium · large. 사진첩 사진만 글자 없이 꽉 채워
   1시간마다 바꿔 보여준다 (`contentMarginsDisabled`, 사진은 컨텐츠로 그려 Tinted · Clear 모드에서도 흑백으로 남는다).
   풀이 비면 (사진 없음 · 로그아웃 · 커플 없음) 흰 글래스 위에 「사진첩에 사진을 올려보세요」. 탭 → `linker://widget/photos` (사진첩).

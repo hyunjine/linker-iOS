@@ -97,6 +97,35 @@ Outlook 재택 미러 주기 동기화 (#420). pg_cron (`send-outlook-sync-push`
 - `OUTLOOK_SYNC_PUSH_SECRET` — cron → 함수 인증용. 같은 값을 Vault 에도 저장:
   `select vault.create_secret('<값>', 'outlook_sync_push_secret');`
 
+## upload-app-icon
+
+앱 「더보기 → 앱 아이콘 변경」 (#588) 이 호출한다. 로그인한 누구나 1024×1024 PNG 를 올리면 저장소의
+AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 그 이미지로 바꾸는 PR 을 `release` 에 만들고 바로 squash 머지한다.
+release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 흐름은 `docs/release.md` 「앱 아이콘 교체」.
+
+- Request: `POST`, body = PNG 바이트 (`Content-Type: image/png`, 최대 5MB). JWT 필수 (기본 verify_jwt + 함수 안 `getUser`).
+- 라이트 한 장 정책 (#604): 앱은 라이트 아이콘 한 장만 쓴다 — 5경로는 늘 같은 이미지.
+- 기본 아이콘으로 되돌리기 (#597 · #604): 별도 모드 없음. 앱이 번들 원본 `iosApp/iosApp/Resources/DefaultAppIcon.png`
+  를 바이트 그대로 이 엔드포인트에 올린다. 이미 기본 아이콘이면 아래 「같은 이미지 거부」 로 409 `icon_unchanged` 가 오고,
+  앱이 「이미 기본 아이콘이에요.」 로 바꿔 보여 준다. 디자인 아이콘 교체는 `scripts/set-default-icon.sh <png>` 로만 한다
+  (5경로 + 번들 원본을 함께 교체, 같은 PNG 규격 검사). 자세한 내용은 `docs/release.md` 「디자인 아이콘 교체」.
+- Response (200): `{ "pullRequestNumber", "pullRequestUrl", "commitSha", "merged": true }`
+- 실패: `{ "error": <코드>, "message": <한국어 안내> }` — 400 (PNG 규격 위반: `not_png` · `invalid_size` · `has_alpha` ·
+  `invalid_png`) · 401 · 409 (`icon_pr_pending` · `icon_unchanged`) · 413 · 415 · 429 (`cooldown`, 30분) ·
+  500 (`github_token_missing` 등) · 502.
+- 30분 제한: `release` 의 최근 30분 커밋 (`/commits?sha=release&since=`) 중 메시지에 `Linker-App-Icon-Upload: true`
+  trailer 가 있는 마지막 커밋 시각 기준. 아이콘 경로 히스토리는 쓰지 않는다 — 같은 이미지를 올리면 경로가 안 바뀌어
+  커밋이 잡히지 않는다 (#594).
+- 같은 이미지 거부: 업로드 이미지의 git blob sha 를 `release` 의 5경로 현재 blob sha 와 비교해 모두 같으면 PR 을 만들지
+  않고 409 `icon_unchanged` ("지금 아이콘과 같은 이미지예요."). 일부만 같으면 다른 경로만 바꾼다.
+- 테스트: `deno test supabase/functions/upload-app-icon/`
+
+### 필요한 Secrets
+
+- `GITHUB_ICON_TOKEN` — fine-grained PAT. 대상 저장소 하나 · Contents Read and write · Pull requests Read and write.
+- `GITHUB_ICON_REPO` — (선택) `owner/repo`. 기본 `hyunjine/linker-iOS`.
+- `SUPABASE_URL` · `SUPABASE_ANON_KEY` — 기본 제공
+
 ## _shared/fcm.ts
 
 FCM HTTP v1 발송 공용 모듈 (#178). 푸시를 보내는 5개 함수가 import 한다 — 함수가 아니라 단독 배포되지 않는다.

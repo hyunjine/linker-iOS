@@ -1,0 +1,22 @@
+# GitHub 자동 생성 릴리즈 노트의 분류 (#586).
+# `.github/workflows/release.yml` 이 GitHub Release 본문의 `## [X.Y.Z · 개발자 노트]` 아래를 이 설정으로 만든다.
+# 이전 게시 릴리즈 이후 머지된 PR 을 라벨 (이슈 템플릿이 붙이는 프로젝트 라벨) 별로 묶는다.
+# 섹션 제목은 `### …` 로 렌더된다 — `## [` 로 시작하지 않아 앱의 사용자 노트 자르기 규칙과 부딪히지 않는다.
+changelog:
+  categories:
+    - title: 신규 기능
+      labels:
+        - "💻 Feat"
+    - title: 버그 수정
+      labels:
+        - "🛠️ Fix"
+        - "🔥 Bug"
+    - title: 개선
+      labels:
+        - "🪄 Refactor"
+    - title: 설정
+      labels:
+        - "⚙️ Setting"
+    - title: 기타
+      labels:
+        - "*"

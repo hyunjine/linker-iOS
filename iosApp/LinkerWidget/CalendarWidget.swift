@@ -53,8 +53,8 @@ struct CalendarWidget: Widget {
             CalendarView(entry: entry)
                 // 탭 → 앱의 오늘 날짜 상세 (#456, 앱 DeepLink).
                 .widgetURL(URL(string: "linker://widget/calendar"))
-                // 흰색 70% 글래스 배경 (#529, #556). #305 의 material 비침 문제는 불투명한
-                // 흰 면(70%)으로 해소 — 배경화면은 30% 만 비친다.
+                // 글래스 배경 (#529, #556) — 라이트 흰색 70% · 다크 `#1C1C1E` (#579). #305 의 material
+                // 비침 문제는 material 대신 단색 면으로 해소.
                 .widgetGlassStyle()
         }
         .configurationDisplayName("달력 · 할 일 · 일정")
@@ -153,7 +153,7 @@ private struct MiniCalendarView: View {
         }
     }
 
-    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조 (흰 글래스 대비용 진한 톤, #556).
+    /// 일 ~ 토 헤더. 일요일 빨강, 토요일 파랑 강조 (라이트 · 다크 글래스 각각 대비를 맞춘 동적 색, #556 · #579).
     private var weekdayHeader: some View {
         let names = ["일", "월", "화", "수", "목", "금", "토"]
         return HStack(spacing: 0) {
@@ -245,7 +245,7 @@ private struct MiniCalendarView: View {
     }
 
     /// 셀 번호 컬러. 오늘(블루 원 위) → 흰색 (Tinted · Clear 에선 기본톤). 그 외에는
-    /// 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤. 빨강 · 파랑은 흰 글래스 대비를 위한 진한 톤 (#556).
+    /// 공휴일·일요일=빨강, 토요일=파랑, 평일=기본톤. 빨강 · 파랑은 라이트 진한 톤 · 다크 밝은 톤 동적 색 (#556, #579).
     /// 다른 달로 넘어간 셀은 원본 톤을 유지하면서 opacity 로 페이드 (요일 컬러도 눈에 띄지 않게).
     private func dayColor(inMonth: Bool, isToday: Bool, weekday: Int, isHoliday: Bool) -> Color {
         if isToday { return isFullColor ? LinkerColor.widgetGlassTodayText : .primary }

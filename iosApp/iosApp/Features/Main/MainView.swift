@@ -324,27 +324,15 @@ private struct OverflowChip: View {
     let count: Int
 
     var body: some View {
-        ChipText(
-            text: "+\(count)",
-            background: LinkerColor.chipSeasonBg,
-            foreground: LinkerColor.chipSeasonText,
-            alignment: .center
-        )
+        ChipText(text: "+\(count)", background: LinkerColor.chipSeasonBg, foreground: LinkerColor.chipSeasonText)
     }
 }
 
-/// chip 공통 — 셀 폭을 채우고 한 줄 말줄임. 일정 chip 은 왼쪽 정렬 (#573), "+N" 만 가운데.
-///
-/// - Parameters:
-///   - text: chip 에 그릴 문구.
-///   - background: chip 배경색.
-///   - foreground: 글자색.
-///   - alignment: 셀 폭 안에서 글자 정렬. 기본은 왼쪽.
+/// chip 공통 — 셀 폭을 채우고 가운데 정렬, 한 줄 말줄임.
 private struct ChipText: View {
     let text: String
     let background: Color
     let foreground: Color
-    var alignment: Alignment = .leading
 
     var body: some View {
         Text(text)
@@ -354,7 +342,7 @@ private struct ChipText: View {
             .truncationMode(.tail)
             .padding(.horizontal, 2)
             .padding(.vertical, 1)
-            .frame(maxWidth: .infinity, alignment: alignment)
+            .frame(maxWidth: .infinity)
             .background(background, in: .rect(cornerRadius: 3))
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 더보기 화면 (#385 · Figma 4401:80455). Kotlin `MoreScreen` 이식. 드로어에서 뺀 부가 항목을 모은다.
 ///
-/// - 앱 정보: 릴리즈 노트 `›` · 현재 버전 · 최신 버전 (+ 상태 안내)
+/// - 앱 정보: 릴리즈 노트 `›` · 현재 버전 · 최신 버전 (+ 상태 안내) · 앱 아이콘 변경 `›` (#588)
 /// - 캘린더 연동: Outlook 연결 (``OutlookSettingsSection``, #455)
 /// - 계정: 로그아웃 — 확인 알림 (Figma 4407:80805) 후 실행
 ///
@@ -30,6 +30,8 @@ struct MoreView: View {
                         MoreRow("현재 버전") { MoreValueText(text: "v\(model.currentVersion)") }
                         MoreCardDivider()
                         MoreRow("최신 버전") { latestValue }
+                        MoreCardDivider()
+                        MoreRow("앱 아이콘 변경", action: { router.push(.appIcon) }) { MoreChevron() }
                     }
                     versionHint
                 }

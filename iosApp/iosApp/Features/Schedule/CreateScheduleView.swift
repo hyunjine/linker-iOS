@@ -116,6 +116,7 @@ struct CreateScheduleView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                         }
+                        .dismissesKeyboardOnTap()
                         .disabled(!canEdit)
                     }
                 }
@@ -159,7 +160,7 @@ struct CreateScheduleView: View {
                         }
                     }
                 }
-                .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                .dismissesKeyboardOnTap()
                 .disabled(!canEdit)
 
                 // 반복 (#504): iOS 캘린더처럼 메뉴 피커 → 반복이 있으면 (매주는 요일 ·) 종료 날짜 행이 붙는다.
@@ -179,11 +180,11 @@ struct CreateScheduleView: View {
                             }
                         }
                     }
-                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                    .dismissesKeyboardOnTap()
                     .disabled(!canEdit)
                 }
 
-                // 알림 (#251): 시간 있는 일정은 시작 몇 분 전, 종일 · 할 일은 하루 중 시각. 할 일은 「알림 없음」 도 고른다 (#562).
+                // 알림 (#251): 시간 있는 일정은 시작 몇 분 전, 종일 · 할 일은 하루 중 시각. 할 일은 토글로 끌 수 있다 (#562 · #578).
                 FormSection(label: "알림") {
                     FormCard {
                         if model.draft.showsTimeRows {
@@ -191,9 +192,9 @@ struct CreateScheduleView: View {
                                 FormMenuPicker("알림", options: ReminderOffset.allCases, selection: reminderOffsetBinding) { $0.label }
                             }
                         } else if model.draft.type == .task {
-                            // 할 일 (#562): 「알림 없음」 메뉴 → 켜져 있으면 알림 시각 행이 붙는다.
+                            // 할 일 (#578): 「알림」 토글 → 켜져 있으면 알림 시각 행이 붙는다. 꺼도 시각은 draft 에 남는다.
                             FormPickerRow(label: "알림") {
-                                FormMenuPicker("알림", options: TaskReminderMode.allCases, selection: taskReminderBinding) { $0.label }
+                                AppSwitch(isOn: $model.draft.reminderEnabled, accessibilityLabel: "알림")
                             }
                             if model.draft.reminderEnabled {
                                 FormDivider()
@@ -207,7 +208,7 @@ struct CreateScheduleView: View {
                             }
                         }
                     }
-                    .simultaneousGesture(TapGesture().onEnded { titleFocused = false })
+                    .dismissesKeyboardOnTap()
                     .disabled(!canEdit)
                 }
 
@@ -229,11 +230,16 @@ struct CreateScheduleView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 28)
-            // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486).
-            .absorbsStrayTaps()
+            // 카드 사이 여백 탭이 근처 반복 · 알림 행으로 넘어가지 않게 (#486). 여백 탭은 키보드도 내린다.
+            .absorbsStrayTaps(onTap: Keyboard.dismiss)
         }
+        // 내용 아래 남는 배경을 탭해도 키보드를 내린다.
+        .absorbsStrayTaps(onTap: Keyboard.dismiss)
         .scrollsToTopOnTitleTap()
         .scrollDismissesKeyboard(.interactively)
+        // 세그먼트는 UIKit 컨트롤이 터치를 직접 받아 탭 제스처가 안 닿는다 — 선택이 바뀌면 키보드를 내린다.
+        .onChange(of: model.draft.type) { Keyboard.dismiss() }
+        .onChange(of: model.draft.owner) { Keyboard.dismiss() }
         // 종일 일정을 시간 일정으로 바꾸면 비어 있던 시각을 채운다 — 피커가 보여 주는 값이 저장되도록 (#472).
         .onChange(of: model.draft.showsTimeRows, initial: true) { _, shows in
             if shows { model.draft.fillMissingTimes() }
@@ -378,14 +384,6 @@ struct CreateScheduleView: View {
         Binding(
             get: { model.draft.reminderOffset },
             set: { model.draft.selectReminder($0) }
-        )
-    }
-
-    /// 할 일의 알림 (알림 없음 · 시각 지정) 메뉴 바인딩 (#562).
-    private var taskReminderBinding: Binding<TaskReminderMode> {
-        Binding(
-            get: { model.draft.taskReminderMode },
-            set: { model.draft.selectTaskReminder($0) }
         )
     }
 }

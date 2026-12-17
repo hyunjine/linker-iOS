@@ -89,6 +89,8 @@ struct GlassCircleButton: View {
     let accessibilityLabel: String
     /// 원 지름.
     var diameter: CGFloat = 44
+    /// 글리프 색. 어두운 배경 (전체화면 사진 등) 위에서는 밝은 색을 넘긴다.
+    var glyphColor: Color = LinkerColor.textPrimary
     /// 탭 콜백.
     let action: () -> Void
 
@@ -96,7 +98,7 @@ struct GlassCircleButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: diameter * 0.4, weight: .semibold))
-                .foregroundStyle(LinkerColor.textPrimary)
+                .foregroundStyle(glyphColor)
                 // .glass 버튼 기본 패딩을 빼고 지름을 정확히 맞춘다.
                 .frame(width: diameter - 14, height: diameter - 14)
         }
