@@ -116,6 +116,14 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
    Release Check 는 `icon/` PR 을 건너뛰고, Release Automation 은 trailer (또는 `icon/` PR) 를 보고 태그 ·
    GitHub Release 를 만들지 않는다.
 
+### 기본 아이콘으로 되돌리기 (#597)
+
+같은 화면의 「기본 아이콘으로 되돌리기」 링크를 고르고 업로드하면 앱이 `POST upload-app-icon?mode=default` (본문 없음)
+를 부른다. 함수는 PNG 대신 태그 `v2.0.0` (`icon.ts` 의 `DEFAULT_ICON_REF`) 의 5경로 blob 을 GitHub API 로 읽어,
+경로마다 자기 원본 blob 을 가리키는 커밋을 만든다 — 기본 아이콘은 라이트 · 다크 · 틴트가 서로 다른 이미지라 한 장으로
+덮지 않는다. 제한 (열린 PR · 30분 · 이미 기본 아이콘이면 409 `icon_unchanged`) · trailer · 브랜치 · PR · 머지 흐름은 위와
+같다. 기본 아이콘을 바꾸려면 `DEFAULT_ICON_REF` 와 앱의 미리보기 에셋 `DefaultAppIcon.imageset` 을 함께 바꾼다.
+
 - 함수 Secret: `GITHUB_ICON_TOKEN` (fine-grained PAT, 이 저장소만 · Contents RW · Pull requests RW).
   없으면 함수가 500 `github_token_missing` 을 돌려준다. 저장소를 바꾸려면 `GITHUB_ICON_REPO` (`owner/repo`).
 - 아이콘 커밋은 `release` 에만 생긴다. 다음 `develop/vX.Y.Z` 는 `release` 에서 갈라지므로 자연히 이어받는다.

@@ -104,10 +104,15 @@ AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 그 이미지로 �
 release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 흐름은 `docs/release.md` 「앱 아이콘 교체」.
 
 - Request: `POST`, body = PNG 바이트 (`Content-Type: image/png`, 최대 5MB). JWT 필수 (기본 verify_jwt + 함수 안 `getUser`).
+- 기본 아이콘으로 되돌리기 (#597): `POST ?mode=default`, 본문 없음 (보내도 무시 · PNG 검사 생략). 태그 `v2.0.0`
+  (`DEFAULT_ICON_REF`) 의 5경로 blob sha 를 `/contents/<dir>?ref=v2.0.0` 로 읽어 경로마다 자기 원본 blob 으로 되돌린다
+  (라이트 · 다크 · 틴트가 서로 다름, 새 blob 생성 없음). 제한 · trailer · PR · 머지 흐름은 업로드와 같고, 이미 기본 아이콘이면
+  409 `icon_unchanged` ("이미 기본 아이콘이에요."). `mode` 가 `upload` · `default` 가 아니면 400 `invalid_mode`, 기준 ref 에
+  아이콘 파일이 없으면 500 `default_icon_missing`.
 - Response (200): `{ "pullRequestNumber", "pullRequestUrl", "commitSha", "merged": true }`
 - 실패: `{ "error": <코드>, "message": <한국어 안내> }` — 400 (PNG 규격 위반: `not_png` · `invalid_size` · `has_alpha` ·
-  `invalid_png`) · 401 · 409 (`icon_pr_pending` · `icon_unchanged`) · 413 · 415 · 429 (`cooldown`, 30분) ·
-  500 (`github_token_missing` 등) · 502.
+  `invalid_png` · `invalid_mode`) · 401 · 409 (`icon_pr_pending` · `icon_unchanged`) · 413 · 415 · 429 (`cooldown`, 30분) ·
+  500 (`github_token_missing` · `default_icon_missing` 등) · 502.
 - 30분 제한: `release` 의 최근 30분 커밋 (`/commits?sha=release&since=`) 중 메시지에 `Linker-App-Icon-Upload: true`
   trailer 가 있는 마지막 커밋 시각 기준. 아이콘 경로 히스토리는 쓰지 않는다 — 같은 이미지를 올리면 경로가 안 바뀌어
   커밋이 잡히지 않는다 (#594).
