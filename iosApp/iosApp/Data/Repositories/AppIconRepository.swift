@@ -1,13 +1,32 @@
 import Foundation
 import Supabase
 
-/// 앱 아이콘 교체 업로드 (#588). Edge Function `upload-app-icon` 호출.
+/// 앱 아이콘 교체 요청 (#588 · #597). ``AppIconModel`` 이 쓰는 경계 — 테스트에서 가짜로 바꿔 끼운다.
+protocol AppIconUploading: Sendable {
+    /// 1024×1024 불투명 PNG 로 아이콘을 교체한다.
+    ///
+    /// - Parameter png: 업로드용 PNG 바이트.
+    /// - Returns: 머지된 PR 정보.
+    /// - Throws: 서버 실패는 ``AppIconRepository/UploadError``, 네트워크 오류는 그대로.
+    func upload(png: Data) async throws -> AppIconRepository.UploadResult
+
+    /// 아이콘을 기본 아이콘 (v2.0.0 원본) 으로 되돌린다.
+    ///
+    /// - Returns: 머지된 PR 정보.
+    /// - Throws: 서버 실패는 ``AppIconRepository/UploadError``, 네트워크 오류는 그대로.
+    func restoreDefault() async throws -> AppIconRepository.UploadResult
+}
+
+/// 앱 아이콘 교체 업로드 (#588) · 기본 아이콘 복원 (#597). Edge Function `upload-app-icon` 호출.
 ///
-/// 함수가 PNG 를 검사한 뒤 저장소의 AppIcon 을 바꾸는 PR 을 `release` 에 만들고 바로 머지한다.
-/// release push 로 Xcode Cloud 가 새 TestFlight 빌드를 만들고, 그 빌드부터 모든 사용자의 아이콘이 바뀐다.
-struct AppIconRepository: Sendable {
+/// 함수가 PNG 를 검사한 뒤 (복원은 태그 v2.0.0 의 원본 파일로) 저장소의 AppIcon 을 바꾸는 PR 을 `release` 에 만들고
+/// 바로 머지한다. release push 로 Xcode Cloud 가 새 TestFlight 빌드를 만들고, 그 빌드부터 모든 사용자의 아이콘이 바뀐다.
+struct AppIconRepository: AppIconUploading {
 
     private static let functionName = "upload-app-icon"
+
+    /// 기본 아이콘 복원 요청 쿼리 — `POST ?mode=default`, 본문 없음.
+    static let restoreDefaultQuery = [URLQueryItem(name: "mode", value: "default")]
 
     /// 함수가 GitHub API 를 여러 번 부르고 머지까지 기다려 일반 요청보다 오래 걸린다.
     private static let timeout: TimeInterval = 60
@@ -45,15 +64,34 @@ struct AppIconRepository: Sendable {
     /// - Returns: 머지된 PR 정보.
     /// - Throws: 함수가 4xx · 5xx 를 돌려주면 ``UploadError`` (서버 메시지 포함), 네트워크 오류는 그대로.
     func upload(png: Data) async throws -> UploadResult {
+        try await invoke(FunctionInvokeOptions(
+            headers: ["Content-Type": "image/png"],
+            body: png,
+            timeoutInterval: Self.timeout
+        ))
+    }
+
+    /// 기본 아이콘 (태그 v2.0.0 의 라이트 · 다크 · 틴트 원본) 으로 되돌리는 PR 을 만들고 머지한다 (#597).
+    /// 업로드와 같은 제한 (진행 중 PR · 30분 · 이미 기본 아이콘이면 409 `icon_unchanged`) 을 받는다.
+    ///
+    /// - Returns: 머지된 PR 정보.
+    /// - Throws: 함수가 4xx · 5xx 를 돌려주면 ``UploadError`` (서버 메시지 포함), 네트워크 오류는 그대로.
+    func restoreDefault() async throws -> UploadResult {
+        try await invoke(FunctionInvokeOptions(
+            method: .post,
+            query: Self.restoreDefaultQuery,
+            timeoutInterval: Self.timeout
+        ))
+    }
+
+    /// 함수를 호출하고 실패 본문을 ``UploadError`` 로 바꾼다.
+    ///
+    /// - Parameter options: 호출 옵션 (본문 · 쿼리).
+    /// - Returns: 머지된 PR 정보.
+    /// - Throws: ``UploadError`` 또는 네트워크 오류.
+    private func invoke(_ options: FunctionInvokeOptions) async throws -> UploadResult {
         do {
-            return try await client.functions.invoke(
-                Self.functionName,
-                options: FunctionInvokeOptions(
-                    headers: ["Content-Type": "image/png"],
-                    body: png,
-                    timeoutInterval: Self.timeout
-                )
-            )
+            return try await client.functions.invoke(Self.functionName, options: options)
         } catch let FunctionsError.httpError(code, data) {
             throw Self.uploadError(status: code, body: data)
         }
