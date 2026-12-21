@@ -30,7 +30,8 @@ struct CreateScheduleView: View {
             .background(LinkerColor.surfaceGray)
             .linkerNavigationBar(title: navigationTitle, trailing: saveAction)
             .task { await model.load() }
-                        .appAlert(
+            .task { await autofocusTitleIfCreating() }
+            .appAlert(
                 "이 반복 스케줄을 어떻게 저장할까요?",
                 isPresented: $saveScopeAlert,
                 message: "변경사항을 어디까지 적용할지 선택하세요.",
@@ -286,11 +287,22 @@ struct CreateScheduleView: View {
         }
     }
 
+    /// 신규 일정이면 push 전환이 끝난 뒤 제목 칸에 포커스를 준다 (#607). 수정 화면은 건드리지 않는다.
+    /// 전환 도중 키보드가 올라오면 애니메이션이 끊기므로 ``titleAutofocusDelay`` 만큼 기다린다.
+    private func autofocusTitleIfCreating() async {
+        guard !model.editing else { return }
+        do { try await Task.sleep(for: Self.titleAutofocusDelay) } catch { return }
+        titleFocused = true
+    }
+
     /// 저장 · 삭제 완료 → 메인 캘린더 재조회 후 닫기.
     private func finish() {
         mainModel?.refreshSchedules()
         router.pop()
     }
+
+    /// 신규 진입 시 제목 자동 포커스 지연 — push 전환 (~0.35초) 이 끝난 뒤 키보드가 올라오도록 (#607).
+    private static let titleAutofocusDelay: Duration = .milliseconds(450)
 
     // MARK: - 날짜 · 시각 바인딩 (#472)
 
