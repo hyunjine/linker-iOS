@@ -21,10 +21,15 @@
 //   - release.yml 은 커밋 메시지의 `Linker-App-Icon-Upload: true` trailer (또는 `icon/` PR) 를 보고 태그 ·
 //     GitHub Release 생성을 건너뛴다.
 //
+// 배포 알림 (#611):
+//   - 머지 뒤 `public.app_icon_broadcasts` 에 머지 커밋을 대기 row 로 남긴다. 아이콘 빌드는 버전 이름이 같아
+//     버전 알림이 나가지 않으므로, TestFlight 처리 완료 웹훅 (asc-webhook → broadcast-release-note) 이
+//     이 대기 row 를 보고 아이콘 교체 알림을 보낸다. 기록 실패는 로그만 — 아이콘 교체 자체는 이미 끝났다.
+//
 // 필요한 Supabase Secrets:
 //   GITHUB_ICON_TOKEN  — fine-grained PAT. 대상 저장소 하나 · Contents RW · Pull requests RW.
 //   GITHUB_ICON_REPO   — (선택) `owner/repo`. 기본 `hyunjine/linker-iOS`.
-//   SUPABASE_URL · SUPABASE_ANON_KEY — 기본 제공.
+//   SUPABASE_URL · SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY — 기본 제공.
 //
 // Request:  POST, body = PNG 바이트 그대로 (Content-Type: image/png), 최대 5MB.
 // Response:
@@ -59,6 +64,9 @@ const DEFAULT_REPO = "hyunjine/linker-iOS";
 const GITHUB_API = "https://api.github.com";
 /** 아이콘 PR 에 붙일 라벨. 없으면 조용히 넘어간다. */
 const ICON_PR_LABEL = "⚙️ Setting";
+
+/** 아이콘 업로드 대기 · 빌드별 알림 감사 테이블 (#611). */
+const ICON_BROADCAST_TABLE = "app_icon_broadcasts";
 
 /** 사용자에게 메시지를 보여 주는 실패. 핸들러가 그대로 JSON 응답으로 바꾼다. */
 class HttpError extends Error {
@@ -270,6 +278,28 @@ async function mergePull(
 }
 
 /**
+ * 머지된 아이콘 업로드를 배포 알림 대기 row 로 남긴다 (#611). 실패는 로그만 남기고 삼킨다 —
+ * 아이콘 교체는 이미 release 에 들어갔으니 응답을 실패로 바꾸지 않는다 (알림 한 번만 빠진다).
+ *
+ * @param commitSha release 에 들어간 squash 머지 커밋.
+ * @param pullRequestNumber 아이콘 PR 번호.
+ * @param uploaderId 올린 사용자 auth uid.
+ */
+async function recordIconUpload(commitSha: string, pullRequestNumber: number, uploaderId: string): Promise<void> {
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { error } = await admin.from(ICON_BROADCAST_TABLE).insert({
+      commit_sha: commitSha,
+      pull_request_number: pullRequestNumber,
+      uploaded_by: uploaderId,
+    });
+    if (error) console.error(`[app-icon] 알림 대기 기록 실패 commit=${commitSha} ${error.message}`);
+  } catch (e) {
+    console.error(`[app-icon] 알림 대기 기록 예외 commit=${commitSha}`, e);
+  }
+}
+
+/**
  * 지금 아이콘과 같은 이미지라 교체할 것이 없을 때의 응답 (409 `icon_unchanged`).
  *
  * @return JSON Response.
@@ -425,6 +455,7 @@ serve(async (req) => {
       throw new HttpError(502, "merge_failed", "아이콘 PR 을 머지하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
     }
     await deleteBranch(gh, branch);
+    await recordIconUpload(mergeSha, pr.number, uploaderId);
 
     console.log(`[app-icon] 완료 PR #${pr.number} merge=${mergeSha} uploader=${uploaderId}`);
     return jsonResponse(200, {
