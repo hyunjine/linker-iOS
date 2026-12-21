@@ -19,6 +19,15 @@
 //   - 각 stage 진입 · 종료마다 `[release-note][STAGE] …` prefix 로그 → Supabase Logs Explorer 에서
 //     stage 별 필터가 그대로 통한다.
 //
+// 앱 아이콘 교체 빌드 (#611):
+//   - 아이콘 교체 (`upload-app-icon`) 빌드는 버전 이름이 같아 위 version PK 에 막혀 알림이 없었다.
+//   - asc-webhook 이 `buildUploadId` 를 함께 넘기고, 버전 알림이 이미 끝난 버전이면 `app_icon_broadcasts` 에서
+//     대기 중인 (아직 빌드에 연결 안 된 · 24시간 이내) 아이콘 업로드를 이 빌드로 가져간다 (build_upload_id 기록).
+//     가져간 게 있으면 "🎨 앱 아이콘이 바뀌었어요" push 를 보내고, 없으면 기존처럼 IDEMPOTENT_SKIP.
+//   - 중복 방지는 빌드 단위 — 같은 buildUploadId 로 이미 완료된 row 가 있으면 재발송하지 않는다.
+//     완료 전 (도중 실패) 이면 재시도로 보고 다시 보낸다 (release_broadcasts 와 같은 정책).
+//   - 판정 로직은 `rebuild.ts` (테스트: `deno test supabase/functions/broadcast-release-note/`).
+//
 // 필요한 Supabase Secrets:
 //   FCM_PROJECT_ID              — Firebase 프로젝트 ID
 //   FCM_SERVICE_ACCOUNT_JSON    — Firebase Admin 서비스 계정 JSON (문자열)
@@ -27,21 +36,39 @@
 //   SUPABASE_SERVICE_ROLE_KEY   — 감사 테이블 · user_devices 접근용 (플랫폼 자동 주입)
 //
 // Request body:
-//   { "version": string, "source"?: "workflow" | "manual" | "asc-webhook" }   // 예: "1.4.2"
+//   { "version": string, "source"?: "workflow" | "manual" | "asc-webhook",   // 예: "1.4.2"
+//     "buildUploadId"?: string, "buildNumber"?: string }                   // asc-webhook 만 (#611)
 //
 // Response:
 //   200 { requestId, version, sent, failed, devicesTotal, alreadyBroadcasted, errors[] }
+//       아이콘 교체 빌드면 `kind: "app_icon"` · `buildUploadId` 가 더 붙는다.
 //   400 유효성 실패 (invalid_json · invalid_version)
 //   401 secret 헤더 없음/불일치
 //   500 예기치 못한 서버 오류 (secret env 미설정 · DB 예외 등)
 
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type DeviceRow, type FcmContext, fcmContextFromEnv, selectDevices, sendToDevice } from "../_shared/fcm.ts";
+import {
+  ICON_HISTORY_BODY,
+  ICON_HISTORY_TITLE,
+  ICON_PUSH_BODY,
+  ICON_PUSH_TITLE,
+  type IconBroadcastRow,
+  iconDedupeKey,
+  iconPendingSince,
+  iconPushData,
+  isMissingTable,
+  rebuildAction,
+} from "./rebuild.ts";
 
 interface RequestBody {
   version?: string;
   source?: BroadcastSource;
+  /** ASC buildUpload id (asc-webhook 만). 아이콘 교체 빌드의 중복 방지 키 (#611). */
+  buildUploadId?: string;
+  /** 빌드 번호 (CFBundleVersion). 기록 · 로그용. */
+  buildNumber?: string;
 }
 
 type BroadcastSource = "workflow" | "manual" | "asc-webhook";
@@ -66,6 +93,12 @@ interface AuditRow {
 
 const NOTIFICATION_TITLE = "🚨긴급🚨";
 const AUDIT_TABLE = "release_broadcasts";
+
+/** 스키마 타입 없이 쓰는 service role 클라이언트 (send-photo-push 와 같은 방식). */
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, "public", any>;
+/** 아이콘 교체 업로드 · 빌드별 알림 감사 테이블 (#611). */
+const ICON_TABLE = "app_icon_broadcasts";
 
 // 짧은 stage 별 prefix 로그. Supabase Logs Explorer 에서 `[release-note][STAGE]` grep 이 통한다.
 function stageLog(rid: string, stage: string, msg = "") {
@@ -101,17 +134,17 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 /**
- * 릴리즈 노트 push 메시지 (대상 필드 제외). 대상 (`fid` | `token`) 은 `sendToDevice` 가 채운다.
+ * 배포 알림 push 메시지 (대상 필드 제외). 대상 (`fid` | `token`) 은 `sendToDevice` 가 채운다.
  *
  * @param title 알림 제목.
  * @param body 알림 본문.
- * @param version 배포 버전 (data payload 로 클라이언트에 전달).
+ * @param data 클라이언트에 넘길 data payload (`reason` · `version` …).
  * @return FCM v1 `Message` 본문.
  */
-function releaseNoteMessage(title: string, body: string, version: string): Record<string, unknown> {
+function broadcastMessage(title: string, body: string, data: Record<string, string>): Record<string, unknown> {
   return {
     notification: { title, body },
-    data: { reason: "release_note", version },
+    data,
     apns: {
       payload: {
         aps: { sound: "default", "content-available": 1 },
@@ -152,7 +185,7 @@ interface NotificationRecord {
  * @param record 기록할 내용.
  */
 async function recordNotifications(
-  supabase: ReturnType<typeof createClient>,
+  supabase: Db,
   userIds: string[],
   record: NotificationRecord,
 ): Promise<void> {
@@ -178,6 +211,259 @@ async function recordNotifications(
   } catch (e) {
     console.error(`[notifications] 기록 예외 kind=${record.kind}`, e);
   }
+}
+
+/** 전체 기기 발송 결과. */
+interface SendSummary {
+  devicesTotal: number;
+  sent: number;
+  failed: number;
+  errors: SendError[];
+}
+
+/**
+ * 전체 user_devices 에 같은 메시지를 병렬 발송한다. 기기별 실패는 throw 하지 않고 errors[] 에 쌓는다.
+ * 기기 조회 · FCM access token 발급 실패는 throw — 호출부가 감사 row 를 미완료로 남겨 재시도 여지를 둔다.
+ *
+ * @param supabase service role 클라이언트.
+ * @param rid 요청 id (로그 상관용).
+ * @param message 대상 필드를 뺀 FCM `Message`.
+ * @return 발송 집계. 기기가 없으면 FCM 토큰도 받지 않고 0 건으로 돌려준다.
+ */
+async function sendToAllDevices(
+  supabase: Db,
+  rid: string,
+  message: Record<string, unknown>,
+): Promise<SendSummary> {
+  // 전체 user_devices 조회 (service role 로 RLS 우회).
+  let devices: DeviceRow[];
+  try {
+    devices = await selectDevices(supabase, ["user_id", "fcm_token", "platform"]);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
+    stageErr(rid, "DEVICES_QUERY_FAIL", `err=${msg}`);
+    throw e;
+  }
+  stageLog(rid, "DEVICES_FETCHED", `count=${devices.length}`);
+
+  if (devices.length === 0) {
+    stageWarn(rid, "DEVICES_EMPTY");
+    return { devicesTotal: 0, sent: 0, failed: 0, errors: [] };
+  }
+
+  // FCM access token 발급.
+  let fcm: FcmContext;
+  try {
+    fcm = await fcmContextFromEnv(supabase);
+    stageLog(rid, "FCM_TOKEN_OK");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    stageErr(rid, "FCM_TOKEN_FAIL", `err=${msg}`);
+    // 토큰 획득 실패는 발송 전면 실패. 감사 row 는 completed_at 없이 두어 재시도 여지 유지.
+    throw e;
+  }
+
+  // 병렬 발송. per-device 실패는 throw 하지 않고 errors[] 축적.
+  stageLog(rid, "FCM_SEND_START", `devices=${devices.length}`);
+  const results = await Promise.allSettled(
+    devices.map((dev) =>
+      sendToDevice(fcm, dev, message, { prefix: `[release-note] rid=${rid}` })
+        .then((r) => ({ userId: dev.user_id ?? "", result: r })),
+    ),
+  );
+
+  let sent = 0;
+  let failed = 0;
+  const errors: SendError[] = [];
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+    const row = devices[i];
+    if (r.status === "fulfilled") {
+      if (r.value.result.ok) {
+        sent++;
+      } else {
+        failed++;
+        errors.push({ userId: row.user_id ?? "", reason: r.value.result.reason });
+      }
+    } else {
+      failed++;
+      const reason = r.reason instanceof Error ? r.reason.message : String(r.reason);
+      stageErr(rid, "FCM_SEND_EXCEPTION", `user_id=${row.user_id} err=${reason}`);
+      errors.push({ userId: row.user_id ?? "", reason });
+    }
+  }
+
+  stageLog(rid, "FCM_SEND_DONE", `sent=${sent} failed=${failed} total=${devices.length}`);
+  return { devicesTotal: devices.length, sent, failed, errors };
+}
+
+/**
+ * 전체 유저 id 목록 (알림 내역 기록용). 조회 실패는 로그만 남기고 null.
+ *
+ * @param supabase service role 클라이언트.
+ * @param rid 요청 id.
+ * @return user id 목록. 실패면 null.
+ */
+async function allUserIds(supabase: Db, rid: string): Promise<string[] | null> {
+  const { data: users, error } = await supabase.from("users").select("id");
+  if (error) {
+    stageErr(rid, "HISTORY_USERS_FAIL", `err=${error.message}`);
+    return null;
+  }
+  return (users ?? []).map((u: { id: string }) => u.id);
+}
+
+/**
+ * 버전 알림이 이미 끝난 버전의 새 빌드 처리 (#611). 대기 중인 아이콘 업로드가 있으면 아이콘 교체 알림을 보내고,
+ * 없으면 기존 IDEMPOTENT_SKIP 응답을 돌려준다.
+ *
+ * @param supabase service role 클라이언트.
+ * @param rid 요청 id.
+ * @param version 빌드의 버전 이름.
+ * @param buildUploadId ASC buildUpload id. 없으면 판정 없이 skip.
+ * @param buildNumber 빌드 번호 (기록 · 로그용).
+ * @param audit 이 버전의 완료된 release_broadcasts row.
+ * @return HTTP 응답.
+ */
+async function handleRebuild(
+  supabase: Db,
+  rid: string,
+  version: string,
+  buildUploadId: string | null,
+  buildNumber: string | null,
+  audit: AuditRow,
+): Promise<Response> {
+  const versionSkip = () => {
+    stageLog(
+      rid,
+      "IDEMPOTENT_SKIP",
+      `version=${version} originalRid=${audit.request_id} completedAt=${audit.completed_at}` +
+        (buildUploadId ? ` buildUploadId=${buildUploadId} build=${buildNumber ?? "-"} (대기 중인 아이콘 업로드 없음)` : ""),
+    );
+    return jsonResponse(200, {
+      requestId: rid,
+      originalRequestId: audit.request_id,
+      version,
+      sent: audit.sent ?? 0,
+      failed: audit.failed ?? 0,
+      devicesTotal: audit.devices_total ?? 0,
+      alreadyBroadcasted: true,
+      errors: audit.errors ?? [],
+    });
+  };
+  if (!buildUploadId) return versionSkip();
+
+  // 1. 이 빌드로 이미 가져간 아이콘 업로드가 있는지 (웹훅 재전송 · 이전 시도 실패).
+  const claimed = await supabase
+    .from(ICON_TABLE)
+    .select("commit_sha, build_upload_id, request_id, completed_at, devices_total, sent, failed, errors")
+    .eq("build_upload_id", buildUploadId);
+  if (claimed.error) {
+    // 마이그레이션 적용 전 (함수만 먼저 배포) 이면 테이블이 없다 → 기존 동작 (skip) 으로.
+    if (isMissingTable(claimed.error)) {
+      stageWarn(rid, "ICON_TABLE_MISSING", `err=${claimed.error.message}`);
+      return versionSkip();
+    }
+    stageErr(rid, "ICON_SELECT_FAIL", `err=${claimed.error.message}`);
+    return jsonResponse(500, { error: "icon_lookup_failed", requestId: rid, detail: claimed.error.message });
+  }
+  const claimedRows = (claimed.data ?? []) as (IconBroadcastRow & Omit<AuditRow, "version" | "request_id">)[];
+  const action = rebuildAction(buildUploadId, claimedRows);
+  stageLog(rid, "ICON_ACTION", `action=${action} buildUploadId=${buildUploadId} claimed=${claimedRows.length}`);
+
+  if (action === "icon_done") {
+    const done = claimedRows.find((r) => r.completed_at)!;
+    stageLog(rid, "ICON_IDEMPOTENT_SKIP", `buildUploadId=${buildUploadId} originalRid=${done.request_id}`);
+    return jsonResponse(200, {
+      requestId: rid,
+      originalRequestId: done.request_id,
+      kind: "app_icon",
+      version,
+      buildUploadId,
+      sent: done.sent ?? 0,
+      failed: done.failed ?? 0,
+      devicesTotal: done.devices_total ?? 0,
+      alreadyBroadcasted: true,
+      errors: done.errors ?? [],
+    });
+  }
+
+  // 2. 처음 보는 빌드면 대기 중인 아이콘 업로드를 이 빌드로 가져간다. 조건부 update 한 문장이라
+  //    다른 빌드와 동시에 와도 한 업로드는 한 빌드에만 붙는다.
+  if (action === "icon_claim") {
+    const claim = await supabase
+      .from(ICON_TABLE)
+      .update({
+        build_upload_id: buildUploadId,
+        build_version: version,
+        build_number: buildNumber,
+        request_id: rid,
+        claimed_at: new Date().toISOString(),
+      })
+      .is("build_upload_id", null)
+      .gte("created_at", iconPendingSince(new Date()))
+      .select("commit_sha");
+    if (claim.error) {
+      stageErr(rid, "ICON_CLAIM_FAIL", `err=${claim.error.message}`);
+      return jsonResponse(500, { error: "icon_claim_failed", requestId: rid, detail: claim.error.message });
+    }
+    const shas = (claim.data ?? []).map((r: { commit_sha: string }) => r.commit_sha);
+    if (shas.length === 0) return versionSkip();
+    stageLog(rid, "ICON_CLAIMED", `buildUploadId=${buildUploadId} commits=${shas.join(",")}`);
+  } else {
+    stageWarn(rid, "ICON_RETRY", `buildUploadId=${buildUploadId} originalRid=${claimedRows[0].request_id}`);
+  }
+
+  // 3. 알림 내역 (#303) — 빌드 단위 dedupe_key 라 재시도해도 한 번만 남는다.
+  const userIds = await allUserIds(supabase, rid);
+  if (userIds) {
+    await recordNotifications(supabase, userIds, {
+      kind: "update",
+      title: ICON_HISTORY_TITLE,
+      body: ICON_HISTORY_BODY,
+      dedupeKey: iconDedupeKey(buildUploadId),
+    });
+    stageLog(rid, "HISTORY_RECORDED", `users=${userIds.length}`);
+  }
+
+  // 4. 발송 → 감사 row 완료 기록. 발송 도중 throw 면 completed_at 이 비어 다음 재전송이 icon_retry 로 다시 보낸다.
+  const summary = await sendToAllDevices(
+    supabase,
+    rid,
+    broadcastMessage(ICON_PUSH_TITLE, ICON_PUSH_BODY, iconPushData(version, buildNumber)),
+  );
+  const patch = await supabase
+    .from(ICON_TABLE)
+    .update({
+      completed_at: new Date().toISOString(),
+      devices_total: summary.devicesTotal,
+      sent: summary.sent,
+      failed: summary.failed,
+      errors: summary.errors,
+    })
+    .eq("build_upload_id", buildUploadId);
+  if (patch.error) {
+    stageErr(rid, "ICON_PATCH_FAIL", `err=${patch.error.message}`);
+  } else {
+    stageLog(rid, "ICON_PATCH_OK");
+  }
+
+  stageLog(
+    rid,
+    "COMPLETE",
+    `kind=app_icon version=${version} build=${buildNumber ?? "-"} sent=${summary.sent} failed=${summary.failed} total=${summary.devicesTotal}`,
+  );
+  return jsonResponse(200, {
+    requestId: rid,
+    kind: "app_icon",
+    version,
+    buildUploadId,
+    sent: summary.sent,
+    failed: summary.failed,
+    devicesTotal: summary.devicesTotal,
+    alreadyBroadcasted: false,
+    errors: summary.errors,
+  });
 }
 
 serve(async (req) => {
@@ -220,7 +506,13 @@ serve(async (req) => {
     }
     const source: BroadcastSource =
       payload.source && SOURCES.includes(payload.source) ? payload.source : "workflow";
-    stageLog(rid, "PAYLOAD_OK", `version=${version} source=${source}`);
+    const buildUploadId = typeof payload.buildUploadId === "string" ? payload.buildUploadId.trim() || null : null;
+    const buildNumber = typeof payload.buildNumber === "string" ? payload.buildNumber.trim() || null : null;
+    stageLog(
+      rid,
+      "PAYLOAD_OK",
+      `version=${version} source=${source} buildUploadId=${buildUploadId ?? "-"} build=${buildNumber ?? "-"}`,
+    );
 
     // 3. 감사 테이블 접근용 클라이언트. service role 로 RLS 우회.
     const supabase = createClient(
@@ -229,7 +521,7 @@ serve(async (req) => {
     );
 
     // 3a. Idempotency 체크 · in-flight 표식.
-    //   - 완료 (completed_at != null) 면 재발송 없이 기존 결과 반환.
+    //   - 완료 (completed_at != null) 면 버전 알림은 재발송하지 않는다. 아이콘 교체 빌드인지만 본다 (#611).
     //   - 진행 중 (completed_at == null) 이면 이전 시도가 도중 실패 → 재시도로 진행하되
     //     기존 row 의 request_id 를 그대로 유지 (감사 연속성).
     //   - 없으면 새로 insert.
@@ -250,21 +542,7 @@ serve(async (req) => {
     }
 
     if (audit.data?.completed_at) {
-      stageLog(
-        rid,
-        "IDEMPOTENT_SKIP",
-        `version=${version} originalRid=${audit.data.request_id} completedAt=${audit.data.completed_at}`,
-      );
-      return jsonResponse(200, {
-        requestId: rid,
-        originalRequestId: audit.data.request_id,
-        version,
-        sent: audit.data.sent ?? 0,
-        failed: audit.data.failed ?? 0,
-        devicesTotal: audit.data.devices_total ?? 0,
-        alreadyBroadcasted: true,
-        errors: audit.data.errors ?? [],
-      });
+      return await handleRebuild(supabase, rid, version, buildUploadId, buildNumber, audit.data);
     }
 
     // in-flight row 없으면 새로 insert (request_id 유지 목적).
@@ -301,13 +579,11 @@ serve(async (req) => {
     // 3b. 알림 내역 (#303) — 전체 유저에게 기록. 푸시 제목 ("🚨긴급🚨") 대신 내역에선 버전을 제목으로.
     //     재시도 (in-flight) 로 여기가 다시 실행돼도 dedupe_key 로 한 번만 남는다.
     {
-      const { data: users, error: uErr } = await supabase.from("users").select("id");
-      if (uErr) {
-        stageErr(rid, "HISTORY_USERS_FAIL", `err=${uErr.message}`);
-      } else {
+      const userIds = await allUserIds(supabase, rid);
+      if (userIds) {
         await recordNotifications(
           supabase,
-          (users ?? []).map((u: { id: string }) => u.id),
+          userIds,
           {
             kind: "update",
             title: `v${version} 업데이트`,
@@ -315,106 +591,26 @@ serve(async (req) => {
             dedupeKey: `release:${version}`,
           },
         );
-        stageLog(rid, "HISTORY_RECORDED", `users=${users?.length ?? 0}`);
+        stageLog(rid, "HISTORY_RECORDED", `users=${userIds.length}`);
       }
     }
 
-    // 4. 전체 user_devices 조회 (service role 로 RLS 우회).
-    let devices: DeviceRow[];
-    try {
-      devices = await selectDevices(supabase, ["user_id", "fcm_token", "platform"]);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
-      stageErr(rid, "DEVICES_QUERY_FAIL", `err=${msg}`);
-      throw e;
-    }
-    stageLog(rid, "DEVICES_FETCHED", `count=${devices.length}`);
-
-    if (devices.length === 0) {
-      stageWarn(rid, "DEVICES_EMPTY");
-      const emptyPatch = await supabase
-        .from(AUDIT_TABLE)
-        .update({
-          completed_at: new Date().toISOString(),
-          devices_total: 0,
-          sent: 0,
-          failed: 0,
-          errors: [],
-        })
-        .eq("version", version);
-      if (emptyPatch.error) {
-        stageErr(rid, "AUDIT_PATCH_EMPTY_FAIL", `err=${emptyPatch.error.message}`);
-      }
-      return jsonResponse(200, {
-        requestId: rid,
-        version,
-        sent: 0,
-        failed: 0,
-        devicesTotal: 0,
-        alreadyBroadcasted: false,
-        errors: [],
-      });
-    }
-
-    // 5. FCM access token 발급.
-    let fcm: FcmContext;
-    try {
-      fcm = await fcmContextFromEnv(supabase);
-      stageLog(rid, "FCM_TOKEN_OK");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      stageErr(rid, "FCM_TOKEN_FAIL", `err=${msg}`);
-      // 토큰 획득 실패는 발송 전면 실패. 감사 row 는 completed_at 없이 두어 재시도 여지 유지.
-      throw e;
-    }
-
-    // 6. 병렬 발송. per-device 실패는 throw 하지 않고 errors[] 축적.
-    stageLog(rid, "FCM_SEND_START", `devices=${devices.length}`);
-    const rows = devices;
-    const message = releaseNoteMessage(title, body, version);
-    const results = await Promise.allSettled(
-      rows.map((dev) =>
-        sendToDevice(fcm, dev, message, { prefix: `[release-note] rid=${rid}` })
-          .then((r) => ({ userId: dev.user_id ?? "", result: r })),
-      ),
-    );
-
-    let sent = 0;
-    let failed = 0;
-    const errors: SendError[] = [];
-    for (let i = 0; i < results.length; i++) {
-      const r = results[i];
-      const row = rows[i];
-      if (r.status === "fulfilled") {
-        if (r.value.result.ok) {
-          sent++;
-        } else {
-          failed++;
-          errors.push({ userId: row.user_id ?? "", reason: r.value.result.reason });
-        }
-      } else {
-        failed++;
-        const reason = r.reason instanceof Error ? r.reason.message : String(r.reason);
-        stageErr(rid, "FCM_SEND_EXCEPTION", `user_id=${row.user_id} err=${reason}`);
-        errors.push({ userId: row.user_id ?? "", reason });
-      }
-    }
-
-    stageLog(
+    // 4~6. 전체 기기 조회 → FCM access token → 병렬 발송.
+    const summary = await sendToAllDevices(
+      supabase,
       rid,
-      "FCM_SEND_DONE",
-      `sent=${sent} failed=${failed} total=${rows.length}`,
+      broadcastMessage(title, body, { reason: "release_note", version }),
     );
 
-    // 7. 감사 row 완료 기록.
+    // 7. 감사 row 완료 기록 (기기 0 대도 완료로 남긴다).
     const patch = await supabase
       .from(AUDIT_TABLE)
       .update({
         completed_at: new Date().toISOString(),
-        devices_total: rows.length,
-        sent,
-        failed,
-        errors,
+        devices_total: summary.devicesTotal,
+        sent: summary.sent,
+        failed: summary.failed,
+        errors: summary.errors,
       })
       .eq("version", version);
     if (patch.error) {
@@ -428,16 +624,16 @@ serve(async (req) => {
     stageLog(
       rid,
       "COMPLETE",
-      `version=${version} sent=${sent} failed=${failed} total=${rows.length}`,
+      `version=${version} sent=${summary.sent} failed=${summary.failed} total=${summary.devicesTotal}`,
     );
     return jsonResponse(200, {
       requestId: rid,
       version,
-      sent,
-      failed,
-      devicesTotal: rows.length,
+      sent: summary.sent,
+      failed: summary.failed,
+      devicesTotal: summary.devicesTotal,
       alreadyBroadcasted: false,
-      errors,
+      errors: summary.errors,
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

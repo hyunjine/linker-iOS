@@ -2,7 +2,7 @@
 //
 // App Store Connect 웹훅 수신 (#395). TestFlight 빌드 처리가 끝나면
 // (`BUILD_UPLOAD_STATE_UPDATED` 이벤트, newState = COMPLETE) `broadcast-release-note` 를
-// 호출해 배포 완료 push 를 보낸다.
+// 호출해 배포 완료 push 를 보낸다 (새 버전이면 버전 알림, 같은 버전의 앱 아이콘 교체 빌드면 아이콘 알림 #611).
 //
 // 왜 이 이벤트인가:
 //   Linker 는 App Store 출시 없이 TestFlight 내부 그룹으로만 배포한다. 내부 그룹이
@@ -19,14 +19,16 @@
 //   { "data": { "type": "buildUploadStateUpdated", "id": "...", "version": 1,
 //       "attributes": { "newState": "COMPLETE" },
 //       "relationships": { "instance": { "data": { "type": "buildUploads", "id": "..." } } } } }
-//   버전 문자열이 없어서 `GET /v1/buildUploads/{id}` 로 cfBundleShortVersionString · platform 을 조회한다.
+//   버전 문자열이 없어서 `GET /v1/buildUploads/{id}` 로 cfBundleShortVersionString · cfBundleVersion · platform 을 조회한다.
 //
 // 응답 정책:
 //   - 서명 불일치 401. 그 외 처리 대상이 아닌 이벤트 (ping · 다른 상태 · 다른 플랫폼) 는 200 ignored.
-//   - 같은 버전의 빌드가 여러 번 올라와도 첫 COMPLETE 에서만 발송된다 (version PK).
+//   - 같은 버전의 빌드가 여러 번 올라와도 버전 알림은 첫 COMPLETE 에서만 발송된다 (version PK).
+//   - 앱 아이콘 교체 빌드 (#611) 는 버전이 같아도 따로 알린다. 판정 · 빌드 단위 중복 방지는
+//     broadcast-release-note 가 buildUploadId (= 웹훅의 buildUploads id) 로 한다.
 //   - ASC 조회 · 브로드캐스트 실패는 502 → App Store Connect deliveries 에 실패로 남아
 //     `POST /v1/webhookDeliveries` 로 재전송 가능. 재전송돼도 broadcast-release-note 가
-//     version PK 로 중복 발송을 막는다.
+//     version PK · buildUploadId 로 중복 발송을 막는다.
 //
 // 필요한 Supabase Secrets:
 //   ASC_WEBHOOK_SECRET        — 웹훅 등록 시 넣은 secret
@@ -55,6 +57,8 @@ interface WebhookPayload {
 
 interface BuildUpload {
   version: string;
+  /** 빌드 번호 (CFBundleVersion). 응답에 없으면 null — 기록용이라 없어도 진행한다. */
+  buildNumber: string | null;
   platform: string;
   state: string;
 }
@@ -151,13 +155,13 @@ async function createAscToken(keyId: string, issuerId: string, pem: string): Pro
 }
 
 /**
- * buildUploads 리소스에서 버전 문자열 · 플랫폼 · 처리 상태 조회.
+ * buildUploads 리소스에서 버전 문자열 · 빌드 번호 · 플랫폼 · 처리 상태 조회.
  * @param id 웹훅 relationships.instance.data.id
  * @param token ASC JWT
  */
 async function fetchBuildUpload(id: string, token: string): Promise<BuildUpload> {
   const url = `${ASC_API}/buildUploads/${encodeURIComponent(id)}` +
-    "?fields[buildUploads]=cfBundleShortVersionString,platform,state";
+    "?fields[buildUploads]=cfBundleShortVersionString,cfBundleVersion,platform,state";
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) {
     throw new Error(`buildUploads 조회 실패 ${res.status}: ${await res.text()}`);
@@ -166,6 +170,7 @@ async function fetchBuildUpload(id: string, token: string): Promise<BuildUpload>
     data?: {
       attributes?: {
         cfBundleShortVersionString?: string;
+        cfBundleVersion?: string;
         platform?: string;
         state?: { state?: string };
       };
@@ -177,6 +182,7 @@ async function fetchBuildUpload(id: string, token: string): Promise<BuildUpload>
   }
   return {
     version: attrs.cfBundleShortVersionString,
+    buildNumber: attrs.cfBundleVersion ?? null,
     platform: attrs.platform,
     state: attrs.state?.state ?? "",
   };
@@ -232,7 +238,11 @@ serve(async (req) => {
       Deno.env.get("ASC_API_PRIVATE_KEY") ?? "",
     );
     const upload = await fetchBuildUpload(uploadId, token);
-    log(rid, "UPLOAD_FETCHED", `version=${upload.version} platform=${upload.platform} state=${upload.state}`);
+    log(
+      rid,
+      "UPLOAD_FETCHED",
+      `version=${upload.version} build=${upload.buildNumber ?? "-"} platform=${upload.platform} state=${upload.state}`,
+    );
 
     // iOS 빌드만 알림 대상. 이벤트와 실제 상태가 어긋나면 (재전송 등) 발송하지 않는다.
     if (upload.platform !== "IOS" || upload.state !== COMPLETE_STATE) {
@@ -246,7 +256,13 @@ serve(async (req) => {
         Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
         "x-release-broadcast-secret": Deno.env.get("RELEASE_BROADCAST_SECRET") ?? "",
       },
-      body: JSON.stringify({ version: upload.version, source: "asc-webhook" }),
+      // buildUploadId · buildNumber: 버전 알림이 끝난 버전이면 아이콘 교체 빌드 판정 · 빌드 단위 중복 방지에 쓴다 (#611).
+      body: JSON.stringify({
+        version: upload.version,
+        source: "asc-webhook",
+        buildUploadId: uploadId,
+        buildNumber: upload.buildNumber ?? undefined,
+      }),
     });
     const text = await res.text();
     log(rid, "BROADCAST_DONE", `http=${res.status} body=${text}`);
