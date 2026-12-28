@@ -196,6 +196,17 @@ enum LinkerColor {
     /// 전체화면 상단 크롬 뒤 그라데이션 시작색 (검정 45%). 확대된 밝은 사진 위에서도 글자를 읽히게 한다.
     static let photoViewerChromeScrim = Color(argb: 0x7300_0000)
 
+    // MARK: 사진 지도 (#613)
+
+    /// 사진 핀 테두리 · 꼬리 (흰색).
+    static let photoPinFrame = Color.white
+    /// 사진 핀 그림자 (검정 22%).
+    static let photoPinShadow = Color(argb: 0x3800_0000)
+    /// 묶음 장수 배지 배경.
+    static let photoPinBadgeBg = primaryBlue
+    /// 묶음 장수 배지 글자.
+    static let photoPinBadgeText = onPrimary
+
     // MARK: 에브리타임 시간표 (#454)
 
     /// 강의 블록 색 (배경 파스텔 · 글자 진한 톤). blue · orange · green · pink · purple · yellow — Kotlin `paletteFor` 와 같은 순서.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 사진 상세 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일에서 진입.
+/// 사진 상세 (Kotlin `PhotoViewerScreen` · `PhotoViewerRoute`). 사진첩 썸네일 · 사진 지도의 핀 (#613) 에서 진입.
 ///
 /// 사진 · 날짜 · 올린 사람을 보여주고, **내가 올린 사진에만** 앱바 우측에 삭제 (휴지통) 버튼을 노출한다 (#599, 서버 RLS
 /// `couple_photos_delete` 가 실제 권한을 강제하고, 화면은 그에 맞춰 가린다). 2.0.0 에서 좌우 스와이프로 커플 사진을 넘겨 보게 했다
@@ -19,9 +19,11 @@ struct PhotoViewerView: View {
     /// false 면 (프리뷰) 조회를 하지 않는다.
     private let live: Bool
 
-    /// - Parameter photoID: 처음 보여줄 사진 id.
-    init(photoID: UUID) {
-        _model = State(initialValue: PhotoViewerModel(photoID: photoID))
+    /// - Parameters:
+    ///   - photoID: 처음 보여줄 사진 id.
+    ///   - scope: 넘겨 볼 사진 id (사진 지도의 묶음, #613). nil 이면 커플 사진 전체.
+    init(photoID: UUID, scope: [UUID]? = nil) {
+        _model = State(initialValue: PhotoViewerModel(photoID: photoID, scope: scope))
         live = true
     }
 
@@ -142,7 +144,7 @@ struct PhotoViewerView: View {
 
     private func details(_ photo: PhotoItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            infoCard(date: PhotoDate.display(photo.takenOn), uploader: photo.uploaderLabel)
+            infoCard(date: PhotoDate.displayWithTime(photo), uploader: photo.uploaderLabel)
             if model.deleteFailed {
                 Text("삭제하지 못했어요. 다시 시도해 주세요.")
                     .font(.linker(13))

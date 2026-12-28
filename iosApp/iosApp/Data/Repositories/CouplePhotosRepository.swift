@@ -98,9 +98,17 @@ struct CouplePhotosRepository: Sendable {
     ///   - original: 원본 JPEG (긴 변 2048px · 품질 85).
     ///   - thumbnail: 썸네일 JPEG (긴 변 400px · 품질 85).
     ///   - takenOn: 사진을 붙일 날짜 (`yyyy-MM-dd`).
+    ///   - takenAt: EXIF 촬영 시각 (#613). 없던 사진 (날짜를 직접 고른 사진) 은 nil.
+    ///   - coordinate: EXIF 촬영 위치 (#613). 없으면 nil.
     /// - Returns: 생성된 사진 id.
     /// - Throws: ``UploadError`` (커플 미연결 · 세션 없음 · 5MB 초과) 또는 Storage · Postgrest 오류.
-    func upload(original: Data, thumbnail: Data, takenOn: String) async throws -> UUID {
+    func upload(
+        original: Data,
+        thumbnail: Data,
+        takenOn: String,
+        takenAt: PhotoTakenAt?,
+        coordinate: PhotoCoordinate?
+    ) async throws -> UUID {
         guard let coupleID = try await myCoupleID() else { throw UploadError.noCouple }
         guard let uid = currentUserID else { throw UploadError.notSignedIn }
         if original.count > Self.maxFileBytes { throw UploadError.tooLarge(bytes: original.count) }
@@ -130,7 +138,11 @@ struct CouplePhotosRepository: Sendable {
                     uploadedBy: uid.uuidString.lowercased(),
                     takenOn: takenOn,
                     storagePath: storagePath,
-                    thumbPath: thumbPath
+                    thumbPath: thumbPath,
+                    latitude: coordinate?.latitude,
+                    longitude: coordinate?.longitude,
+                    takenAt: takenAt?.date.ISO8601Format(),
+                    takenAtOffsetMinutes: takenAt?.utcOffsetMinutes
                 ))
                 .execute()
         } catch {
@@ -230,6 +242,7 @@ struct CouplePhotosRepository: Sendable {
 }
 
 /// INSERT payload. `created_at` 은 서버 DEFAULT. id 들은 Storage 경로와 같은 소문자 문자열로 보낸다.
+/// 위치 · 촬영 시각 (#613) 은 nil 이면 키 자체를 보내지 않아 DB 에 null 로 남는다.
 private struct InsertPayload: Encodable, Sendable {
     let id: String
     let coupleID: String
@@ -237,6 +250,10 @@ private struct InsertPayload: Encodable, Sendable {
     let takenOn: String
     let storagePath: String
     let thumbPath: String
+    let latitude: Double?
+    let longitude: Double?
+    let takenAt: String?
+    let takenAtOffsetMinutes: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -245,5 +262,9 @@ private struct InsertPayload: Encodable, Sendable {
         case takenOn = "taken_on"
         case storagePath = "storage_path"
         case thumbPath = "thumb_path"
+        case latitude
+        case longitude
+        case takenAt = "taken_at"
+        case takenAtOffsetMinutes = "taken_at_offset_minutes"
     }
 }
