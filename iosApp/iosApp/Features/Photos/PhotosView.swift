@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 커플 사진첩 화면 (Kotlin `PhotosScreen` · `PhotosRoute`). 드로어 "사진첩" 에서 진입.
 ///
-/// 최신 달이 위에 오는 월별 그리드 (3열 정사각형 썸네일) + 우상단 추가 버튼. 사진 선택 (최대 20장, #539) → 날짜 확인 시트 → 업로드까지
+/// 최신 달이 위에 오는 월별 그리드 (3열 정사각형 썸네일) + 우상단 지도 (#613) · 추가 버튼. 사진 선택 (최대 20장, #539) → 날짜 확인 시트 → 업로드까지
 /// 이 화면에서 끝내고, 화면 이동 (전체 보기 · 커플 연결) 만 라우터로 넘긴다.
 /// 커플 미연결이면 그리드 대신 커플 연결 안내를 보여준다 — 사진은 커플 단위 데이터라 올릴 대상이 없다.
 struct PhotosView: View {
@@ -43,6 +43,9 @@ struct PhotosView: View {
             // 커플 미연결이면 올릴 대상이 없어 숨긴다.
             trailing: isCoupleLinked
                 ? .icon("plus", accessibilityLabel: "사진 추가", isEnabled: !model.preparing, action: openPicker)
+                : nil,
+            secondaryTrailing: isCoupleLinked
+                ? .icon("map", accessibilityLabel: "사진 지도") { router.push(.photoMap) }
                 : nil
         )
         .photosPicker(
@@ -63,12 +66,12 @@ struct PhotosView: View {
         ) {
             PhotoDateConfirmSheet(
                 items: model.pending,
-                // 사진은 사진첩에서만 올린다 — 찍은 날짜가 없으면 오늘.
-                today: PhotoDate.today,
+                // 찍은 날짜가 없는 사진의 기본값은 올리는 시각.
+                now: .now,
                 progress: model.progress,
                 failed: model.failed,
                 attempted: model.lastAttempted,
-                onConfirm: { takenOn in Task { await model.confirmUpload(takenOn: takenOn) } },
+                onConfirm: { undatedDate in Task { await model.confirmUpload(undatedDate: undatedDate) } },
                 onSkip: { model.cancelPending() }
             )
             .interactiveDismissDisabled(model.uploading)
@@ -110,7 +113,7 @@ struct PhotosView: View {
             LinkerEmptyState(
                 "아직 사진이 없어요",
                 systemImage: "photo.on.rectangle",
-                description: "날짜를 정해 첫 사진을 올려보세요",
+                description: "첫 사진을 올려보세요",
                 actionLabel: "첫 사진 추가",
                 action: openPicker
             )

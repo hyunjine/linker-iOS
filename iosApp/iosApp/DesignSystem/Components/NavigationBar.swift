@@ -116,6 +116,7 @@ extension View {
     ///   - leadingEnabled: 뒤로가기 활성 여부 (Figma `Leading State`). `false` 면 회색 글리프 + 탭 · 스와이프 뒤로가기 무시.
     ///   - onBack: 뒤로가기 동작을 바꿀 때만 넘긴다 (예: 온보딩 루트의 로그아웃). nil 이면 시스템 back (pop).
     ///   - trailing: 우측 액션. nil 이면 없음.
+    ///   - secondaryTrailing: ``trailing`` 왼쪽에 따로 떨어진 글래스로 놓는 두 번째 우측 액션 (#613). nil 이면 없음.
     ///   - onTitleTap: 타이틀 탭 시 맨 위로 스크롤에 더해 실행할 동작.
     /// - Returns: 내비게이션 바가 설정된 뷰.
     func linkerNavigationBar(
@@ -123,6 +124,7 @@ extension View {
         leadingEnabled: Bool = true,
         onBack: (() -> Void)? = nil,
         trailing: NavigationBarTrailing? = nil,
+        secondaryTrailing: NavigationBarTrailing? = nil,
         onTitleTap: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -131,12 +133,13 @@ extension View {
                 leadingEnabled: leadingEnabled,
                 onBack: onBack,
                 trailing: trailing,
+                secondaryTrailing: secondaryTrailing,
                 onTitleTap: onTitleTap
             )
         )
     }
 
-    /// 이 스크롤 뷰가 내비게이션 바 타이틀 탭 (``linkerNavigationBar(title:leadingEnabled:onBack:trailing:onTitleTap:)``) 에
+    /// 이 스크롤 뷰가 내비게이션 바 타이틀 탭 (``linkerNavigationBar(title:leadingEnabled:onBack:trailing:secondaryTrailing:onTitleTap:)``) 에
     /// 맨 위로 스크롤되게 한다. `ScrollView` 에 바로 붙인다.
     ///
     /// 상태 바 탭 (UIKit `scrollsToTop`) 과는 별개로 동작해 서로 간섭하지 않는다.
@@ -152,7 +155,7 @@ extension EnvironmentValues {
     @Entry var navigationTitleTapCount = 0
 }
 
-/// ``View/linkerNavigationBar(title:leadingEnabled:onBack:trailing:onTitleTap:)`` 본체.
+/// ``View/linkerNavigationBar(title:leadingEnabled:onBack:trailing:secondaryTrailing:onTitleTap:)`` 본체.
 private struct LinkerNavigationBarModifier: ViewModifier {
     /// 중앙 타이틀.
     let title: String
@@ -162,6 +165,8 @@ private struct LinkerNavigationBarModifier: ViewModifier {
     let onBack: (() -> Void)?
     /// 우측 액션.
     let trailing: NavigationBarTrailing?
+    /// 우측 액션 왼쪽의 두 번째 액션.
+    let secondaryTrailing: NavigationBarTrailing?
     /// 타이틀 탭 추가 동작.
     let onTitleTap: (() -> Void)?
 
@@ -201,6 +206,13 @@ private struct LinkerNavigationBarModifier: ViewModifier {
                 }
                 // 툴바 기본 글래스 대신 pill 이 직접 글래스를 그린다.
                 .sharedBackgroundVisibility(.hidden)
+                if let secondaryTrailing {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationBarTrailingButton(trailing: secondaryTrailing)
+                    }
+                    // 이웃한 툴바 버튼은 한 글래스로 묶이므로 사이를 떼어 각자 원형 글래스가 되게 한다.
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 if let trailing {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationBarTrailingButton(trailing: trailing)
@@ -320,6 +332,17 @@ private struct ScrollsToTopOnTitleTap: ViewModifier {
     NavigationStack {
         Color.clear
             .linkerNavigationBar(title: "사진첩", trailing: .icon("plus", accessibilityLabel: "사진 추가") {})
+    }
+}
+
+#Preview("Navigation bar — Two icons") {
+    NavigationStack {
+        Color.clear
+            .linkerNavigationBar(
+                title: "사진첩",
+                trailing: .icon("plus", accessibilityLabel: "사진 추가") {},
+                secondaryTrailing: .icon("map", accessibilityLabel: "사진 지도") {}
+            )
     }
 }
 
