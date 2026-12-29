@@ -30,24 +30,31 @@ struct MainView: View {
             // `containerRelativeFrame(.vertical)` 로 그 전체 높이를 주면 가로 스크롤뷰가 더 큰 페이지를
             // safe area 안에서 세로 가운데 정렬해 위로 밀려 첫 주 (오늘 원) 윗부분이 잘린다 (#475).
             GeometryReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 0) {
-                        ForEach(pageRange, id: \.self) { offset in
-                            MonthGrid(
-                                month: anchor.plusMonths(offset),
-                                today: today,
-                                entries: entries,
-                                onDayTap: { router.present(.dayDetail(date: $0.date)) },
-                                onDayLongPress: { router.push(.createSchedule(initialDate: $0.date, initialType: .schedule)) }
-                            )
-                            .frame(width: proxy.size.width, height: proxy.size.height)
+                // 세로로는 내용이 넘치지 않고 튕기기만 하는 바깥 스크롤 — 당겨서 새로고침 (#616) 용.
+                ScrollView(.vertical) {
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 0) {
+                            ForEach(pageRange, id: \.self) { offset in
+                                MonthGrid(
+                                    month: anchor.plusMonths(offset),
+                                    today: today,
+                                    entries: entries,
+                                    onDayTap: { router.present(.dayDetail(date: $0.date)) },
+                                    onDayLongPress: { router.push(.createSchedule(initialDate: $0.date, initialType: .schedule)) }
+                                )
+                                .frame(width: proxy.size.width, height: proxy.size.height)
+                            }
                         }
+                        .scrollTargetLayout()
                     }
-                    .scrollTargetLayout()
+                    .scrollTargetBehavior(.paging)
+                    .scrollPosition(id: $pageID)
+                    .scrollIndicators(.hidden)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $pageID)
+                .scrollBounceBehavior(.always, axes: .vertical)
                 .scrollIndicators(.hidden)
+                .refreshable { await model.refreshAll() }
             }
         }
         .background(LinkerColor.surfaceGray)
