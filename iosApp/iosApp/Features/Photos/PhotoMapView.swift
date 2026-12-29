@@ -118,6 +118,7 @@ private struct PhotoClusterMap: View {
             }
         }
         .mapControls {}
+        .background(MapTopBlurRemover())
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
             let first = viewSize == .zero
             viewSize = size
@@ -136,6 +137,66 @@ private struct PhotoClusterMap: View {
             withAnimation(.smooth) { camera = .rect(rect) }
         case let .open(photoID, scope):
             onOpen(photoID, scope)
+        }
+    }
+}
+
+/// 지도가 상단 바 아래에 직접 그리는 블러를 없앤다 — 다른 화면처럼 버튼 · 타이틀의 글래스만 남긴다 (#508, #613).
+///
+/// `MKMapView` 는 스크롤 뷰와 별개로 자체 스크롤 엣지 효과 뷰를 넣어, 공통 내비게이션 바의 `scrollEdgeEffectHidden` 이 닿지 않고
+/// 끄는 공개 API 도 없다. 그래서 그 뷰를 찾아 숨긴다. iOS 업데이트로 뷰 이름이 바뀌면 블러가 다시 보일 뿐 지도 동작에는 영향이 없다.
+private struct MapTopBlurRemover: UIViewRepresentable {
+    /// - Parameter context: 뷰 컨텍스트.
+    /// - Returns: 화면에 붙을 때마다 블러를 찾아 숨기는 투명 뷰.
+    func makeUIView(context: Context) -> RemoverView { RemoverView() }
+
+    /// - Parameters:
+    ///   - uiView: 갱신할 뷰. 바뀌는 값이 없어 아무것도 하지 않는다.
+    ///   - context: 뷰 컨텍스트.
+    func updateUIView(_ uiView: RemoverView, context: Context) {}
+
+    /// 블러 뷰는 지도가 화면에 붙은 뒤에 생기므로, 나타날 때까지 프레임마다 찾는다 (최대 3초).
+    final class RemoverView: UIView {
+        private var displayLink: CADisplayLink?
+        private var deadline: CFTimeInterval = 0
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            displayLink?.invalidate()
+            displayLink = nil
+            guard window != nil else { return }
+            deadline = CACurrentMediaTime() + 3
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+
+        @objc private func tick() {
+            guard hideBlur() || CACurrentMediaTime() > deadline else { return }
+            displayLink?.invalidate()
+            displayLink = nil
+        }
+
+        /// - Returns: 블러 뷰를 찾아 숨겼으면 true.
+        private func hideBlur() -> Bool {
+            guard let window,
+                  let map = Self.first(in: window, where: { $0 is MKMapView }),
+                  let blur = Self.first(in: map, where: { String(describing: type(of: $0)) == "ScrollEdgeEffectView" })
+            else { return false }
+            blur.isHidden = true
+            return true
+        }
+
+        /// - Parameters:
+        ///   - view: 찾기 시작할 뷰.
+        ///   - matches: 찾는 뷰인지 판정.
+        /// - Returns: 하위 뷰까지 훑어 처음 맞는 뷰. 없으면 nil.
+        private static func first(in view: UIView, where matches: (UIView) -> Bool) -> UIView? {
+            if matches(view) { return view }
+            for subview in view.subviews {
+                if let found = first(in: subview, where: matches) { return found }
+            }
+            return nil
         }
     }
 }
