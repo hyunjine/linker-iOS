@@ -3,6 +3,7 @@ import SwiftUI
 /// 메인 (캘린더) 화면. Kotlin `MainScreen.kt` · `MainRoute.kt` 이식.
 ///
 /// 상단 바 (메뉴 · `YYYY. M ⌄` · 알림 · 검색) + 요일 헤더 + 좌우로 넘기는 6주 월 그리드.
+/// 위로 끌어 올렸다 놓으면 오늘로 이동한다 (#617).
 /// 셀 탭 → 날짜 상세 시트, 길게 누르기 → 그 날짜로 일정 추가 (iOS 캘린더 관습). 제목 탭 → 날짜 선택 (그 달로 이동).
 /// 상태는 메인 셸이 environment 로 주는 ``MainModel`` 이 갖는다.
 struct MainView: View {
@@ -10,6 +11,7 @@ struct MainView: View {
     @Environment(MainModel.self) private var model
     @Environment(SessionManager.self) private var session
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 페이저 기준 달 (진입 시 이번 달). 페이지 id = 기준 달로부터의 개월 수.
     @State private var anchor = YearMonth(.today)
@@ -17,6 +19,10 @@ struct MainView: View {
     @State private var pickerShown = false
     /// 날짜 피커에서 마지막으로 고른 날짜. 그 달을 보고 있는 동안 피커를 다시 열면 이 날짜가 선택돼 있다.
     @State private var pickedDate: CalendarDate?
+    /// 먼 달에서 오늘로 이동할 때 잠깐 흐려지는 페이저 투명도.
+    @State private var pagerOpacity = 1.0
+    /// 오늘 칸을 강조한 횟수. 바뀔 때마다 한 번 강조한다.
+    @State private var todayHighlight = 0
 
     /// 페이지 범위 — 기준 달 ±100년 (날짜 피커 범위와 같음).
     private let pageRange = -1200...1200
@@ -30,7 +36,8 @@ struct MainView: View {
             // `containerRelativeFrame(.vertical)` 로 그 전체 높이를 주면 가로 스크롤뷰가 더 큰 페이지를
             // safe area 안에서 세로 가운데 정렬해 위로 밀려 첫 주 (오늘 원) 윗부분이 잘린다 (#475).
             GeometryReader { proxy in
-                // 세로로는 내용이 넘치지 않고 튕기기만 하는 바깥 스크롤 — 당겨서 새로고침 (#616) 용.
+                // 내용이 화면에 딱 맞아 스크롤되지는 않고, 위아래로 끌면 튕기기만 하는 세로 스크롤뷰.
+                // 아래로 당기면 새로고침 (#616), 위로 올리면 오늘로 이동 (#617).
                 ScrollView(.vertical) {
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 0) {
@@ -39,6 +46,7 @@ struct MainView: View {
                                     month: anchor.plusMonths(offset),
                                     today: today,
                                     entries: entries,
+                                    todayHighlight: todayHighlight,
                                     onDayTap: { router.present(.dayDetail(date: $0.date)) },
                                     onDayLongPress: { router.push(.createSchedule(initialDate: $0.date, initialType: .schedule)) }
                                 )
@@ -51,10 +59,12 @@ struct MainView: View {
                     .scrollPosition(id: $pageID)
                     .scrollIndicators(.hidden)
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    .opacity(pagerOpacity)
                 }
                 .scrollBounceBehavior(.always, axes: .vertical)
                 .scrollIndicators(.hidden)
                 .refreshable { await model.refreshAll() }
+                .pullUpToToday { goToToday() }
             }
         }
         .background(LinkerColor.surfaceGray)
@@ -69,6 +79,24 @@ struct MainView: View {
         }
         .onChange(of: session.status.kind) { _, kind in
             if kind == .authenticated { model.onSessionAuthenticated() }
+        }
+    }
+
+    /// 오늘이 있는 달로 이동한다. 이미 그 달이면 오늘 칸을 강조한다. 자정이 지났을 수 있어 부를 때마다 오늘을 다시 읽는다.
+    private func goToToday() {
+        let today = CalendarDate.today
+        let target = YearMonth(today).monthsSince(anchor)
+        pickedDate = today
+        switch TodayTransition(months: target - (pageID ?? 0), reduceMotion: reduceMotion) {
+        case .highlight:
+            todayHighlight += 1
+        case .slide:
+            withAnimation(.smooth(duration: 0.4)) { pageID = target }
+        case .fade:
+            withAnimation(.easeOut(duration: 0.15)) { pagerOpacity = 0 } completion: {
+                pageID = target
+                withAnimation(.easeIn(duration: 0.2)) { pagerOpacity = 1 }
+            }
         }
     }
 
@@ -108,6 +136,12 @@ struct MainView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(model.visibleMonth.year)년 \(model.visibleMonth.month)월, 날짜 선택")
+            .accessibilityAction(named: "오늘로 이동") {
+                goToToday()
+                let today = CalendarDate.today
+                let message: String = "\(today.year)년 \(today.month)월 \(today.day)일, 오늘로 이동했어요"
+                AccessibilityNotification.Announcement(message).post()
+            }
             // iOS 기본 달력 (`.graphical`) 을 제목 아래 팝오버로 (#491). 날짜를 누르면 그 달로 이동하고 닫힌다.
             .calendarPopover(isPresented: $pickerShown, date: pickerInitialDate, in: pickerRange) { picked in
                 let date = CalendarDate(picked)
@@ -150,6 +184,8 @@ private struct MonthGrid: View {
     let month: YearMonth
     let today: CalendarDate
     let entries: CalendarEntries
+    /// 오늘 칸 강조 횟수.
+    let todayHighlight: Int
     let onDayTap: (CalendarDate) -> Void
     let onDayLongPress: (CalendarDate) -> Void
 
@@ -165,6 +201,7 @@ private struct MonthGrid: View {
                             isCurrentMonth: date.year == month.year && date.month == month.month,
                             isToday: date == today,
                             entry: entries[date],
+                            todayHighlight: todayHighlight,
                             onTap: { onDayTap(date) },
                             onLongPress: { onDayLongPress(date) }
                         )
@@ -197,6 +234,8 @@ private struct DayCell: View {
     let isCurrentMonth: Bool
     let isToday: Bool
     let entry: CalendarDayEntry?
+    /// 오늘 칸 강조 횟수.
+    let todayHighlight: Int
     let onTap: () -> Void
     let onLongPress: () -> Void
 
@@ -222,7 +261,7 @@ private struct DayCell: View {
                 .foregroundStyle(isToday ? LinkerColor.calendarTodayText : numberColor)
                 .frame(width: 28, height: 28)
                 .background {
-                    if isToday { Circle().fill(LinkerColor.calendarTodayCircle) }
+                    if isToday { TodayCircle(highlight: todayHighlight) }
                 }
 
             if let index = milestoneIndex, let tint = sorted[index].tint {
@@ -296,6 +335,25 @@ private struct DayCell: View {
     /// "100일" → "100", "1주년" → "1주년".
     static func milestoneShortLabel(_ label: String) -> String {
         label.hasSuffix("일") ? String(label.dropLast()) : label
+    }
+}
+
+/// 오늘 숫자 뒤 검정 원. `highlight` 가 바뀌면 한 번 커졌다 돌아온다 (동작 줄이기면 옅어졌다 돌아온다).
+private struct TodayCircle: View {
+    let highlight: Int
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .fill(LinkerColor.calendarTodayCircle)
+            .phaseAnimator([false, true], trigger: highlight) { circle, active in
+                circle
+                    .scaleEffect(active && !reduceMotion ? 1.35 : 1)
+                    .opacity(active && reduceMotion ? 0.4 : 1)
+            } animation: { active in
+                active ? .easeOut(duration: 0.18) : .spring(duration: 0.4, bounce: 0.4)
+            }
     }
 }
 
