@@ -155,10 +155,14 @@ private struct MapTopBlurRemover: UIViewRepresentable {
     ///   - context: 뷰 컨텍스트.
     func updateUIView(_ uiView: RemoverView, context: Context) {}
 
-    /// 블러 뷰는 지도가 화면에 붙은 뒤에 생기므로, 나타날 때까지 프레임마다 찾는다 (최대 3초).
+    /// 블러 뷰는 지도가 화면에 붙은 뒤에 생기므로, 붙을 때마다 나타날 때까지 프레임마다 찾는다 (최대 3초).
+    /// 지도는 다른 화면에 다녀올 때마다 숨긴 블러를 스스로 다시 켜므로, 찾은 뒤에는 `isHidden` 을 계속 지켜보며 켜지는 즉시 되돌린다.
     final class RemoverView: UIView {
         private var displayLink: CADisplayLink?
         private var deadline: CFTimeInterval = 0
+        /// 숨긴 블러 뷰. 지도가 새로 만들면 바뀐다.
+        private weak var blur: UIView?
+        private var hiddenObservation: NSKeyValueObservation?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -171,20 +175,28 @@ private struct MapTopBlurRemover: UIViewRepresentable {
             displayLink = link
         }
 
+        /// 이미 숨긴 블러가 있어도 끝까지 찾는다 — 돌아온 직후 지도가 블러 뷰를 새로 만들 수 있다.
         @objc private func tick() {
-            guard hideBlur() || CACurrentMediaTime() > deadline else { return }
+            hideBlur()
+            guard CACurrentMediaTime() > deadline else { return }
             displayLink?.invalidate()
             displayLink = nil
         }
 
-        /// - Returns: 블러 뷰를 찾아 숨겼으면 true.
-        private func hideBlur() -> Bool {
+        /// 블러 뷰를 찾아 숨기고, 다시 켜지는지 지켜본다.
+        private func hideBlur() {
             guard let window,
                   let map = Self.first(in: window, where: { $0 is MKMapView }),
-                  let blur = Self.first(in: map, where: { String(describing: type(of: $0)) == "ScrollEdgeEffectView" })
-            else { return false }
-            blur.isHidden = true
-            return true
+                  let found = Self.first(in: map, where: { String(describing: type(of: $0)) == "ScrollEdgeEffectView" }),
+                  found !== blur
+            else { return }
+            blur = found
+            found.isHidden = true
+            hiddenObservation = found.observe(\.isHidden) { view, _ in
+                MainActor.assumeIsolated {
+                    if !view.isHidden { view.isHidden = true }
+                }
+            }
         }
 
         /// - Parameters:
