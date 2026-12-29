@@ -8,6 +8,8 @@ struct PhotoItem: Identifiable, Hashable, Sendable {
     let id: UUID
     /// 사진 날짜 (`yyyy-MM-dd`).
     let takenOn: String
+    /// 촬영 시각 (#613). EXIF 에 시각이 없던 사진 · 2.2.0 이전 사진은 nil.
+    let takenAt: PhotoTakenAt?
     /// 썸네일 Storage 경로.
     let thumbPath: String
     /// 썸네일 signed URL. 발급 전이면 nil.
@@ -34,6 +36,9 @@ struct PhotoItem: Identifiable, Hashable, Sendable {
         let partner = partnerNickname?.trimmingCharacters(in: .whitespaces).isEmpty == false ? partnerNickname! : "상대방"
         id = row.id
         takenOn = row.takenOn
+        takenAt = row.takenAt.flatMap(NotificationItem.parseTimestamp).flatMap { date in
+            row.takenAtOffsetMinutes.map { PhotoTakenAt(date: date, utcOffsetMinutes: $0) }
+        }
         thumbPath = row.thumbPath
         self.thumbURL = thumbURL
         originalPath = row.storagePath
@@ -41,6 +46,30 @@ struct PhotoItem: Identifiable, Hashable, Sendable {
         uploaderLabel = mine ? "나" : partner
         deletable = mine
         self.row = row
+    }
+}
+
+extension CouplePhotosRepository {
+    /// row → ``PhotoItem``. 썸네일 signed URL 을 한 번의 요청으로 모두 발급받아 채운다 (원본은 전체 보기에서만).
+    /// 발급에 실패하면 URL 없이 (캐시에 있는 썸네일만 보이게) 돌려준다. 사진첩 · 사진 지도가 함께 쓴다.
+    ///
+    /// - Parameters:
+    ///   - rows: `couple_photos` row 목록.
+    ///   - partnerNickname: 파트너 닉네임. 올린 사람 라벨에 쓴다.
+    /// - Returns: 입력과 같은 순서의 화면용 사진.
+    func photoItems(from rows: [CouplePhoto], partnerNickname: String?) async -> [PhotoItem] {
+        guard !rows.isEmpty else { return [] }
+        let urls: [String: URL]
+        do {
+            urls = try await signedURLs(paths: rows.map(\.thumbPath))
+        } catch {
+            print("[Photo] 썸네일 signed URL 발급 실패: \(error)")
+            urls = [:]
+        }
+        let me = currentUserID
+        return rows.map {
+            PhotoItem(row: $0, myUserID: me, partnerNickname: partnerNickname, thumbURL: urls[$0.thumbPath])
+        }
     }
 }
 
@@ -90,12 +119,13 @@ enum PhotoDate {
         return "\(parts[0]). \(parts[1]). \(parts[2])."
     }
 
-    /// `Date` → "2026. 11. 03.".
+    /// 사진 상세의 날짜 — 촬영 시각이 있으면 함께 ("2026. 11. 03. 오후 3:24"), 없으면 날짜만 (#613).
     ///
-    /// - Parameter date: 날짜.
+    /// - Parameter photo: 표시할 사진.
     /// - Returns: 표시 문자열.
-    static func display(_ date: Date) -> String {
-        display(iso(date))
+    static func displayWithTime(_ photo: PhotoItem) -> String {
+        guard let takenAt = photo.takenAt else { return display(photo.takenOn) }
+        return "\(display(photo.takenOn)) \(takenAt.time)"
     }
 
     /// `yyyy-MM` → "2026년 11월".
@@ -116,9 +146,6 @@ enum PhotoDate {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
-
-    /// 오늘 0시.
-    static var today: Date { calendar.startOfDay(for: Date()) }
 
     /// 날짜 피커 범위 (Kotlin: 1900-01-01 ~ 고른 연도 + 100 년 12월 31일).
     ///

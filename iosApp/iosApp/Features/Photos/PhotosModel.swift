@@ -117,8 +117,8 @@ final class PhotosModel {
     /// 끝나면 성공한 사진은 시트에서 빼고, 모두 성공하면 시트를 닫는다. 실패한 사진이 있으면 시트에 남겨 ``failed`` 를
     /// 세운다 — 같은 버튼으로 실패분만 다시 시도하거나 "건너뛰기" (``cancelPending()``) 로 버린다.
     ///
-    /// - Parameter takenOn: 시트 id → 올릴 날짜 (`yyyy-MM-dd`). 없는 사진은 EXIF 촬영일 → 오늘.
-    func confirmUpload(takenOn: [UUID: String]) async {
+    /// - Parameter undatedDate: 찍은 날짜 (EXIF) 가 없는 사진에 붙일 날짜. 나머지는 각자 찍은 날짜로 올린다 (#613).
+    func confirmUpload(undatedDate: Date) async {
         guard !uploading, !pending.isEmpty else { return }
         let batch = pending
         uploading = true
@@ -127,9 +127,14 @@ final class PhotosModel {
         progress = PhotoUploadProgress(done: 0, total: batch.count)
         var remaining: [PendingPhoto] = []
         for var item in batch {
-            let date = takenOn[item.id] ?? PhotoDate.iso(item.defaultDate(today: PhotoDate.today))
             do {
-                let id = try await photos.upload(original: item.photo.original, thumbnail: item.photo.thumbnail, takenOn: date)
+                let id = try await photos.upload(
+                    original: item.photo.original,
+                    thumbnail: item.photo.thumbnail,
+                    takenOn: PhotoBatch.takenOn(item.photo, undatedDate: undatedDate),
+                    takenAt: item.photo.takenAt,
+                    coordinate: item.photo.coordinate
+                )
                 print("[Photo] 업로드 성공: \(id)")
             } catch {
                 print("[Photo] 업로드 실패: \(error)")
@@ -209,24 +214,8 @@ final class PhotosModel {
             print("[Photo] list 실패: \(error)")
             rows = []
         }
-        let items = await withThumbURLs(rows, partnerNickname: await nickname)
+        let items = await photos.photoItems(from: rows, partnerNickname: await nickname)
         if Task.isCancelled { return nil }
         return .loaded(items.monthSections())
-    }
-
-    /// row → ``PhotoItem``. 썸네일 signed URL 을 한 번의 요청으로 모두 발급받아 채운다 (원본은 전체 보기에서만).
-    private func withThumbURLs(_ rows: [CouplePhoto], partnerNickname: String?) async -> [PhotoItem] {
-        guard !rows.isEmpty else { return [] }
-        let urls: [String: URL]
-        do {
-            urls = try await photos.signedURLs(paths: rows.map(\.thumbPath))
-        } catch {
-            print("[Photo] 썸네일 signed URL 발급 실패: \(error)")
-            urls = [:]
-        }
-        let me = photos.currentUserID
-        return rows.map {
-            PhotoItem(row: $0, myUserID: me, partnerNickname: partnerNickname, thumbURL: urls[$0.thumbPath])
-        }
     }
 }
