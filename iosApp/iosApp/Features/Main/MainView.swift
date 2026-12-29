@@ -37,6 +37,7 @@ struct MainView: View {
             // safe area 안에서 세로 가운데 정렬해 위로 밀려 첫 주 (오늘 원) 윗부분이 잘린다 (#475).
             GeometryReader { proxy in
                 // 내용이 화면에 딱 맞아 스크롤되지는 않고, 위아래로 끌면 튕기기만 하는 세로 스크롤뷰.
+                // 아래로 당기면 새로고침 (#616), 위로 올리면 오늘로 이동 (#617).
                 ScrollView(.vertical) {
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 0) {
@@ -57,11 +58,12 @@ struct MainView: View {
                     .scrollTargetBehavior(.paging)
                     .scrollPosition(id: $pageID)
                     .scrollIndicators(.hidden)
-                    .frame(height: proxy.size.height)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                     .opacity(pagerOpacity)
                 }
                 .scrollBounceBehavior(.always, axes: .vertical)
                 .scrollIndicators(.hidden)
+                .refreshable { await model.refreshAll() }
                 .pullUpToToday { goToToday() }
             }
         }

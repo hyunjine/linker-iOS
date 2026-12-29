@@ -60,12 +60,16 @@ final class MainModel {
     @ObservationIgnored private let users: UsersRepository
     @ObservationIgnored private let couples: CouplesRepository
     @ObservationIgnored private let anniversariesRepository: AnniversariesRepository
+    @ObservationIgnored private let specialDays: SpecialDayRepository
+    @ObservationIgnored private let monthFetchRetryDelays: [Duration]
     @ObservationIgnored private weak var session: SessionManager?
 
     /// 화면에 한 번이라도 요청된 달. 조회가 실패해 캐시에 없는 달도 재진입 때 다시 받기 위해 기억한다 (#422).
     @ObservationIgnored private var requestedMonths: Set<YearMonth> = []
     /// 조회 중인 달 → (토큰, Task). 중복 요청을 거르고, force 재조회 때 stale 조회를 cancel 한다.
     @ObservationIgnored private var inFlightMonths: [YearMonth: (token: UUID, task: Task<Void, Never>)] = [:]
+    /// 진행 중인 당겨서 새로고침. 겹쳐 당기면 같은 작업을 기다린다.
+    @ObservationIgnored private var manualRefresh: Task<Void, Never>?
     /// 마지막 재진입 갱신 시각.
     @ObservationIgnored private var lastResumeRefresh: ContinuousClock.Instant?
     @ObservationIgnored private var realtime: (token: UUID, task: Task<Void, Never>)?
@@ -78,18 +82,24 @@ final class MainModel {
     ///   - users: 프로필 Repository.
     ///   - couples: 커플 Repository.
     ///   - anniversaries: 기념일 Repository.
+    ///   - specialDays: 특일 저장소.
+    ///   - monthFetchRetryDelays: 월 일정 조회 재시도 사이 대기.
     init(
         client: SupabaseClient = SupabaseProvider.client,
         schedules: SchedulesRepository = SchedulesRepository(),
         users: UsersRepository = UsersRepository(),
         couples: CouplesRepository = CouplesRepository(),
-        anniversaries: AnniversariesRepository = AnniversariesRepository()
+        anniversaries: AnniversariesRepository = AnniversariesRepository(),
+        specialDays: SpecialDayRepository = .shared,
+        monthFetchRetryDelays: [Duration] = MainRefreshPolicy.monthFetchRetryDelays
     ) {
         self.client = client
         self.schedules = schedules
         self.users = users
         self.couples = couples
         self.anniversariesRepository = anniversaries
+        self.specialDays = specialDays
+        self.monthFetchRetryDelays = monthFetchRetryDelays
     }
 
     // MARK: - 진입 · 재진입
@@ -111,6 +121,8 @@ final class MainModel {
     /// 메인 셸이 사라질 때 (로그아웃 등). 실시간 구독 · 진행 중 조회를 멈춘다.
     func stop() {
         stopRealtime()
+        manualRefresh?.cancel()
+        manualRefresh = nil
         inFlightMonths.values.forEach { $0.task.cancel() }
         inFlightMonths.removeAll()
         started = false
@@ -143,6 +155,49 @@ final class MainModel {
         if myProfile == nil { Task { await refreshProfile() } }
         MainRefreshPolicy.monthsToRefetch(requested: requestedMonths, cached: Set(entriesByMonth.keys), includeCached: false)
             .forEach { fetchAndReplaceMonth($0) }
+    }
+
+    // MARK: - 당겨서 새로고침
+
+    /// 당겨서 새로고침 (#616). 요청된 달 · 이미 받은 달의 일정과 프로필 · 기념일 · 특일을 throttle 없이 다시 받고,
+    /// **모두 끝난 뒤** 돌아온다. 실패한 항목은 보던 값을 유지한다.
+    ///
+    /// 조회는 별도 Task 에서 돌린다 — 받는 도중 화면이 다시 그려져 `.refreshable` 의 task 가 취소돼도 끊기지 않는다.
+    func refreshAll() async {
+        if let manualRefresh { return await manualRefresh.value }
+        let task = Task { await performRefreshAll() }
+        manualRefresh = task
+        await task.value
+        if manualRefresh == task { manualRefresh = nil }
+    }
+
+    private func performRefreshAll() async {
+        let startedAt = ContinuousClock.now
+        lastResumeRefresh = .now
+        let months = MainRefreshPolicy.monthsToRefetch(
+            requested: requestedMonths.union([visibleMonth]), cached: Set(entriesByMonth.keys), includeCached: true
+        )
+        // 끊긴 연결에 매달린 조회를 기다리지 않도록 새로 시작한다.
+        months.forEach { fetchAndReplaceMonth($0, force: true) }
+        async let profile: Void = refreshProfile()
+        async let anniversaries: Void = reloadAnniversaries()
+        async let special: Void = reloadSpecialDays()
+        _ = await (profile, anniversaries, special)
+        // 프로필 색이 바뀌면 달 조회가 새로 시작되므로 프로필 뒤에 기다린다.
+        for month in months { await waitForMonth(month) }
+        print("[Main] 당겨서 새로고침 끝 — 달 \(months.count)개, \(ContinuousClock.now - startedAt)")
+    }
+
+    /// 그 달 조회가 끝날 때까지 기다린다. 도중에 새 조회로 교체되면 새 조회까지 기다린다.
+    private func waitForMonth(_ month: YearMonth) async {
+        while !Task.isCancelled, let running = inFlightMonths[month] { await running.task.value }
+    }
+
+    /// 보이는 달 주변에 그려지는 해의 특일을 다시 받는다. 실패한 종류는 저장소가 이전 값을 유지한다.
+    private func reloadSpecialDays() async {
+        for year in specialDaysByYear.keys where abs(year - visibleMonth.year) <= 1 {
+            specialDaysByYear[year] = await SpecialDayEntries.load(year: year, repository: specialDays, refresh: true)
+        }
     }
 
     // MARK: - 달 · 특일
@@ -208,7 +263,7 @@ final class MainModel {
     /// 범위 조회를 backoff 로 재시도한다 (최대 5회). 모두 실패하면 nil — 캐시 유지.
     /// 시도마다 쓸 수 있는 세션을 먼저 확보한다. 세션 없이 조회하면 couple_id 가 nil 이라 빈 목록이 "성공" 으로 오기 때문 (#422).
     private func fetchRangeWithRetry(from: CalendarDate, to: CalendarDate, month: YearMonth) async -> [Schedule]? {
-        let delays = MainRefreshPolicy.monthFetchRetryDelays
+        let delays = monthFetchRetryDelays
         for attempt in 0...delays.count {
             switch await readiness(logTag: "Schedule") {
             case .ready:
@@ -236,8 +291,8 @@ final class MainModel {
     private func loadSpecialDays(year: Int) {
         guard specialDaysByYear[year] == nil else { return }
         specialDaysByYear[year] = [:]  // 중복 요청 방지
-        Task { [weak self] in
-            let entries = await SpecialDayEntries.load(year: year)
+        Task { [weak self, specialDays] in
+            let entries = await SpecialDayEntries.load(year: year, repository: specialDays)
             self?.specialDaysByYear[year] = entries
         }
     }
@@ -258,11 +313,18 @@ final class MainModel {
             print("[Main] myProfile 실패: \(error)")
             mine = myProfile
         }
-        let partner = try? await users.partnerProfile()
+        // 조회 실패는 "파트너 없음 · 색 없음" 이 아니다 — 보던 값을 유지한다.
+        let partner: UserProfile?
+        do { partner = try await users.partnerProfile() } catch {
+            print("[Main] partnerProfile 실패: \(error)")
+            partner = partnerProfile
+        }
         let couple: Couple?
+        var keepsUsColor = false
         do { couple = try await couples.myCouple() } catch {
             print("[Main] myCouple 실패: \(error)")
             couple = nil
+            keepsUsColor = myProfile != nil
         }
         guard client.auth.currentUser != nil else {
             print("[Main] 조회 중 세션 유실 — 프로필 갱신 결과 버림")
@@ -272,7 +334,7 @@ final class MainModel {
         let nextColors = OwnerColors(
             me: LinkerColor.calendarColor(for: mine?.calendarColor),
             partner: LinkerColor.calendarColor(for: partner?.calendarColor ?? "pink"),
-            us: usColorID.map { LinkerColor.calendarColor(for: $0) } ?? LinkerColor.calendarPurple
+            us: keepsUsColor ? ownerColors.us : usColorID.map { LinkerColor.calendarColor(for: $0) } ?? LinkerColor.calendarPurple
         )
         let needsReload = ownerColors != nextColors || (myProfile?.id == nil && mine?.id != nil)
         myProfile = mine
@@ -286,13 +348,15 @@ final class MainModel {
 
     /// 기념일을 다시 받는다. 실패하면 이전 목록 유지.
     func loadAnniversaries() {
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                anniversaries = try await anniversariesRepository.list()
-            } catch {
-                print("[Anniv/Chip] list 실패: \(error)")
-            }
+        Task { [weak self] in await self?.reloadAnniversaries() }
+    }
+
+    /// 기념일 조회가 끝날 때까지 기다리는 ``loadAnniversaries()``.
+    private func reloadAnniversaries() async {
+        do {
+            anniversaries = try await anniversariesRepository.list()
+        } catch {
+            print("[Anniv/Chip] list 실패: \(error)")
         }
     }
 

@@ -9,10 +9,11 @@ enum SpecialDayEntries {
     /// - Parameters:
     ///   - year: 연도.
     ///   - repository: 특일 캐시.
+    ///   - refresh: true 면 캐시가 있어도 서버에서 다시 받는다. 실패하면 캐시 값을 쓴다.
     /// - Returns: 날짜 → 셀 정보.
-    static func load(year: Int, repository: SpecialDayRepository = .shared) async -> CalendarEntries {
-        async let holidays = repository.year(year, kind: .holiday)
-        async let solarTerms = repository.year(year, kind: .solarTerm)
+    static func load(year: Int, repository: SpecialDayRepository = .shared, refresh: Bool = false) async -> CalendarEntries {
+        async let holidays = repository.year(year, kind: .holiday, refresh: refresh)
+        async let solarTerms = repository.year(year, kind: .solarTerm, refresh: refresh)
         let fetched: [(SpecialDayKind, [SpecialDay])] = [(.holiday, await holidays), (.solarTerm, await solarTerms)]
         var out: CalendarEntries = [:]
         for (kind, days) in fetched {
