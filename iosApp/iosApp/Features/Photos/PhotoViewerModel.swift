@@ -30,6 +30,8 @@ final class PhotoViewerModel {
     /// 마지막 삭제가 실패했는지.
     private(set) var deleteFailed = false
 
+    /// 넘겨 볼 사진 id. nil 이면 커플 사진 전체.
+    @ObservationIgnored private let scope: Set<UUID>?
     @ObservationIgnored private let photos: CouplePhotosRepository
     @ObservationIgnored private let users: UsersRepository
     /// 겹친 목록 재조회 중 가장 나중에 시작한 것만 반영한다 (#540).
@@ -37,10 +39,17 @@ final class PhotoViewerModel {
 
     /// - Parameters:
     ///   - photoID: 처음 보여줄 사진 id.
+    ///   - scope: 넘겨 볼 사진 id (사진 지도의 묶음, #613). nil 이면 커플 사진 전체.
     ///   - photos: 사진 Repository.
     ///   - users: 파트너 닉네임 조회용 Repository.
-    init(photoID: UUID, photos: CouplePhotosRepository = CouplePhotosRepository(), users: UsersRepository = UsersRepository()) {
+    init(
+        photoID: UUID,
+        scope: [UUID]? = nil,
+        photos: CouplePhotosRepository = CouplePhotosRepository(),
+        users: UsersRepository = UsersRepository()
+    ) {
         selection = photoID
+        self.scope = scope.map(Set.init)
         self.photos = photos
         self.users = users
     }
@@ -66,12 +75,19 @@ final class PhotoViewerModel {
             return
         }
         async let nickname = try? users.partnerProfile()?.nickname
-        var rows = (try? await photos.list()) ?? []
+        var rows = (try? await scopedList()) ?? []
         if !rows.contains(where: { $0.id == row.id }) { rows = [row] }
         let me = photos.currentUserID
         let partner = await nickname
         state = .loaded(rows.map { PhotoItem(row: $0, myUserID: me, partnerNickname: partner) })
         await signAroundSelection()
+    }
+
+    /// 넘겨 볼 사진 row (사진첩과 같은 순서). ``scope`` 가 있으면 그 사진만.
+    private func scopedList() async throws -> [CouplePhoto] {
+        let rows = try await photos.list()
+        guard let scope else { return rows }
+        return rows.filter { scope.contains($0.id) }
     }
 
     /// 내 커플의 `couple_photos` 변경을 구독해 넘겨 볼 목록을 맞춘다 (#540). 파트너가 지운 사진은 목록에서 빠지고,
@@ -92,7 +108,7 @@ final class PhotoViewerModel {
         let ticket = refreshGate.begin()
         let rows: [CouplePhoto]
         do {
-            rows = try await photos.list()
+            rows = try await scopedList()
         } catch {
             if !Task.isCancelled { print("[Photo] 전체 보기 목록 재조회 실패: \(error)") }
             return

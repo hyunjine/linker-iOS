@@ -41,7 +41,10 @@ enum AppRoute: Hashable, Sendable {
 
     // MARK: 사진첩 (#453)
     case photos
-    case photoViewer(photoID: UUID)
+    /// 사진 상세. [scope] 가 있으면 그 사진들만 넘겨 본다 (사진 지도의 묶음, #613).
+    case photoViewer(photoID: UUID, scope: [UUID]? = nil)
+    /// 사진 지도 (#613).
+    case photoMap
 
     // MARK: 더보기 · 알림 · 릴리즈 노트 · 에브리타임 (#454)
     case more

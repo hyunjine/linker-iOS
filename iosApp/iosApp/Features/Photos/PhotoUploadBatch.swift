@@ -16,14 +16,6 @@ struct PendingPhoto: Identifiable, Sendable {
         self.photo = photo
         self.id = id
     }
-
-    /// 시트가 처음 보여줄 날짜 — EXIF 촬영일, 없으면 `today`.
-    ///
-    /// - Parameter today: 촬영일이 없을 때 쓸 날짜 (오늘 0시).
-    /// - Returns: 기본 날짜.
-    func defaultDate(today: Date) -> Date {
-        photo.takenAt.map { Calendar(identifier: .gregorian).startOfDay(for: $0) } ?? today
-    }
 }
 
 /// 여러 장 업로드 진행 상황 (n/N).
@@ -43,25 +35,40 @@ enum PhotoBatch {
     /// 업로드 시간을 고려해 20장으로 둔다.
     static let maxSelection = 20
 
-    /// 사진별로 올릴 날짜 (`yyyy-MM-dd`).
+    /// 올릴 날짜 (`yyyy-MM-dd`) — 찍은 날짜가 있으면 그 날짜 (촬영지 벽시계), 없으면 직접 고른 날짜 (#613).
     ///
     /// - Parameters:
-    ///   - items: 올릴 사진.
-    ///   - individual: 사진별 날짜 (시트가 EXIF 기본값으로 채운 값). 없으면 `today`.
-    ///   - shared: "모든 사진에 같은 날짜" 가 켜져 있으면 그 날짜. nil 이면 사진별 날짜.
-    ///   - today: 기본 날짜 (오늘 0시).
-    /// - Returns: 시트 id → 날짜 문자열.
-    static func takenOn(
-        for items: [PendingPhoto],
-        individual: [UUID: Date],
-        shared: Date?,
-        today: Date
-    ) -> [UUID: String] {
-        var result: [UUID: String] = [:]
-        for item in items {
-            result[item.id] = PhotoDate.iso(shared ?? individual[item.id] ?? item.defaultDate(today: today))
+    ///   - photo: 올릴 사진.
+    ///   - undatedDate: 찍은 날짜가 없는 사진에 붙일 날짜.
+    /// - Returns: 날짜 문자열.
+    static func takenOn(_ photo: PreparedPhoto, undatedDate: Date) -> String {
+        photo.takenAt?.day ?? PhotoDate.iso(undatedDate)
+    }
+
+    /// 날짜를 직접 골라야 하는 (EXIF 촬영 시각이 없는) 사진 수.
+    ///
+    /// - Parameter items: 시트에 남은 사진.
+    /// - Returns: 장수. 0 이면 날짜 선택을 띄우지 않는다.
+    static func undatedCount(_ items: [PendingPhoto]) -> Int {
+        items.count { $0.photo.takenAt == nil }
+    }
+
+    /// 날짜 행 아래 안내 문구 (#613). 첫 줄은 날짜 기준, 위치가 있는 사진이 섞여 있으면 둘째 줄에 지도 표시 안내.
+    ///
+    /// - Parameter items: 시트에 남은 사진.
+    /// - Returns: 줄 단위 문구.
+    static func notes(for items: [PendingPhoto]) -> [String] {
+        let undated = undatedCount(items)
+        let single = items.count <= 1
+        let dateNote = if undated == items.count {
+            "찍은 날짜가 없는 사진이에요. 날짜를 골라 주세요."
+        } else if undated > 0 {
+            "나머지 사진은 찍은 날짜로 올라가요."
+        } else {
+            single ? "사진에 저장된 찍은 날짜로 올라가요." : "사진마다 찍은 날짜로 올라가요."
         }
-        return result
+        guard items.contains(where: { $0.photo.coordinate != nil }) else { return [dateNote] }
+        return [dateNote, single ? "위치가 함께 저장되어 지도에 표시돼요." : "위치가 있는 사진은 지도에 표시돼요."]
     }
 
     /// 업로드 실패 안내 문구.
