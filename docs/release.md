@@ -115,6 +115,10 @@ Linker 의 브랜치 · 버전 · 릴리즈 흐름 (#433). `scripts/create-dev-b
 3. `release` push 로 Xcode Cloud 가 새 TestFlight 빌드를 만든다 (같은 버전 · 빌드 번호만 증가).
    Release Check 는 `icon/` PR 을 건너뛰고, Release Automation 은 trailer (또는 `icon/` PR) 를 보고 태그 ·
    GitHub Release 를 만들지 않는다.
+4. 함수가 머지 커밋을 `public.app_icon_broadcasts` 에 알림 대기 row 로 남긴다 (#611). 빌드 처리가 끝나면
+   `asc-webhook` → `broadcast-release-note` 가 "버전 알림은 이미 보낸 버전 + 24시간 이내 대기 row 있음" 을 보고
+   버전 알림 대신 **"🎨 앱 아이콘이 바뀌었어요"** push 를 보낸다 (중복 방지 = ASC buildUpload 단위).
+   대기 row 없이 같은 버전이 다시 빌드되면 (Xcode Cloud 수동 재빌드 등) 알림은 없다.
 
 ### 라이트 한 장 정책 (#604)
 

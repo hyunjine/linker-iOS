@@ -68,7 +68,15 @@ supabase functions deploy send-announcement
 ## asc-webhook
 
 App Store Connect 웹훅 수신 (#395). TestFlight 빌드 처리 완료 (`BUILD_UPLOAD_STATE_UPDATED` →
-`COMPLETE`) 시 `buildUploads/{id}` 로 버전을 조회해 `broadcast-release-note` 를 호출한다.
+`COMPLETE`) 시 `buildUploads/{id}` 로 버전 · 빌드 번호를 조회해 `broadcast-release-note` 를 호출한다
+(`{ version, source: "asc-webhook", buildUploadId, buildNumber }`).
+
+- 새 버전: 버전 알림 ("🚨긴급🚨 / 새 버전 v X.Y.Z 이 …", `data.reason = release_note`). `release_broadcasts.version` 으로 버전당 한 번.
+- 같은 버전 재빌드 (#611): 버전 알림이 이미 끝난 버전이면 `app_icon_broadcasts` 에 대기 중인 (24시간 이내 · 아직 빌드에
+  안 붙은) 아이콘 업로드가 있을 때만 "🎨 앱 아이콘이 바뀌었어요 / 업데이트하고 새 아이콘을 확인해 보세요!"
+  (`data.reason = app_icon` — 앱은 딥링크 없이 열기만 함) 를 보낸다. buildUploadId 단위로 한 번, 알림 내역은
+  `kind = update` · `dedupe_key = app_icon:<buildUploadId>`. 대기 row 가 없으면 (Xcode Cloud 수동 재빌드 등) 알림 없음.
+- 판정 로직 테스트: `deno test supabase/functions/broadcast-release-note/`
 `verify_jwt = false` (config.toml) — 대신 `x-apple-signature` (HMAC-SHA256) 로 검증.
 
 ### 필요한 Secrets
@@ -102,6 +110,7 @@ Outlook 재택 미러 주기 동기화 (#420). pg_cron (`send-outlook-sync-push`
 앱 「더보기 → 앱 아이콘 변경」 (#588) 이 호출한다. 로그인한 누구나 1024×1024 PNG 를 올리면 저장소의
 AppIcon (라이트 · 다크 · 틴트) · AppLogo 사본을 그 이미지로 바꾸는 PR 을 `release` 에 만들고 바로 squash 머지한다.
 release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 흐름은 `docs/release.md` 「앱 아이콘 교체」.
+머지 뒤 `public.app_icon_broadcasts` 에 머지 커밋을 대기 row 로 남겨, 빌드 처리 완료 시 아이콘 교체 push 가 나가게 한다 (#611).
 
 - Request: `POST`, body = PNG 바이트 (`Content-Type: image/png`, 최대 5MB). JWT 필수 (기본 verify_jwt + 함수 안 `getUser`).
 - 라이트 한 장 정책 (#604): 앱은 라이트 아이콘 한 장만 쓴다 — 5경로는 늘 같은 이미지.
@@ -124,7 +133,7 @@ release push → Xcode Cloud 가 새 TestFlight 빌드를 만든다. 자세한 �
 
 - `GITHUB_ICON_TOKEN` — fine-grained PAT. 대상 저장소 하나 · Contents Read and write · Pull requests Read and write.
 - `GITHUB_ICON_REPO` — (선택) `owner/repo`. 기본 `hyunjine/linker-iOS`.
-- `SUPABASE_URL` · `SUPABASE_ANON_KEY` — 기본 제공
+- `SUPABASE_URL` · `SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` — 기본 제공
 
 ## _shared/fcm.ts
 
